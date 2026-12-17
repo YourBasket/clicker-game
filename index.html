@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawn Clicker</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game">
+
+    <section class="stage" aria-label="Clicker">
+      <header>
+        <h1 id="title"></h1>
+        <button class="small" id="menuBtn" type="button">Menu</button>
+      </header>
+      <div class="score">
+        <strong id="points">0</strong>
+        <span id="currency"></span>
+      </div>
+      <p class="rates"><span id="perClick"></span><span id="perSec"></span></p>
+      <div class="pad" id="pad">
+        <!-- The picture you click. Set it in config.js -->
+        <button class="clicker" id="clicker" type="button"></button>
+        <button class="bonus" id="bonus" type="button" hidden></button>
+      </div>
+      <div class="powers" id="powers" aria-label="Powers"></div>
+    </section>
+
+    <section class="shop" aria-label="Upgrades">
+      <div class="tabs" id="tabs" role="group" aria-label="Upgrade types"></div>
+      <div class="shophead">
+        <p id="tabText"></p>
+        <div class="amounts" id="amounts" role="group" aria-label="Buy amount">
+          <button type="button" data-n="1">x1</button>
+          <button type="button" data-n="10">x10</button>
+          <button type="button" data-n="max">Max</button>
+        </div>
+      </div>
+      <div class="list" id="list"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <dialog id="menu">
+    <h2>Menu</h2>
+    <dl id="stats"></dl>
+    <label for="saveText">Save code</label>
+    <textarea id="saveText" rows="3" spellcheck="false"></textarea>
+    <p class="hint">The game saves by itself in this browser. To move to another device, copy this code there and press Load code.</p>
+    <div class="row">
+      <button type="button" id="copySave">Copy code</button>
+      <button type="button" id="loadSave">Load code</button>
+      <button type="button" id="reset" class="danger">Erase progress</button>
+    </div>
+    <div class="row"><button type="button" class="main" data-close>Back to game</button></div>
+  </dialog>
+
+  <dialog id="ask">
+    <h2 id="askTitle"></h2>
+    <p id="askText"></p>
+    <div class="row">
+      <button type="button" data-close>Cancel</button>
+      <button type="button" class="main" id="askYes"></button>
+    </div>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
