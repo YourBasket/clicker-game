@@ -8,14 +8,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <main class="game">
     <section class="stage" aria-label="Clicker">
-      <!-- The landscape: it brightens as you push back the night -->
       <div class="scene" id="scene" aria-hidden="true">
-        <i class="dark"></i><i class="sun"></i>
+        <i class="sun"></i>
         <svg class="hills" viewBox="0 0 600 300" preserveAspectRatio="none">
           <path class="far" d="M0 130Q90 60 190 118T390 92T600 120V300H0Z"/>
           <path class="mid" d="M0 190Q130 110 270 176T600 150V300H0Z"/>
@@ -25,67 +24,48 @@
 
       <header>
         <h1 id="title"></h1>
-        <button class="small" id="menuBtn" type="button">Menu</button>
+        <button class="small" id="reset" type="button">Reset</button>
       </header>
 
       <div class="score">
-        <div><strong id="points">0</strong><span id="currency"></span></div>
-        <div class="dew" id="dewBox"><strong id="dew">0</strong><span>dew</span></div>
+        <strong id="points">0</strong><span id="currency"></span>
         <p><span id="perClick"></span> <span id="perSec"></span></p>
+        <p class="product" id="productBox" hidden><span id="productIcon"></span><b id="product"></b><span id="productRate"></span></p>
       </div>
 
-      <div class="night">
-        <p><b id="nightName"></b><span id="nightInfo"></span></p>
-        <div class="bar"><i id="nightBar"></i></div>
-        <button type="button" class="main" id="bossBtn" hidden></button>
+      <div class="grow">
+        <p><b id="levelName"></b><span id="formText"></span></p>
+        <div class="bar"><i id="levelBar"></i></div>
       </div>
 
       <div class="pad" id="pad">
-        <!-- The picture you click. Set it in config.js -->
+        <!-- Dawn. The photos for each form are set in config.js -->
         <button class="clicker" id="clicker" type="button"></button>
-        <button class="bonus" id="bonus" type="button" hidden></button>
       </div>
 
-      <div class="combo" id="combo"><div class="bar"><i id="comboBar"></i></div><span id="comboText"></span></div>
-      <div class="powers" id="powers"></div>
+      <div class="market" id="market" hidden>
+        <p><span id="marketText"></span><b id="marketShare"></b></p>
+        <div class="bar"><i id="marketBar"></i></div>
+        <button class="fightbtn" id="fightBtn" type="button"></button>
+      </div>
+      <button class="evolve" id="evolve" type="button" hidden>Evolve</button>
     </section>
 
-    <section class="panel" aria-label="Things to do">
-      <nav id="nav" aria-label="Sections"></nav>
-      <p class="about" id="about"></p>
+    <section class="panel" aria-label="Upgrades">
+      <nav id="nav" aria-label="Upgrade types"></nav>
       <div class="view" id="view"></div>
     </section>
   </main>
 
   <div class="toasts" id="toasts" role="status"></div>
 
-  <dialog id="menu">
-    <h2>Menu</h2>
-    <dl id="stats"></dl>
-    <label for="saveText">Save code</label>
-    <textarea id="saveText" rows="3" spellcheck="false"></textarea>
-    <p class="hint">The game saves by itself in this browser. To move to another device, copy this code there and press Load code.</p>
-    <div class="row">
-      <button type="button" id="copySave">Copy code</button>
-      <button type="button" id="loadSave">Load code</button>
-      <button type="button" id="reset" class="danger">Erase progress</button>
-    </div>
-    <div class="row"><button type="button" class="main" data-close>Back to game</button></div>
-  </dialog>
+  <dialog id="ask"></dialog>
+  <dialog id="fight" aria-label="Fight"></dialog>
 
-  <dialog id="ask">
-    <h2 id="askTitle"></h2>
-    <p id="askText"></p>
-    <div class="row">
-      <button type="button" data-close>Cancel</button>
-      <button type="button" class="main" id="askYes"></button>
-    </div>
-  </dialog>
-
-  <script src="config.js?v=2"></script>
-  <script src="core.js?v=2"></script>
-  <script src="icons.js?v=2"></script>
-  <script src="games.js?v=2"></script>
-  <script src="ui.js?v=2"></script>
+  <script src="config.js?v=12"></script>
+  <script src="core.js?v=12"></script>
+  <script src="icons.js?v=12"></script>
+  <script src="fight.js?v=12"></script>
+  <script src="ui.js?v=12"></script>
 </body>
 </html>
