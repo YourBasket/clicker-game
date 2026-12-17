@@ -8,44 +8,56 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <main class="game">
-
     <section class="stage" aria-label="Clicker">
+      <!-- The landscape: it brightens as you push back the night -->
+      <div class="scene" id="scene" aria-hidden="true">
+        <i class="dark"></i><i class="sun"></i>
+        <svg class="hills" viewBox="0 0 600 300" preserveAspectRatio="none">
+          <path class="far" d="M0 130Q90 60 190 118T390 92T600 120V300H0Z"/>
+          <path class="mid" d="M0 190Q130 110 270 176T600 150V300H0Z"/>
+          <path class="near" d="M0 246Q170 180 330 232T600 214V300H0Z"/>
+        </svg>
+      </div>
+
       <header>
         <h1 id="title"></h1>
         <button class="small" id="menuBtn" type="button">Menu</button>
       </header>
+
       <div class="score">
-        <strong id="points">0</strong>
-        <span id="currency"></span>
+        <div><strong id="points">0</strong><span id="currency"></span></div>
+        <div class="dew" id="dewBox"><strong id="dew">0</strong><span>dew</span></div>
+        <p><span id="perClick"></span> <span id="perSec"></span></p>
       </div>
-      <p class="rates"><span id="perClick"></span><span id="perSec"></span></p>
+
+      <div class="night">
+        <p><b id="nightName"></b><span id="nightInfo"></span></p>
+        <div class="bar"><i id="nightBar"></i></div>
+        <button type="button" class="main" id="bossBtn" hidden></button>
+      </div>
+
       <div class="pad" id="pad">
         <!-- The picture you click. Set it in config.js -->
         <button class="clicker" id="clicker" type="button"></button>
         <button class="bonus" id="bonus" type="button" hidden></button>
       </div>
-      <div class="powers" id="powers" aria-label="Powers"></div>
+
+      <div class="combo" id="combo"><div class="bar"><i id="comboBar"></i></div><span id="comboText"></span></div>
+      <div class="powers" id="powers"></div>
     </section>
 
-    <section class="shop" aria-label="Upgrades">
-      <div class="tabs" id="tabs" role="group" aria-label="Upgrade types"></div>
-      <div class="shophead">
-        <p id="tabText"></p>
-        <div class="amounts" id="amounts" role="group" aria-label="Buy amount">
-          <button type="button" data-n="1">x1</button>
-          <button type="button" data-n="10">x10</button>
-          <button type="button" data-n="max">Max</button>
-        </div>
-      </div>
-      <div class="list" id="list"></div>
+    <section class="panel" aria-label="Things to do">
+      <nav id="nav" aria-label="Sections"></nav>
+      <p class="about" id="about"></p>
+      <div class="view" id="view"></div>
     </section>
   </main>
 
-  <div class="toast" id="toast" role="status"></div>
+  <div class="toasts" id="toasts" role="status"></div>
 
   <dialog id="menu">
     <h2>Menu</h2>
@@ -70,7 +82,10 @@
     </div>
   </dialog>
 
-  <script src="config.js"></script>
-  <script src="game.js"></script>
+  <script src="config.js?v=2"></script>
+  <script src="core.js?v=2"></script>
+  <script src="icons.js?v=2"></script>
+  <script src="games.js?v=2"></script>
+  <script src="ui.js?v=2"></script>
 </body>
 </html>
