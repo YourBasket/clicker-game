@@ -41,7 +41,8 @@ h1 { margin: 0; font-size: 22px; font-weight: 900; line-height: 1.1; background:
 .score p { margin: 4px 0 0; font-size: 15px; }
 .score .product { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 2px solid var(--soft); }
 .product svg { width: 40px; height: 30px; display: block; }
-.product b { font-size: 20px; line-height: 1; }
+.product b { font-size: 20px; line-height: 1; white-space: nowrap; }
+@media (max-width: 480px) { .product b { font-size: 17px; } .score .product { font-size: 14px; } .product svg { width: 32px; height: 24px; } }
 .grow { width: 100%; max-width: 520px; background: var(--highlight); color: #2a1533; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 16px 11px; }
 .grow p { margin: 0 0 6px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .grow .bar { background: #ffffff8c; }

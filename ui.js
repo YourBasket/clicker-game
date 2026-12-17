@@ -165,10 +165,10 @@
   }
   // What Dawn evolves into hasn't been decided yet.
   function evolve() { popup("Coming soon", "Dawn's next evolution isn't ready yet.", [["OK", null, true]]); }
-  C.onTakeover = () => {
+  C.onTakeover = lost => {
     save(); open(tab);
     const f = C.form();
-    popup(`${T.name} took over the whole market!`, `Dawn devolved back into ${f.now.name} and lost all of her distributors. You keep your Dawns, upgrades and army. Reach ${G.product.form} again to start your market back up.`, [["Rebuild", null, true]], T.still);
+    popup(`${T.name} took over the whole market!`, `Dawn devolved back into ${f.now.name} and lost all of her ${G.product.name}. ${lost ? `The ${fmt(lost)} servant${lost === 1 ? " who was a distributor" : "s who were distributors"} left the army. ` : ""}You keep your Dawns, upgrades and the rest of your army. Reach ${G.product.form} again to start your market back up.`, [["Rebuild", null, true]], T.still);
   };
   function drawTemu() {
     const on = C.s.temu === "on";
@@ -204,7 +204,7 @@
     set($("perSec"), `${fmt(C.rate.sec)} per second`);
     $("productBox").hidden = !C.making();
     set($("product"), `${fmt(Math.floor(C.s.product))} ${G.product.name}`);
-    set($("productRate"), `${fmt(G.product.perSecond)} per second`);
+    set($("productRate"), `${fmt(G.product.perSecond)} per second, XP x${C.xpTimes().toFixed(1)}`);
     drawDawn();
     for (const id in nav) {
       set(nav[id], locked(id) ? `${G.tabs[id]}: level ${G.army.level}` : G.tabs[id]);
