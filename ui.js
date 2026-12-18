@@ -61,9 +61,15 @@
     const slide = f.next?.slide || 0, wait = slide ? .1 : 0, share = (1 - wait) / layers.length;
     layers.forEach((el, i) => { el.style.opacity = Math.max(0, Math.min(1, (f.part - wait - i * share) / share)).toFixed(4); });
     $("clicker").style.setProperty("--slide", (slide * Math.min(1, f.part * 10)).toFixed(2) + "%");
-    set($("levelName"), `Level ${C.s.level}: ${f.now.name}`);
-    set($("formText"), f.next ? `${f.next.how} ${Math.floor(f.part * 100)}%` : "Final form");
+    // Three separate boxes: Dawn's stage, her level, and how close the next Dawn is.
+    set($("stageName"), f.now.name);
+    set($("stageOf"), `Stage ${f.i + 1} of ${G.forms.length}`);
+    set($("levelNum"), fmt(C.s.level));
     $("levelBar").style.width = C.s.xp / C.needXp(C.s.level) * 100 + "%";
+    set($("levelXp"), `${fmt(C.s.xp)} of ${fmt(C.needXp(C.s.level))} XP`);
+    set($("nextLabel"), f.next ? `Next: ${f.next.name} (${f.next.how}, level ${f.next.level})` : "Next: coming soon");
+    set($("nextPct"), f.next ? Math.floor(f.part * 100) + "%" : "Final form");
+    $("nextBar").style.width = (f.next ? f.part : 1) * 100 + "%";
   }
   C.onForm = () => {
     if (calmMotion.matches) return;
@@ -175,7 +181,7 @@
     $("market").hidden = !on; $("evolve").hidden = C.s.temu !== "beaten";
     document.querySelector(".stage").classList.toggle("war", on || C.s.temu === "beaten");
     if (on) {
-      set($("marketText"), `${T.name}'s share of the market`); set($("marketShare"), share(C.s.share));
+      set($("marketText"), `${T.name}'s Share of the Market`); set($("marketShare"), share(C.s.share));
       $("marketBar").style.width = C.s.share * 100 + "%";
     }
     if (C.temuArrives() && !C.fighting && !document.querySelector("dialog[open]"))
@@ -199,6 +205,7 @@
     draw();
   }
   function draw() {
+    Music.set(C.fighting ? G.temu.name : C.form().now.name);
     set($("points"), fmt(Math.floor(C.s.points)));
     set($("perClick"), `${fmt(C.rate.click)} per click,`);
     set($("perSec"), `${fmt(C.rate.sec)} per second`);
@@ -223,6 +230,9 @@
   document.title = G.title; set($("title"), G.title); set($("currency"), G.currency);
   $("clicker").setAttribute("aria-label", "Click Dawn to earn " + G.currency);
   $("productIcon").append(productIcon());
+  const showMusic = () => { set($("music"), Music.on ? "Music: on" : "Music: off"); $("music").setAttribute("aria-pressed", Music.on); };
+  $("music").onclick = () => { Music.toggle(); showMusic(); };
+  showMusic();
   open("click");
 
   let before = Date.now(), sinceSave = 0;

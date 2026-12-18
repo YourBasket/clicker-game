@@ -1,0 +1,93 @@
+/* =====================================================================
+   THEME SONGS: one for each form of Dawn, plus Temu Dawn's fight song.
+   They are original tunes that the game plays by itself, so there are no
+   music files. The song changes when Dawn changes form.
+
+   Each line of notes is one bar of 8 steps. A note is a letter, an optional
+   # or b, and an octave number (C5 is the C above middle C).
+   "." = silence, "-" = keep holding the note before it.
+   Drums: k = kick, s = snare, h = hi-hat, . = nothing.
+   Sounds for "lead" and "bass": "square", "triangle", "sine" or "sawtooth".
+
+   To use a music file instead, put it in a "music" folder and add
+   file: "music/my-song.mp3" to that song. Only use music you're allowed to share.
+   ===================================================================== */
+GAME.songs = {
+  "Normal Dawn": {
+    tempo: 112, lead: "square", bass: "triangle",
+    notes: [
+      "C5 . E5 G5 . E5 D5 C5", "D5 - . E5 F5 - E5 D5", "E5 . G5 C6 . B5 A5 G5", "A5 - - G5 - - . .",
+      "F5 . A5 C6 . A5 G5 F5", "E5 - . G5 E5 - D5 C5", "D5 . F5 A5 . G5 F5 D5", "C5 - - - . . G4 .",
+    ],
+    bassNotes: [
+      "C3 . C3 . G2 . G2 .", "G2 . G2 . D3 . D3 .", "A2 . A2 . E3 . E3 .", "F2 . F2 . C3 . C3 .",
+      "F2 . F2 . C3 . C3 .", "C3 . C3 . G2 . G2 .", "G2 . G2 . D3 . D3 .", "C3 . C3 . G2 . C3 .",
+    ],
+    drums: ["khshkhsh"],
+  },
+
+  "Kid Dawn": {
+    tempo: 150, lead: "triangle", bass: "square",
+    notes: [
+      "G5 G5 A5 B5 . G5 B5 .", "D6 . B5 . G5 . . .", "C6 C6 B5 A5 . B5 A5 .", "G5 . E5 . D5 . . .",
+      "E5 E5 F#5 G5 . A5 B5 .", "C6 . A5 . F#5 . . .", "G5 A5 B5 C6 D6 . B5 .", "G5 . . . . . . .",
+    ],
+    bassNotes: [
+      "G2 . D3 . G2 . D3 .", "G2 . D3 . G2 . B2 .", "C3 . G2 . C3 . G2 .", "G2 . D3 . G2 . . .",
+      "C3 . G2 . C3 . E3 .", "D3 . A2 . D3 . D3 .", "G2 . D3 . G2 . D3 .", "G2 . D3 . G2 . . .",
+    ],
+    drums: ["k.hsk.hs"],
+  },
+
+  "Old Dawn": {
+    tempo: 76, lead: "sine", bass: "sine",
+    notes: [
+      "A4 - - C5 - - A4 -", "G4 - - - F4 - - -", "A4 - - C5 - - F5 -", "E5 - - - - - . .",
+      "D5 - - C5 - - Bb4 -", "A4 - - G4 - - F4 -", "G4 - - A4 - - G4 -", "F4 - - - - - . .",
+    ],
+    bassNotes: [
+      "F2 - - - C3 - - -", "C3 - - - G2 - - -", "F2 - - - A2 - - -", "C3 - - - G2 - - -",
+      "Bb2 - - - F2 - - -", "F2 - - - C3 - - -", "C3 - - - G2 - - -", "F2 - - - - - - -",
+    ],
+    drums: ["h...h..."],
+  },
+
+  "Man Dawn": {
+    tempo: 124, lead: "sawtooth", bass: "square",
+    notes: [
+      "E4 . E4 G4 . A4 . B4", ". B4 A4 G4 E4 - . .", "D4 . D4 F#4 . G4 . A4", ". A4 G4 F#4 D4 - . .",
+      "E4 . G4 B4 . D5 . B4", "C5 - B4 A4 G4 - . .", "F#4 . A4 B4 . A4 G4 F#4", "E4 - - - . . . .",
+    ],
+    bassNotes: [
+      "E2 E2 . E2 E2 . E2 .", "E2 E2 . E2 G2 . G2 .", "D2 D2 . D2 D2 . D2 .", "D2 D2 . D2 F#2 . F#2 .",
+      "E2 E2 . E2 E2 . E2 .", "C2 C2 . C2 C2 . C2 .", "D2 D2 . D2 D2 . D2 .", "E2 E2 . E2 B1 . B1 .",
+    ],
+    drums: ["khskkhsh"],
+  },
+
+  "Dawnsenberg": {
+    tempo: 92, lead: "triangle", bass: "sawtooth",
+    notes: [
+      "D4 . . F4 . . A4 .", "G4 - F4 E4 - . . .", "D4 . . F4 . . C5 .", "A4 - - - . . . .",
+      "Bb4 . . A4 . . G4 .", "F4 - E4 F4 - . . .", "E4 . . D4 . . C#4 .", "D4 - - - . . . .",
+    ],
+    bassNotes: [
+      "D2 . . D2 . A1 . .", "D2 . . D2 . A1 . .", "D2 . . D2 . C2 . .", "F2 . . F2 . A1 . .",
+      "Bb1 . . Bb1 . F2 . .", "D2 . . D2 . A1 . .", "A1 . . A1 . E2 . .", "D2 . . D2 . A1 . .",
+    ],
+    drums: ["k..hs..h"],
+  },
+
+  "Temu Dawn": {
+    tempo: 168, lead: "square", bass: "sawtooth",
+    notes: [
+      "A4 C5 E5 A5 G5 E5 C5 E5", "F5 E5 D5 C5 B4 C5 D5 B4", "A4 C5 E5 A5 B5 A5 G5 E5", "F5 - E5 - D5 - E5 -",
+      "A5 . A5 G5 . G5 F5 .", "E5 . E5 D5 . D5 C5 .", "B4 C5 D5 E5 F5 G5 G#5 B5", "A5 - - - A4 . . .",
+    ],
+    bassNotes: [
+      "A2 A3 A2 A3 A2 A3 A2 A3", "F2 F3 F2 F3 F2 F3 F2 F3", "A2 A3 A2 A3 A2 A3 A2 A3", "F2 F3 F2 F3 E2 E3 E2 E3",
+      "A2 A3 A2 A3 A2 A3 A2 A3", "C3 C4 C3 C4 C3 C4 C3 C4", "E2 E3 E2 E3 E2 E3 E2 E3", "A2 A3 A2 A3 A2 . . .",
+    ],
+    drums: ["khskkhsk"],
+  },
+};
