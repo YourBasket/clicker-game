@@ -29,10 +29,10 @@ function icon(name) {
   return s;
 }
 // A little pile of blue powder.
-function productIcon() {
+function productIcon(c = ["#45b6ee", "#1f86c4", "#b5e6ff", "#dff5ff"]) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   s.setAttribute("viewBox", "0 0 48 36"); s.setAttribute("aria-hidden", "true");
-  s.innerHTML = `<path d="M2 32C7 30 10 24 14 18 17 13 20 6 24 6S31 12 34 17C38 23 41 30 46 32 40 35 8 35 2 32Z" fill="#45b6ee"/><path d="M24 6C28 6 31 12 34 17 38 23 41 30 46 32 41 34.500 31 35 24 35 31 28 28 16 24 6Z" fill="#1f86c4"/><path d="M14 24C17 18 19 12 22 10 22 15 19 20 17 25Z" fill="#b5e6ff"/><g fill="#dff5ff"><circle cx="25" cy="17" r="1.300"/><circle cx="30" cy="25" r="1.300"/><circle cx="22" cy="28" r="1.500"/><circle cx="36" cy="29" r="1.200"/><circle cx="11" cy="30" r="1.300"/></g><g fill="#45b6ee"><circle cx="5" cy="27" r="1.400"/><circle cx="43" cy="26" r="1.500"/><circle cx="39" cy="20" r="1.100"/></g>`;
+  s.innerHTML = `<path d="M2 32C7 30 10 24 14 18 17 13 20 6 24 6S31 12 34 17C38 23 41 30 46 32 40 35 8 35 2 32Z" fill="${c[0]}"/><path d="M24 6C28 6 31 12 34 17 38 23 41 30 46 32 41 34.500 31 35 24 35 31 28 28 16 24 6Z" fill="${c[1]}"/><path d="M14 24C17 18 19 12 22 10 22 15 19 20 17 25Z" fill="${c[2]}"/><g fill="${c[3]}"><circle cx="25" cy="17" r="1.300"/><circle cx="30" cy="25" r="1.300"/><circle cx="22" cy="28" r="1.500"/><circle cx="36" cy="29" r="1.200"/><circle cx="11" cy="30" r="1.300"/></g><g fill="${c[0]}"><circle cx="5" cy="27" r="1.400"/><circle cx="43" cy="26" r="1.500"/><circle cx="39" cy="20" r="1.100"/></g>`;
   return s;
 }
 function boxIcon() {
@@ -42,6 +42,32 @@ function boxIcon() {
   return s;
 }
 /* h("div", {class:"x", onclick:fn}, child, "text") makes an element. Text is always plain text. */
+/* Title case for everything shown on screen: each lowercase word gets a capital,
+   except short words like "of", "the" and "per" in the middle of a phrase.
+   Words that already have capitals (XP, Dawnku) and things like "x6.0" stay as they are. */
+const SMALL = new Set("a an the and but or nor for so yet of to in on at by per from with as vs via".split(" "));
+function title(text) {
+  if (typeof text !== "string") return text;
+  const parts = text.split(/(\s+)/), last = parts.length - 1 - (/^\s*$/.test(parts[parts.length - 1]) ? 1 : 0);
+  let start = true;
+  return parts.map((w, i) => {
+    if (!w.trim()) return w;
+    const m = w.match(/^([^\p{L}\p{N}]*)(\p{L})(.*)$/su);
+    let out = w;
+    if (m && m[2] !== m[2].toUpperCase() && !/^\d/.test(m[3])) {
+      const word = (m[2] + m[3]).replace(/[^\p{L}]+$/u, "").toLowerCase();
+      if (start || i === last || m[1].includes("(") || !SMALL.has(word)) out = m[1] + m[2].toUpperCase() + m[3];
+    }
+    start = /[.!?:]["')\]]*$/.test(w);
+    return out;
+  }).join("");
+}
+// Title-cases all the text already written in the page.
+function titlePage(root = document.body) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) if (n.nodeValue.trim() && !n.parentElement.closest("script, style")) n.nodeValue = title(n.nodeValue);
+}
+
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   if (tag === "button") el.type = "button";
@@ -51,7 +77,7 @@ function h(tag, props, ...kids) {
     else if (v === true) el.setAttribute(k, "");
     else if (v !== false && v != null) el.setAttribute(k, v);
   }
-  el.append(...kids.flat().filter(k => k != null && k !== false));
+  el.append(...kids.flat().filter(k => k != null && k !== false).map(title));
   return el;
 }
 /* For buttons that can appear under a fast-clicking mouse: ignores the first half second. */

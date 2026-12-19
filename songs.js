@@ -78,6 +78,19 @@ GAME.songs = {
     drums: ["k..hs..h"],
   },
 
+  "Dawnku": {
+    tempo: 144, lead: "sawtooth", bass: "square",
+    notes: [
+      "B4 . B4 D5 . F#5 . E5", "D5 - C#5 - B4 . A4 .", "B4 . B4 D5 . F#5 . A5", "G5 - - - F#5 . . .",
+      "E5 . E5 G5 . B5 . A5", "G5 - F#5 - E5 . D5 .", "C#5 . D5 E5 . F#5 . A5", "B5 - - - B4 . . .",
+    ],
+    bassNotes: [
+      "B1 B2 B1 B2 B1 B2 B1 B2", "G1 G2 G1 G2 G1 G2 G1 G2", "B1 B2 B1 B2 B1 B2 B1 B2", "D2 D3 D2 D3 D2 D3 D2 D3",
+      "E2 E3 E2 E3 E2 E3 E2 E3", "G1 G2 G1 G2 G1 G2 G1 G2", "F#1 F#2 F#1 F#2 F#1 F#2 F#1 F#2", "B1 B2 B1 B2 B1 . . .",
+    ],
+    drums: ["khskkhsk"],
+  },
+
   "Temu Dawn": {
     tempo: 168, lead: "square", bass: "sawtooth",
     notes: [

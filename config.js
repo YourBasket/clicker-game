@@ -52,8 +52,11 @@ const GAME = {
      "rebuild" = after Temu Dawn takes over, each lost level costs this much of
      what your highest level costs (0.1 = 10%). */
   levels: {
-    xp: { 1: 30, 5: 140, 10: 600, 20: 15e3, 30: 28e4, 40: 7e6, 50: 7e8, 60: 14e9, 70: 18e10, 80: 6e12, 90: 18e12, 100: 2e13 },
+    xp: { 1: 30, 5: 140, 10: 600, 20: 15e3, 30: 28e4, 40: 7e6, 50: 7e8, 60: 14e9, 70: 18e10, 80: 6e12, 90: 18e12, 100: 2e13, 110: 3e14, 120: 3e15, 130: 8e15, 140: 1.5e16, 150: 3e16, 160: 6e16 },
     rebuild: 0.1,
+    // Dawn can't level up past "max". Reaching it (as Dawnku) shows this message once.
+    max: 160,
+    maxMessage: "The universe is currently at bay, but Dawn is now strong enough for when the next threat emerges!",
   },
 
   /* THE DAWN ARMY: a form can join as a Dawn Servant only after Dawn has moved
@@ -64,9 +67,9 @@ const GAME = {
     level: 20,               // when the Army tab opens
     servants: [
       { id: "a1", form: "Kid Dawn", cost: 1500, growth: 1.08, perSecond: 20 },
-      { id: "a2", form: "Old Dawn", cost: 2e7, growth: 1.08, perSecond: 1e5, distributor: true },
-      { id: "a3", form: "Man Dawn", cost: 3e10, growth: 1.08, perSecond: 1e8, distributor: true },
-      { id: "a4", form: "Dawnsenberg", cost: 2e12, growth: 1.08, perSecond: 4e9, distributor: true },
+      { id: "a2", form: "Old Dawn", cost: 2e7, growth: 1.08, perSecond: 1e5, distributor: true, dust: 1 },
+      { id: "a3", form: "Man Dawn", cost: 3e10, growth: 1.08, perSecond: 1e8, distributor: true, dust: 4 },
+      { id: "a4", form: "Dawnsenberg", cost: 2e12, growth: 1.08, perSecond: 4e9, distributor: true, dust: 15 },
     ],
   },
 
@@ -87,6 +90,28 @@ const GAME = {
   temu: {
     name: "Temu Dawn", level: 100, start: 0.1, perMinute: 0.02, win: 0.2,
     image: "images/temu-dawn.webp", still: "images/temu-dawn-still.jpg", face: "images/temu-face.jpg",
+  },
+
+  /* DAWNKU: once Temu Dawn is beaten, Evolve turns Dawn into Dawnku. Every
+     10 levels after that she powers up: a new aura surrounds her and her hair
+     changes color to match. "aura" is the animation behind her picture,
+     "sparks" the lightning in front of it.
+     After evolving, Product becomes David Dust, the army becomes the Dawn Force,
+     and distributors become collectors. Each collector makes David Dust every
+     second: the servant's "dust" number above, so better Dawns make more.
+     David Dust multiplies XP: +1 for every "boost" David Dust, up to "most". */
+  dawnku: {
+    name: "Dawnku", image: "images/dawnku.jpg", sky: ["#2f9e2c", "#c4eb8a"], land: "#b98a6a",
+    auras: [
+      { level: 110, name: "Super Dawn",     image: "images/dawnku.jpg",        aura: "images/aura-yellow.webp", color: "#ffd23a" },
+      { level: 120, name: "Super Dawn 2",   image: "images/dawnku.jpg",        aura: "images/aura-yellow.webp", sparks: "images/sparks-blue.webp", color: "#7fd8ff" },
+      { level: 130, name: "Super Dawn 3",   image: "images/dawnku.jpg",        aura: "images/aura-yellow.webp", sparks: "images/sparks-yellow.webp", color: "#fff36b" },
+      { level: 140, name: "Dawn God",       image: "images/dawnku-red.jpg",    aura: "images/aura-pink.webp",   color: "#ff4f7a" },
+      { level: 150, name: "Super Dawn God", image: "images/dawnku-blue.jpg",   aura: "images/aura-blue.webp",   color: "#3ad1ff" },
+      { level: 160, name: "Ultra Dawn",     image: "images/dawnku-galaxy.jpg", aura: "images/aura-galaxy.webp", color: "#9b6bff" },
+    ],
+    dust: { name: "David Dust", boost: 1000, most: 10 },
+    armyName: "Dawn Force", distributor: "collector",
   },
 
   /* UPGRADES. "growth" = how much the price rises each time (1.15 = 15%). */

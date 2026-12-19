@@ -3,7 +3,7 @@
 {
   const $ = id => document.getElementById(id);
   const C = Core, G = GAME, fmt = C.fmt;
-  const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  const set = (el, text) => { text = title(String(text)); if (el.textContent !== text) el.textContent = text; };
   const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   /* ---------- saving ---------- */
@@ -44,13 +44,71 @@
     return el;
   }
   const formOf = a => G.forms.find(f => f.name === a.form);
+  // Words that change once Dawn evolves into Dawnku.
+  const D = G.dawnku, ku = () => C.s.evolved;
+  const words = () => ku() ? { product: D.dust.name, army: D.armyName, dist: D.distributor }
+    : { product: G.product.name, army: G.tabs.army, dist: "distributor" };
+  const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? "" : "s"}`;
 
   /* ---------- Dawn: the next form slowly fades in over the current one ----------
      If the next form has "first" pieces (like glasses, then a hat), each one gets
      an equal share of the time, and the full picture fades in last. */
   let shown = -1, layers = [];
+  const aura = h("img", { class: "aura", alt: "", hidden: true }), sparks = h("img", { class: "aura sparks", alt: "", hidden: true });
+  $("pad").prepend(aura); $("pad").append(sparks);
+  // The aura animations are bigger than her picture, so they're lined up with it here.
+  function placeAura() {
+    const c = $("clicker"), k = 520 / 270, w = c.offsetWidth * k;
+    for (const el of [aura, sparks]) Object.assign(el.style, { width: w + "px", height: w + "px",
+      left: c.offsetLeft + c.offsetWidth / 2 - w / 2 + "px", top: c.offsetTop - 6 + c.offsetHeight / 2 - w / 2 + "px" });
+  }
+  new ResizeObserver(placeAura).observe($("clicker"));
+  function drawKu() {
+    const i = C.auraAt(C.s.level), a = D.auras[i], next = D.auras[i + 1], key = "ku" + i;
+    if (shown !== key) {
+      const first = typeof shown !== "string";
+      shown = key;
+      const pic = photo({ image: a ? a.image : D.image, name: D.name });
+      if (!first && !calmMotion.matches) pic.classList.add("newhair");
+      $("clicker").replaceChildren(...(first ? [] : [$("clicker").lastChild]), pic);
+      $("clicker").style.setProperty("--slide", "0%");
+      aura.hidden = !a; sparks.hidden = !a?.sparks;
+      if (a) { aura.src = a.aura; if (a.sparks) sparks.src = a.sparks; }
+      for (const [k, v] of [["--a", D.sky[0]], ["--b", D.sky[1]], ["--land", D.land]]) $("scene").style.setProperty(k, v);
+      $("scene").style.setProperty("--glow", a ? a.color : "transparent");
+      $("scene").classList.toggle("powered", !!a);   // a dark sky so the aura stands out
+      placeAura();
+    }
+    const from = a ? a.level : G.temu.level, part = next ? Math.min(1, (C.s.level - from + C.s.xp / C.needXp(C.s.level)) / (next.level - from)) : 1;
+    set($("stageName"), a ? a.name : D.name);
+    set($("stageOf"), `Stage ${G.forms.length + 2 + i} of ${G.forms.length + 1 + D.auras.length}`);
+    set($("nextLabel"), next ? `Next: ${next.name} (level ${next.level})` : "Every aura unlocked");
+    set($("nextPct"), next ? Math.floor(part * 100) + "%" : "Final form");
+    $("nextBar").style.width = part * 100 + "%";
+  }
+  function drawLevel() {
+    const maxed = C.s.level >= G.levels.max;
+    set($("levelNum"), fmt(C.s.level));
+    $("levelBar").style.width = (maxed ? 1 : C.s.xp / C.needXp(C.s.level)) * 100 + "%";
+    set($("levelXp"), maxed ? "MAX LEVEL" : `${fmt(C.s.xp)} of ${fmt(C.needXp(C.s.level))} XP`);
+  }
+  // At the max level (as Dawnku), the message shows once, after the power-up has played.
+  let peaceSoon = false;
+  function checkPeace() {
+    if (peaceSoon || C.s.peace || !ku() || C.s.level < G.levels.max) return;
+    peaceSoon = true;
+    setTimeout(function tryNow() {
+      if (document.querySelector("dialog[open]") || !$("cine").hidden || C.fighting) return setTimeout(tryNow, 1000);
+      C.s.peace = true; save();
+      popup("MAX LEVEL REACHED", G.levels.maxMessage, [["OK", null, true]]);
+    }, 2800);
+  }
   function drawDawn() {
+    drawLevel();
+    if (ku()) return drawKu();
+    aura.hidden = sparks.hidden = true; $("scene").style.setProperty("--glow", "transparent"); $("scene").classList.remove("powered");
     const f = C.form();
+    if (typeof shown === "string") shown = -1;
     if (shown !== f.i) {
       shown = f.i;
       layers = f.next ? [...(f.next.first || []).map(image => { const el = photo({ image, name: "" }); el.classList.add("piece"); return el; }), photo(f.next)] : [];
@@ -63,13 +121,17 @@
     $("clicker").style.setProperty("--slide", (slide * Math.min(1, f.part * 10)).toFixed(2) + "%");
     // Three separate boxes: Dawn's stage, her level, and how close the next Dawn is.
     set($("stageName"), f.now.name);
-    set($("stageOf"), `Stage ${f.i + 1} of ${G.forms.length}`);
-    set($("levelNum"), fmt(C.s.level));
-    $("levelBar").style.width = C.s.xp / C.needXp(C.s.level) * 100 + "%";
-    set($("levelXp"), `${fmt(C.s.xp)} of ${fmt(C.needXp(C.s.level))} XP`);
-    set($("nextLabel"), f.next ? `Next: ${f.next.name} (${f.next.how}, level ${f.next.level})` : "Next: coming soon");
-    set($("nextPct"), f.next ? Math.floor(f.part * 100) + "%" : "Final form");
-    $("nextBar").style.width = (f.next ? f.part : 1) * 100 + "%";
+    set($("stageOf"), `Stage ${f.i + 1} of ${G.forms.length + 1 + D.auras.length}`);
+    if (f.next) {
+      set($("nextLabel"), `Next: ${f.next.name} (${f.next.how}, level ${f.next.level})`);
+      set($("nextPct"), Math.floor(f.part * 100) + "%");
+      $("nextBar").style.width = f.part * 100 + "%";
+    } else {                                   // Dawnsenberg: beat Temu Dawn, then evolve
+      const ready = C.s.temu === "beaten", part = Math.min(1, (C.s.level - f.now.level) / (G.temu.level - f.now.level));
+      set($("nextLabel"), `Next: ${D.name} (${ready ? "press Evolve" : C.s.level >= G.temu.level ? `beat ${G.temu.name}` : `beat ${G.temu.name} at level ${G.temu.level}`})`);
+      set($("nextPct"), ready ? "Ready" : Math.floor(part * 100) + "%");
+      $("nextBar").style.width = (ready ? 1 : part) * 100 + "%";
+    }
   }
   C.onForm = () => {
     if (calmMotion.matches) return;
@@ -129,7 +191,7 @@
     let drawn = null;
     return [[title, field, extra, h("ul", { class: "servants" }, cards.map(c => c.el))], () => {
       const size = C.armySize(), key = G.army.servants.map(a => C.lv(a.id) + "/" + C.dist(a)).join();
-      set(title, `${fmt(size)} Dawn Servant${size === 1 ? "" : "s"}, earning ${fmt(C.rate.army)} per second`);
+      set(title, `${words().army}: ${plural(size, "Dawn Servant")}, earning ${fmt(C.rate.army)} per second`);
       if (key !== drawn) {                  // shows up to 60 faces, in proportion to the real army
         drawn = key;
         const scale = Math.min(1, 60 / Math.max(1, size));
@@ -149,8 +211,9 @@
         const sells = C.making() && !!a.distributor, n = C.dist(a), free = C.lv(a.id) - n, can = C.canPromote(a);
         c.more.hidden = c.up.hidden = !sells;
         if (!sells) continue;
-        set(c.more, `${fmt(n)} distributor${n === 1 ? "" : "s"}, each earns ${fmt(a.perSecond * C.rate.all * G.distributors.times)} per second`);
-        set(c.up, free ? `Make a distributor for ${fmt(C.distCost(a))}` : C.lv(a.id) ? "All are distributors" : "Recruit one first");
+        const w = words().dist;
+        set(c.more, `${plural(n, w)}, each earns ${fmt(a.perSecond * C.rate.all * G.distributors.times)} per second${ku() ? ` and ${fmt(a.dust)} ${D.dust.name}` : ""}`);
+        set(c.up, free ? `Make a ${w} for ${fmt(C.distCost(a))}` : C.lv(a.id) ? `All are ${w}s` : "Recruit one first");
         c.up.className = can ? "blue" : ""; c.up.setAttribute("aria-disabled", !can);
       }
     }];
@@ -166,11 +229,37 @@
       const before = C.s.temu === "on" ? C.s.share : T.start;
       C.fightOver(won); save(); draw();
       if (won) popup(`You beat ${T.name}!`, "The whole market is yours again, and Dawn can evolve.", [["Evolve", evolve, true], ["Not yet"]]);
-      else if (C.s.temu === "on") popup(`${T.name} won the fight`, `She went from ${share(before)} to ${share(C.s.share)} of your ${G.product.name} market.`, [["Keep Producing", null, true]], T.still);
+      else if (C.s.temu === "on") popup(`${T.name} won the fight`, `She went from ${share(before)} to ${share(C.s.share)} of your ${words().product} market.`, [["Keep Producing", null, true]], T.still);
     });
   }
-  // What Dawn evolves into hasn't been decided yet.
-  function evolve() { popup("Coming soon", "Dawn's next evolution isn't ready yet.", [["OK", null, true]]); }
+  /* ---------- evolving into Dawnku ----------
+     Dawnsenberg powers up (shaking, energy rings, a burst of light) and Dawnku
+     appears. With reduced motion it's a plain fade. */
+  function evolve() {
+    if (C.s.temu !== "beaten" || C.s.evolved || !$("cine").hidden) return;
+    const last = G.forms[G.forms.length - 1], calm = calmMotion.matches;
+    const before = photo(last), after = photo({ image: D.image, name: D.name }), title = h("h2"), go = h("button", { class: "main", hidden: true }, "Continue");
+    const cine = $("cine");
+    cine.className = "cine" + (calm ? " calm" : "");
+    cine.replaceChildren(h("div", { class: "rings" }, h("i"), h("i"), h("i")), h("div", { class: "who" }, before, after), title, h("div", { class: "flash" }), go);
+    cine.hidden = false; set(title, "Dawn is evolving…");
+    const finish = () => { cine.hidden = true; cine.replaceChildren(); };
+    setTimeout(() => {
+      C.evolve(); save(); open(tab);
+      cine.classList.add("done"); set(title, `Dawn evolved into ${D.name}!`);
+      go.hidden = false; go.onclick = finish; go.focus();
+    }, calm ? 1200 : 3600);
+  }
+  // Every 10 levels after evolving, a new aura (and hair color).
+  C.onAura = i => {
+    const a = D.auras[i];
+    C.say(`${a.name}! Dawn's aura powered up`);
+    if (calmMotion.matches) return;
+    const p = $("pad"), tag = h("b", { class: "powtag" }, a.name);
+    tag.style.setProperty("--c", a.color);
+    p.append(tag); setTimeout(() => tag.remove(), 2600);
+    p.classList.remove("powerup"); void p.offsetWidth; p.classList.add("powerup");
+  };
   C.onTakeover = lost => {
     save(); open(tab);
     const f = C.form();
@@ -178,8 +267,9 @@
   };
   function drawTemu() {
     const on = C.s.temu === "on";
-    $("market").hidden = !on; $("evolve").hidden = C.s.temu !== "beaten";
-    document.querySelector(".stage").classList.toggle("war", on || C.s.temu === "beaten");
+    const ready = C.s.temu === "beaten" && !C.s.evolved;
+    $("market").hidden = !on; $("evolve").hidden = !ready;
+    document.querySelector(".stage").classList.toggle("war", on || ready);
     if (on) {
       set($("marketText"), `${T.name}'s Share of the Market`); set($("marketShare"), share(C.s.share));
       $("marketBar").style.width = C.s.share * 100 + "%";
@@ -193,9 +283,9 @@
 
   /* ---------- tabs ---------- */
   let tab = "click", drawView = () => {};
-  const nav = {}, locked = id => id === "army" && C.s.level < G.army.level;
+  const nav = {}, locked = id => id === "army" && C.s.level < G.army.level, tabName = id => id === "army" ? words().army : G.tabs[id];
   for (const id of Object.keys(G.tabs)) {
-    nav[id] = h("button", { onclick: () => locked(id) ? C.say(`The ${G.tabs.army} opens at level ${G.army.level}`) : open(id) });
+    nav[id] = h("button", { onclick: () => locked(id) ? C.say(`The ${tabName("army")} opens at level ${G.army.level}`) : open(id) });
     $("nav").append(nav[id]);
   }
   function open(id) {
@@ -205,20 +295,22 @@
     draw();
   }
   function draw() {
-    Music.set(C.fighting ? G.temu.name : C.form().now.name);
+    Music.set(C.fighting ? G.temu.name : ku() ? D.name : C.form().now.name);
     set($("points"), fmt(Math.floor(C.s.points)));
     set($("perClick"), `${fmt(C.rate.click)} per click,`);
     set($("perSec"), `${fmt(C.rate.sec)} per second`);
     $("productBox").hidden = !C.making();
-    set($("product"), `${fmt(Math.floor(C.s.product))} ${G.product.name}`);
-    set($("productRate"), `${fmt(G.product.perSecond)} per second, XP x${C.xpTimes().toFixed(1)}`);
+    set($("product"), `${fmt(Math.floor(C.s.product))} ${words().product}`);
+    set($("productRate"), `${fmt(C.productRate())} per second, XP x${C.xpTimes().toFixed(1)}`);
+    if (iconKu !== ku()) { iconKu = ku(); $("productIcon").replaceChildren(iconKu ? productIcon(["#ff9a2e", "#e06a00", "#ffd29a", "#fff0dc"]) : productIcon()); $("productBox").classList.toggle("dust", iconKu); }
     drawDawn();
     for (const id in nav) {
-      set(nav[id], locked(id) ? `${G.tabs[id]}: level ${G.army.level}` : G.tabs[id]);
+      set(nav[id], locked(id) ? `${tabName(id)}: level ${G.army.level}` : tabName(id));
       nav[id].classList.toggle("locked", locked(id));
       nav[id].setAttribute("aria-pressed", id === tab);
     }
-    drawView(); drawTemu();
+    document.body.classList.toggle("dawnku", ku());   // collectors turn orange like David Dust
+    drawView(); drawTemu(); checkPeace();
   }
 
   /* ---------- reset ---------- */
@@ -227,13 +319,17 @@
 
   /* ---------- start ---------- */
   for (const k in G.colors) document.documentElement.style.setProperty("--" + k, G.colors[k]);
+  titlePage();
   document.title = G.title; set($("title"), G.title); set($("currency"), G.currency);
   $("clicker").setAttribute("aria-label", "Click Dawn to earn " + G.currency);
-  $("productIcon").append(productIcon());
+  let iconKu = null;
   const showMusic = () => { set($("music"), Music.on ? "Music: on" : "Music: off"); $("music").setAttribute("aria-pressed", Music.on); };
   $("music").onclick = () => { Music.toggle(); showMusic(); };
   showMusic();
   open("click");
+  // Saves from before Dawnku existed: anyone who already beat Temu Dawn is told right away.
+  if (C.s.temu === "beaten" && !C.s.evolved)
+    popup("Dawn can evolve!", `You beat ${G.temu.name}, so Dawn is ready to become ${D.name}.`, [["Evolve", evolve, true], ["Not yet"]]);
 
   let before = Date.now(), sinceSave = 0;
   setInterval(() => {

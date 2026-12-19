@@ -8,7 +8,7 @@ const ROUNDS = [
     play(box, done) {
       let hits = 0, time = 20, next = 0;
       const info = h("p", { class: "ginfo" }), cells = Array.from({ length: 9 }, () => h("button", { class: "hole", "aria-label": "Empty" }));
-      const show = () => { info.textContent = `${hits} of 14 boxes, ${Math.ceil(time)}s left`; };
+      const show = () => { info.textContent = title(`${hits} of 14 boxes, ${Math.ceil(time)}s left`); };
       const clear = c => { c.className = "hole"; c.kind = ""; c.replaceChildren(); c.setAttribute("aria-label", "Empty"); };
       for (const c of cells) c.onpointerdown = c.onclick = e => {
         if ((e.type === "click" && e.detail) || !c.kind) return;      // the pointer already counted
@@ -41,7 +41,7 @@ const ROUNDS = [
       let at = 50, time = 12, over = false;
       const info = h("p", { class: "ginfo" }), mine = h("i"), pull = h("button", { class: "pull" }, "Pull!");
       const end = (won, text) => { if (over) return; over = true; clearInterval(timer); done(won, text); };
-      const show = () => { mine.style.width = at + "%"; info.textContent = `You have ${Math.round(at)}% of the customers, ${Math.ceil(time)}s left`; };
+      const show = () => { mine.style.width = at + "%"; info.textContent = title(`You have ${Math.round(at)}% of the customers, ${Math.ceil(time)}s left`); };
       pull.onclick = () => { at = Math.min(100, at + 3.6); show(); if (at >= 100) end(true, "Every customer came back to you!"); };
       pull.onkeydown = e => { if (e.repeat) e.preventDefault(); };
       box.append(info, h("div", { class: "tug" }, mine), pull);
@@ -59,7 +59,7 @@ const ROUNDS = [
     play(box, done) {
       const sizes = [12, 18, 24, 30, 36]; let found = 0, time = 14;
       const info = h("p", { class: "ginfo" }), grid = h("div", { class: "crowd" });
-      const show = () => { info.textContent = `Found ${found} of 5, ${Math.max(0, Math.ceil(time))}s left`; };
+      const show = () => { info.textContent = title(`Found ${found} of 5, ${Math.max(0, Math.ceil(time))}s left`); };
       function deal() {
         const n = sizes[found], fake = Math.floor(Math.random() * n);
         grid.replaceChildren(...Array.from({ length: n }, (_, i) => {
@@ -86,7 +86,7 @@ function temuFight(dialog, over) {
   const box = h("div", { class: "round" }), score = h("p", { class: "fscore" });
   const quit = h("button", { class: "quit", onclick: () => finish(false) }, "Give up");
   dialog.replaceChildren(h("div", { class: "fhead" }, h("img", { src: calm ? T.still : T.image, alt: T.name + " with glowing red eyes, holding a phone" }), h("div", null, h("h2", null, T.name), score, quit)), box);
-  const tally = () => { score.textContent = `You ${won}, ${T.name} ${lost}. First to 2 wins.`; };
+  const tally = () => { score.textContent = title(`You ${won}, ${T.name} ${lost}. First to 2 wins.`); };
   function finish(result) { stop?.(); stop = null; dialog.close(); over(result); }
   function intro() {
     const r = ROUNDS[round];

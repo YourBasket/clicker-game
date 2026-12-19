@@ -1,7 +1,7 @@
 /* The rules of the game: no drawing in here. Names and numbers are in config.js. */
 "use strict";
 const Core = (() => {
-  const G = GAME, C = { say() {}, onForm() {}, onTakeover() {}, fighting: false, G };   // ui.js fills these in
+  const G = GAME, D = G.dawnku, C = { say() {}, onForm() {}, onTakeover() {}, onAura() {}, fighting: false, G };   // ui.js fills these in
   const num = v => typeof v === "number" && isFinite(v) && v >= 0 ? v : 0;
   let s, rate = {};
 
@@ -17,13 +17,16 @@ const Core = (() => {
     d = d && typeof d === "object" ? d : {};
     if (d.level && d.v !== 2) d = { ...d, level: moved(num(d.level)), best: moved(Math.max(num(d.level), num(d.best))), xp: 0 };
     const n = { v: 2, points: num(d.points), level: Math.max(1, Math.floor(num(d.level))), xp: 0, product: num(d.product), levels: {}, distributors: {} };
-    n.best = Math.max(n.level, Math.floor(num(d.best)));   // the highest level ever reached
+    n.level = Math.min(n.level, G.levels.max);
+    n.best = Math.min(G.levels.max, Math.max(n.level, Math.floor(num(d.best))));   // the highest level ever reached
+    n.peace = d.peace === true;   // the max level message has been shown
     n.temu = ["on", "beaten"].includes(d.temu) ? d.temu : "";  // "" = she hasn't shown up yet
     n.share = n.temu === "on" ? Math.min(.999, num(d.share)) : 0;
+    n.evolved = d.evolved === true && n.temu === "beaten";   // she has become Dawnku
     n.rebuild = n.temu ? 0 : Math.min(n.best, Math.floor(num(d.rebuild)));   // the level she was at when the market fell
-    n.xp = Math.min(num(d.xp), xpFor(n.level, n.rebuild) * .999);
+    n.xp = n.level >= G.levels.max ? 0 : Math.min(num(d.xp), xpFor(n.level, n.rebuild) * .999);
     for (const u of [...G.click, ...G.helpers, ...G.boosts, ...G.army.servants]) n.levels[u.id] = Math.floor(num((d.levels || {})[u.id]));
-    for (const a of G.army.servants) if (n.best < clearedAt(a.form)) n.levels[a.id] = 0;
+    for (const a of G.army.servants) if (n.best < clearedAt(a.form, n)) n.levels[a.id] = 0;
     for (const a of G.army.servants) n.distributors[a.id] = a.distributor ? Math.min(n.levels[a.id], Math.floor(num((d.distributors || {})[a.id]))) : 0;
     return n;
   }
@@ -67,28 +70,44 @@ const Core = (() => {
     return { i, now, next, part: (s.level - now.level + s.xp / needXp(s.level)) / (next.level - now.level) };
   }
   function addXp(n) {
-    const first = s.level, best = s.best;
+    const first = s.level, best = s.best, max = G.levels.max;
+    if (first >= max) { s.xp = 0; return; }
     s.xp += n * xpTimes();
-    while (s.xp >= needXp(s.level)) s.xp -= needXp(s.level++);
+    while (s.level < max && s.xp >= needXp(s.level)) s.xp -= needXp(s.level++);
+    if (s.level >= max) s.xp = 0;
     if (s.level === first) return;
     s.best = Math.max(best, s.level);
     if (s.level >= s.rebuild) s.rebuild = 0;
     for (const a of G.army.servants) if (clearedAt(a.form) > best && canServe(a)) C.say(`Dawn moved on from ${a.form}, so ${a.form}s can join the Dawn Army!`);
     const i = formAt(s.level);
     if (i > formAt(first)) { C.say(`${G.forms[i].how} complete: ${G.forms[i].name}!`); C.onForm(); }
+    if (s.evolved && auraAt(s.level) > auraAt(first)) C.onAura(auraAt(s.level));
     if (first < productAt && making()) C.say(`${G.product.form} has started making ${G.product.name}!`);
   }
 
   /* ---------- the Dawn Army ---------- */
-  // A form can join once Dawn has moved on to the one after it. The last form never has.
-  const clearedAt = name => G.forms[G.forms.findIndex(f => f.name === name) + 1]?.level ?? Infinity;
+  // A form can join once Dawn has moved on to the one after it. The last form
+  // can join once she has evolved into Dawnku.
+  const clearedAt = (name, st = s) => G.forms[G.forms.findIndex(f => f.name === name) + 1]?.level ?? (st.evolved ? G.temu.level : Infinity);
   const canServe = a => s.best >= clearedAt(a.form);
   const armySize = () => G.army.servants.reduce((t, a) => t + lv(a.id), 0);
 
   /* ---------- Product and distributors ---------- */
   const productAt = G.forms.find(f => f.name === G.product.form).level;
   const making = () => s.level >= productAt;
-  const xpTimes = () => making() ? Math.min(G.product.most, 1 + s.product / G.product.boost) : 1;
+  const xpTimes = () => !making() ? 1 : s.evolved ? Math.min(D.dust.most, 1 + s.product / D.dust.boost) : Math.min(G.product.most, 1 + s.product / G.product.boost);
+  const dustRate = () => s.evolved ? G.army.servants.reduce((t, a) => t + dist(a) * (a.dust || 0), 0) : 0;
+  const productRate = () => making() ? G.product.perSecond + dustRate() : 0;
+
+  /* ---------- Dawnku and her auras ---------- */
+  const auraAt = level => D.auras.reduce((at, a, i) => a.level <= level ? i : at, -1);   // -1 = no aura yet
+  function evolve() {
+    if (s.temu !== "beaten" || s.evolved) return false;
+    s.evolved = true; calc();
+    const last = G.forms[G.forms.length - 1].name;
+    C.say(`Dawn moved on from ${last}, so ${last}s can join the ${D.armyName}!`);
+    return true;
+  }
   const distCost = a => Math.ceil(a.cost * G.distributors.cost * G.distributors.growth ** dist(a));
   const canPromote = a => making() && !!a.distributor && dist(a) < lv(a.id) && distCost(a) <= s.points;
   function promote(a) {                     // turns one servant into a distributor
@@ -132,7 +151,7 @@ const Core = (() => {
   // Every click, Dawn earned and Product made is 1 XP.
   function click() { s.points += rate.click; addXp(1 + rate.click); return rate.click; }
   function tick(dt) {
-    const dawns = rate.sec * dt, product = making() ? G.product.perSecond * dt : 0;
+    const dawns = rate.sec * dt, product = productRate() * dt;
     s.points += dawns; s.product += product; addXp(dawns + product);
     if (s.temu === "on" && !C.fighting) temuTakes(G.temu.perMinute / 60 * dt);
   }
@@ -151,6 +170,6 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); calc(); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+  return Object.assign(C, { load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;
