@@ -14,36 +14,35 @@ const GAME = {
   currency: "Dawns",
   saveKey: "my-clicker-save",
 
-  colors: {
-    panel:     "#ffffff",    // the right side
-    ink:       "#2a1533",    // text and outlines
-    accent:    "#cf3518",    // prices and main buttons
-    onAccent:  "#ffffff",    // text on the accent colour
-    highlight: "#ffc63a",    // icon tiles, bars, the sun
-  },
+  /* LEADERBOARD: the address of the leaderboard server on your Pi.
+     This is your Pi's Tailscale Funnel address. (If it ever says YOUR-PI,
+     the Leaderboard button stays hidden.)
+     "every" = how often (seconds) the game sends the player's Dawns. */
+  leaderboard: { url: "https://cade-pi5.tail9d2566.ts.net", every: 60, refresh: 20 },
 
   /* DAWN'S FORMS, in order. The picture you click slowly fades into the next
      one as you level up. "level" = when that form is complete, "how" = the
      name of the change.
      "first" = pieces that fade in one at a time before the full picture does.
      "slide" = moves the form before it this % to the right, so the faces line up.
-     "sky" = the colour behind her at the top and bottom, "land" = the hills. */
+     "sky" = the colour behind her at the top and bottom, "land" = the hills.
+     "accent" = the colour of buttons, bars and prices while she's in that form. */
   forms: [
     { name: "Normal Dawn", level: 1,  image: "images/dawn-normal.jpg",
-      sky: ["#ff9e7a", "#ffe29a"], land: "#3d7a4e" },
+      sky: ["#ff9e7a", "#ffe29a"], land: "#3d7a4e", accent: "#e8590c" },
     { name: "Kid Dawn",    level: 10,  image: "images/dawn-kid.jpg",    how: "Deage",
-      sky: ["#59c3d8", "#ffe6a0"], land: "#1f8a78" },
+      sky: ["#59c3d8", "#ffe6a0"], land: "#1f8a78", accent: "#0b84c6" },
     { name: "Normal Dawn", level: 20, image: "images/dawn-normal.jpg", how: "Reage",
-      sky: ["#f7a65e", "#fff0a8"], land: "#24563f" },
+      sky: ["#f7a65e", "#fff0a8"], land: "#24563f", accent: "#d9480f" },
     { name: "Old Dawn",    level: 30, image: "images/dawn-old.jpg",    how: "Age",
-      sky: ["#b39ae8", "#ffc9c2"], land: "#56548c" },
+      sky: ["#b39ae8", "#ffc9c2"], land: "#56548c", accent: "#7048e8" },
     { name: "Normal Dawn", level: 40, image: "images/dawn-normal.jpg", how: "Deage",
-      sky: ["#f58fa8", "#ffd3a1"], land: "#2c6b8f" },
+      sky: ["#f58fa8", "#ffd3a1"], land: "#2c6b8f", accent: "#c2255c" },
     { name: "Man Dawn",    level: 50, image: "images/dawn-man.jpg",    how: "Grow beard",
-      sky: ["#ff8360", "#ffd27a"], land: "#b5602f" },
+      sky: ["#ff8360", "#ffd27a"], land: "#b5602f", accent: "#0c8a7e" },
     { name: "Dawnsenberg", level: 60, slide: 10, image: "images/dawn-dawnsenberg.jpg", how: "Transform",
       first: ["images/dawn-glasses.webp", "images/dawn-hat.webp"],
-      sky: ["#7fb0b5", "#f2d795"], land: "#7a7a35" },
+      sky: ["#7fb0b5", "#f2d795"], land: "#7a7a35", accent: "#1c64d9" },
   ],
 
   /* LEVELS: every click, every Dawn earned and every Product made is 1 XP.
@@ -101,21 +100,27 @@ const GAME = {
      second: the servant's "dust" number above, so better Dawns make more.
      David Dust multiplies XP: +1 for every "boost" David Dust, up to "most". */
   dawnku: {
-    name: "Dawnku", image: "images/dawnku.jpg", sky: ["#2f9e2c", "#c4eb8a"], land: "#b98a6a",
+    name: "Dawnku", image: "images/dawnku.jpg", sky: ["#2f9e2c", "#c4eb8a"], land: "#b98a6a", accent: "#40c057",   // once she's Dawnku the game goes dark, and each aura's colour becomes the accent
     auras: [
-      { level: 110, name: "Super Dawn",     image: "images/dawnku.jpg",        aura: "images/aura-yellow.webp", color: "#ffd23a" },
-      { level: 120, name: "Super Dawn 2",   image: "images/dawnku.jpg",        aura: "images/aura-yellow.webp", sparks: "images/sparks-blue.webp", color: "#7fd8ff" },
-      { level: 130, name: "Super Dawn 3",   image: "images/dawnku.jpg",        aura: "images/aura-yellow.webp", sparks: "images/sparks-yellow.webp", color: "#fff36b" },
-      { level: 140, name: "Dawn God",       image: "images/dawnku-red.jpg",    aura: "images/aura-pink.webp",   color: "#ff4f7a" },
-      { level: 150, name: "Super Dawn God", image: "images/dawnku-blue.jpg",   aura: "images/aura-blue.webp",   color: "#3ad1ff" },
-      { level: 160, name: "Ultra Dawn",     image: "images/dawnku-galaxy.jpg", aura: "images/aura-galaxy.webp", color: "#9b6bff" },
+      { level: 110, name: "Super Dawn",     image: "images/dawnku.jpg",        aura: "images/aura-yellow.webp", color: "#ffd23a", boost: 2, price: 1 },
+      { level: 120, name: "Super Dawn 2",   image: "images/dawnku.jpg",        aura: "images/aura-yellow.webp", sparks: "images/sparks-blue.webp", color: "#7fd8ff", boost: 3, price: 2 },
+      { level: 130, name: "Super Dawn 3",   image: "images/dawnku.jpg",        aura: "images/aura-yellow.webp", sparks: "images/sparks-yellow.webp", color: "#fff36b", boost: 4, price: 3 },
+      { level: 140, name: "Dawn God",       image: "images/dawnku-red.jpg",    aura: "images/aura-pink.webp",   color: "#ff4f7a", boost: 6, price: 5 },
+      { level: 150, name: "Super Dawn God", image: "images/dawnku-blue.jpg",   aura: "images/aura-blue.webp",   color: "#3ad1ff", boost: 8, price: 7 },
+      { level: 160, name: "Ultra Dawn",     image: "images/dawnku-galaxy.jpg", aura: "images/aura-galaxy.webp", color: "#9b6bff", boost: 12, price: 11 },
     ],
     dust: { name: "David Dust", boost: 1000, most: 10 },
+    /* AURA FARM: each aura opens in the farm once Dawn moves past it (Ultra Dawn
+       at the max level). Put one kind of Dawn from the Dawn Force in an aura and
+       every Dawn of that kind earns "boost" times as much (Dawns and David Dust)
+       for "seconds". Then the aura regenerates for "rest" seconds.
+       Price = that Dawn's earnings per second x "cost" x the aura's "price". */
+    farm: { name: "Aura Farm", cost: 60000, seconds: 120, rest: 60 },
     armyName: "Dawn Force", distributor: "collector",
   },
 
   /* UPGRADES. "growth" = how much the price rises each time (1.15 = 15%). */
-  tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army" },
+  tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm" },
 
   /* CLICK: "adds" = extra Dawns per click. */
   click: [

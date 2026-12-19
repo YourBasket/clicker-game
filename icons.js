@@ -62,6 +62,8 @@ function title(text) {
     return out;
   }).join("");
 }
+// Explanations (full sentences) stay in normal sentence case: wrap them in plain().
+const plain = text => document.createTextNode(text);
 // Title-cases all the text already written in the page.
 function titlePage(root = document.body) {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

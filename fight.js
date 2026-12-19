@@ -86,7 +86,7 @@ function temuFight(dialog, over) {
   const box = h("div", { class: "round" }), score = h("p", { class: "fscore" });
   const quit = h("button", { class: "quit", onclick: () => finish(false) }, "Give up");
   dialog.replaceChildren(h("div", { class: "fhead" }, h("img", { src: calm ? T.still : T.image, alt: T.name + " with glowing red eyes, holding a phone" }), h("div", null, h("h2", null, T.name), score, quit)), box);
-  const tally = () => { score.textContent = title(`You ${won}, ${T.name} ${lost}. First to 2 wins.`); };
+  const tally = () => { score.textContent = `You ${won}, ${T.name} ${lost}. First to 2 wins.`; };
   function finish(result) { stop?.(); stop = null; dialog.close(); over(result); }
   function intro() {
     const r = ROUNDS[round];
@@ -97,11 +97,11 @@ function temuFight(dialog, over) {
         stop = null; ok ? won++ : lost++; round++; tally();
         const end = won === 2 || lost === 2;
         const next = h("button", { class: "main", onclick: settled(() => end ? finish(won === 2) : intro()) }, end ? "Finish" : "Next round");
-        box.replaceChildren(h("h3", null, ok ? "You won the round" : "She won the round"), h("p", null, text), h("div", { class: "row" }, next));
+        box.replaceChildren(h("h3", null, ok ? "You won the round" : "She won the round"), h("p", null, plain(text)), h("div", { class: "row" }, next));
         next.focus();
       });
     }) }, "Start");
-    box.replaceChildren(h("h3", null, `Round ${round + 1}: ${r.name}`), h("p", null, r.rule), h("div", { class: "row" }, go));
+    box.replaceChildren(h("h3", null, `Round ${round + 1}: ${r.name}`), h("p", null, plain(r.rule)), h("div", { class: "row" }, go));
     go.focus();
   }
   dialog.oncancel = e => e.preventDefault();          // Esc doesn't skip the fight

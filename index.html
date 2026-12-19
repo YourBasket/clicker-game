@@ -7,12 +7,21 @@
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
+  <header class="top">
+    <h1 class="brand"><span class="mark" aria-hidden="true"></span><span id="title"></span></h1>
+    <div class="btns">
+      <button class="small trophy" id="boardBtn" type="button" aria-haspopup="dialog" hidden></button>
+      <button class="small square" id="music" type="button"></button>
+      <button class="small square" id="reset" type="button" aria-label="Reset the game" title="Reset the game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.7 10.1l2.9-.8A5 5 0 1 0 8.5 8.4L11 11H4V4l2.4 2.4A8 8 0 0 1 12 4z"/></svg></button>
+    </div>
+  </header>
+
   <main class="game">
-    <section class="stage" aria-label="Clicker">
+    <section class="stage" aria-label="Dawn">
       <div class="scene" id="scene" aria-hidden="true">
         <i class="sun"></i>
         <svg class="hills" viewBox="0 0 600 300" preserveAspectRatio="none">
@@ -22,24 +31,19 @@
         </svg>
       </div>
 
-      <header>
-        <h1 id="title"></h1>
-        <div class="btns">
-          <button class="small" id="music" type="button"></button>
-          <button class="small" id="reset" type="button">Reset</button>
-        </div>
-      </header>
-
+      <!-- your Dawns (and Product / David Dust) sit on Dawn's stage, as part of the game -->
       <div class="score">
-        <strong id="points">0</strong><span id="currency"></span>
-        <p><span id="perClick"></span> <span id="perSec"></span></p>
+        <div class="wallet">
+          <p class="money"><strong id="points">0</strong> <span id="currency"></span></p>
+          <p class="rates"><span id="perClick"></span> <span id="perSec"></span></p>
+        </div>
         <p class="product" id="productBox" hidden><span id="productIcon"></span><b id="product"></b><span id="productRate"></span></p>
       </div>
 
       <div class="status">
         <div class="box now"><small>Dawn's stage</small><b id="stageName"></b><small id="stageOf"></small></div>
         <div class="box level"><small>Level</small><b id="levelNum"></b><div class="bar"><i id="levelBar"></i></div><small id="levelXp"></small></div>
-        <div class="box next"><p><small id="nextLabel"></small><b id="nextPct"></b></p><div class="bar"><i id="nextBar"></i></div></div>
+        <div class="box next"><small id="nextLabel"></small><b id="nextPct"></b><div class="bar"><i id="nextBar"></i></div></div>
       </div>
 
       <div class="pad" id="pad">
@@ -64,16 +68,17 @@
 
   <div class="toasts" id="toasts" role="status"></div>
   <div class="cine" id="cine" hidden></div>
+  <dialog class="board" id="board" aria-label="Leaderboard"></dialog>
 
   <dialog id="ask"></dialog>
   <dialog id="fight" aria-label="Fight"></dialog>
 
-  <script src="config.js?v=23"></script>
-  <script src="songs.js?v=23"></script>
-  <script src="core.js?v=23"></script>
-  <script src="icons.js?v=23"></script>
-  <script src="fight.js?v=23"></script>
-  <script src="music.js?v=23"></script>
-  <script src="ui.js?v=23"></script>
+  <script src="config.js?v=30"></script>
+  <script src="songs.js?v=30"></script>
+  <script src="core.js?v=30"></script>
+  <script src="icons.js?v=30"></script>
+  <script src="fight.js?v=30"></script>
+  <script src="music.js?v=30"></script>
+  <script src="ui.js?v=30"></script>
 </body>
 </html>

@@ -23,6 +23,11 @@ const Core = (() => {
     n.temu = ["on", "beaten"].includes(d.temu) ? d.temu : "";  // "" = she hasn't shown up yet
     n.share = n.temu === "on" ? Math.min(.999, num(d.share)) : 0;
     n.evolved = d.evolved === true && n.temu === "beaten";   // she has become Dawnku
+    // The Aura Farm: for each aura, which Dawn is in it, seconds left, and seconds of regenerating left.
+    n.farm = D.auras.map((_, i) => {
+      const f = (Array.isArray(d.farm) && d.farm[i]) || {}, who = G.army.servants.some(a => a.id === f.who) ? f.who : "";
+      return { who, left: who ? Math.min(D.farm.seconds, num(f.left)) : 0, rest: Math.min(D.farm.rest, num(f.rest)) };
+    });
     n.rebuild = n.temu ? 0 : Math.min(n.best, Math.floor(num(d.rebuild)));   // the level she was at when the market fell
     n.xp = n.level >= G.levels.max ? 0 : Math.min(num(d.xp), xpFor(n.level, n.rebuild) * .999);
     for (const u of [...G.click, ...G.helpers, ...G.boosts, ...G.army.servants]) n.levels[u.id] = Math.floor(num((d.levels || {})[u.id]));
@@ -43,7 +48,7 @@ const Core = (() => {
       if (b.type === "share") share += b.amount;
       if (b.type === "helper") each[b.target] = (each[b.target] || 1) * b.amount;
     }
-    const army = G.army.servants.reduce((t, a) => t + (lv(a.id) + dist(a) * (G.distributors.times - 1)) * a.perSecond, 0);
+    const army = G.army.servants.reduce((t, a) => t + (lv(a.id) + dist(a) * (G.distributors.times - 1)) * a.perSecond * farmBoost(a), 0);
     const base = G.helpers.reduce((t, h) => t + lv(h.id) * h.perSecond * (each[h.id] || 1), 0) + army;
     rate = {
       all, each, army: army * all, sec: base * all,
@@ -96,7 +101,38 @@ const Core = (() => {
   const productAt = G.forms.find(f => f.name === G.product.form).level;
   const making = () => s.level >= productAt;
   const xpTimes = () => !making() ? 1 : s.evolved ? Math.min(D.dust.most, 1 + s.product / D.dust.boost) : Math.min(G.product.most, 1 + s.product / G.product.boost);
-  const dustRate = () => s.evolved ? G.army.servants.reduce((t, a) => t + dist(a) * (a.dust || 0), 0) : 0;
+  const dustRate = () => s.evolved ? G.army.servants.reduce((t, a) => t + dist(a) * (a.dust || 0) * farmBoost(a), 0) : 0;
+
+  /* ---------- the Aura Farm ---------- */
+  const farmSlot = a => s.farm ? s.farm.findIndex(f => f.who === a.id && f.left > 0) : -1;   // the aura this Dawn is in, or -1
+  const farmBoost = a => { const i = farmSlot(a); return i < 0 ? 1 : D.auras[i].boost; };
+  const farmOpenAt = i => D.auras[i + 1]?.level ?? G.levels.max;      // once Dawn moves past it
+  const farmOpen = i => s.evolved && s.best >= farmOpenAt(i);
+  const farmCost = (i, a) => a.perSecond * D.farm.cost * D.auras[i].price;
+  const farmState = i => { const f = s.farm[i]; return !farmOpen(i) ? "locked" : f.left > 0 ? "farming" : f.rest > 0 ? "resting" : "ready"; };
+  const canFarm = (i, a) => farmState(i) === "ready" && lv(a.id) > 0 && farmSlot(a) < 0 && farmCost(i, a) <= s.points;
+  function farm(i, a) {
+    if (!canFarm(i, a)) return false;
+    s.points -= farmCost(i, a); s.farm[i] = { who: a.id, left: D.farm.seconds, rest: 0 }; calc();
+    C.say(`${a.form}s are Aura Farming in ${D.auras[i].name}: x${D.auras[i].boost} for ${D.farm.seconds / 60} minutes!`);
+    return true;
+  }
+  function farmTick(dt) {
+    if (!s.farm) return;
+    s.farm.forEach((f, i) => {
+      if (f.left > 0) {
+        f.left -= dt;
+        if (f.left <= 0) {
+          const a = G.army.servants.find(x => x.id === f.who);
+          s.farm[i] = { who: "", left: 0, rest: D.farm.rest }; calc();
+          C.say(`${a.form}s left ${D.auras[i].name}. It's regenerating`);
+        }
+      } else if (f.rest > 0) {
+        f.rest -= dt;
+        if (f.rest <= 0) { f.rest = 0; C.say(`${D.auras[i].name} is ready in the ${D.farm.name}`); }
+      }
+    });
+  }
   const productRate = () => making() ? G.product.perSecond + dustRate() : 0;
 
   /* ---------- Dawnku and her auras ---------- */
@@ -153,6 +189,7 @@ const Core = (() => {
   function tick(dt) {
     const dawns = rate.sec * dt, product = productRate() * dt;
     s.points += dawns; s.product += product; addXp(dawns + product);
+    farmTick(dt);
     if (s.temu === "on" && !C.fighting) temuTakes(G.temu.perMinute / 60 * dt);
   }
 
@@ -170,6 +207,6 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); calc(); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+  return Object.assign(C, { load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;

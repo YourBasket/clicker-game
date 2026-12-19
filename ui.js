@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const C = Core, G = GAME, fmt = C.fmt;
   const set = (el, text) => { text = title(String(text)); if (el.textContent !== text) el.textContent = text; };
+  const setPlain = (el, text) => { if (el.textContent !== text) el.textContent = text; };   // for explanations
   const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   /* ---------- saving ---------- */
@@ -15,13 +16,13 @@
   // A pop-up with a title, text and buttons: [[label, what it does, main?], ...]
   function popup(title, text, buttons, image) {
     const row = h("div", { class: "row" }, buttons.map(([label, fn, main]) => h("button", { class: main ? "main" : null, onclick: settled(() => { $("ask").close(); fn?.(); }) }, label)));
-    $("ask").replaceChildren(...[image && h("img", { src: image, alt: "" }), h("h2", null, title), text && h("p", null, text), row].filter(Boolean));
+    $("ask").replaceChildren(...[image && h("img", { src: image, alt: "" }), h("h2", null, title), text && h("p", null, plain(text)), row].filter(Boolean));
     $("ask").oncancel = e => e.preventDefault();
     $("ask").showModal();
   }
 
   C.say = text => {
-    const el = h("div", null, text);
+    const el = h("div", null, plain(text));
     $("toasts").append(el);
     setTimeout(() => el.remove(), 4500);
   };
@@ -63,8 +64,21 @@
       left: c.offsetLeft + c.offsetWidth / 2 - w / 2 + "px", top: c.offsetTop - 6 + c.offsetHeight / 2 - w / 2 + "px" });
   }
   new ResizeObserver(placeAura).observe($("clicker"));
+  /* The colours follow Dawn: each form has its own accent colour, and once she's
+     Dawnku the game goes dark and takes on her aura's colour. */
+  let themeKey = "";
+  function theme(accent, dark) {
+    if (themeKey === accent + dark) return;
+    themeKey = accent + dark;
+    const [r, g, b] = [1, 3, 5].map(k => parseInt(accent.slice(k, k + 2), 16) / 255);
+    const light = .2126 * r + .7152 * g + .0722 * b > .55;   // bright colours get dark text on them
+    document.documentElement.style.setProperty("--accent", accent);
+    document.documentElement.style.setProperty("--on-accent", light ? "#15171c" : "#ffffff");
+    document.body.classList.toggle("dark", dark);
+  }
   function drawKu() {
     const i = C.auraAt(C.s.level), a = D.auras[i], next = D.auras[i + 1], key = "ku" + i;
+    theme(a ? a.color : D.accent, true);
     if (shown !== key) {
       const first = typeof shown !== "string";
       shown = key;
@@ -108,6 +122,7 @@
     if (ku()) return drawKu();
     aura.hidden = sparks.hidden = true; $("scene").style.setProperty("--glow", "transparent"); $("scene").classList.remove("powered");
     const f = C.form();
+    theme(f.now.accent, false);
     if (typeof shown === "string") shown = -1;
     if (shown !== f.i) {
       shown = f.i;
@@ -204,7 +219,8 @@
         const a = c.a, open = C.canServe(a), known = C.s.level >= formOf(a).level;
         if (c.open !== open) { c.open = open; c.shot.replaceChildren(open ? photo(formOf(a)) : icon("lock")); c.acts.hidden = !open; c.el.className = open ? "" : "locked"; }
         set(c.name, open ? `${a.form}: ${fmt(C.lv(a.id))}` : known ? a.form : "???");
-        set(c.info, open ? `Each earns ${fmt(a.perSecond * C.rate.all)} per second` : `Can join at level ${C.clearedAt(a.form)}, after Dawn moves on`);
+        const slot = C.farmSlot(a), boosted = slot >= 0 ? ` (x${D.auras[slot].boost} in ${D.auras[slot].name}, ${clock(C.s.farm[slot].left)})` : "";
+        set(c.info, open ? `Each earns ${fmt(a.perSecond * C.rate.all * C.farmBoost(a))} per second${boosted}` : `Can join at level ${C.clearedAt(a.form)}, after Dawn moves on`);
         if (!open) continue;
         const ok = C.canBuy(a);
         set(c.get, `Recruit for ${fmt(C.costOf(a))}`); c.get.className = ok ? "main" : ""; c.get.setAttribute("aria-disabled", !ok);
@@ -212,7 +228,7 @@
         c.more.hidden = c.up.hidden = !sells;
         if (!sells) continue;
         const w = words().dist;
-        set(c.more, `${plural(n, w)}, each earns ${fmt(a.perSecond * C.rate.all * G.distributors.times)} per second${ku() ? ` and ${fmt(a.dust)} ${D.dust.name}` : ""}`);
+        set(c.more, `${plural(n, w)}, each earns ${fmt(a.perSecond * C.rate.all * G.distributors.times * C.farmBoost(a))} per second${ku() ? ` and ${fmt(a.dust * C.farmBoost(a))} ${D.dust.name}` : ""}`);
         set(c.up, free ? `Make a ${w} for ${fmt(C.distCost(a))}` : C.lv(a.id) ? `All are ${w}s` : "Recruit one first");
         c.up.className = can ? "blue" : ""; c.up.setAttribute("aria-disabled", !can);
       }
@@ -254,6 +270,7 @@
   C.onAura = i => {
     const a = D.auras[i];
     C.say(`${a.name}! Dawn's aura powered up`);
+    Music.powerUp(i);
     if (calmMotion.matches) return;
     const p = $("pad"), tag = h("b", { class: "powtag" }, a.name);
     tag.style.setProperty("--c", a.color);
@@ -281,16 +298,123 @@
   $("fightBtn").onclick = fight;
   $("evolve").onclick = evolve;
 
+  /* ---------- the Aura Farm ----------
+     One card per aura. Put a kind of Dawn from the Dawn Force in a ready aura
+     to boost every Dawn of that kind for 2 minutes; then it regenerates. */
+  const clock = sec => { sec = Math.max(0, Math.ceil(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
+  const servant = id => G.army.servants.find(a => a.id === id);
+  function farmView() {
+    /* Drag a Dawn from the tray into an aura to start Aura Farming. Dragging works
+       with a mouse or a finger. You can also tap a Dawn, then tap an aura. */
+    const F = D.farm, title = h("h2"), sub = h("p", { class: "farmsub" }), tray = h("div", { class: "tray" }), hint = h("p", { class: "trayhint" });
+    let picked = null, drag = null, trayKey = null;
+    const zones = D.auras.map((au, i) => {
+      const glow = h("img", { class: "fglow", alt: "", src: au.aura, draggable: "false" });
+      const zap = au.sparks ? h("img", { class: "fglow fzap", alt: "", src: au.sparks, draggable: "false" }) : null;
+      const core = h("span", { class: "fcore" }), price = h("span", { class: "fprice" });
+      const zone = h("button", { class: "fzone", onclick: () => { if (picked) place(i, picked); } }, glow, core, zap, price);
+      zone.dataset.aura = i;
+      const name = h("b"), info = h("span"), state = h("span", { class: "fstate" }), bar = h("span", { class: "bar" }, h("i"));
+      bar.style.setProperty("--c", au.color); zone.style.setProperty("--c", au.color);
+      return { i, au, zone, core, price, name, info, state, bar, key: null, el: h("li", null, zone, name, info, state, bar) };
+    });
+    function place(i, a) {
+      if (C.farm(i, a)) { picked = null; save(); draw(); return; }
+      const st = C.farmState(i), busy = C.farmSlot(a);
+      C.say(st === "locked" ? `${D.auras[i].name} hasn't opened yet` : st !== "ready" ? `${D.auras[i].name} isn't ready yet`
+        : busy >= 0 ? `${a.form}s are already in ${D.auras[busy].name}` : `You need ${fmt(C.farmCost(i, a))} ${G.currency}`);
+    }
+    // Dragging: a copy of the Dawn's picture follows the pointer; letting go over an aura places it.
+    const zoneAt = (x, y) => document.elementFromPoint(x, y)?.closest(".fzone");
+    function startDrag(e, a, chip) {
+      if (e.button > 0) return;
+      drag = { a, chip, x: e.clientX, y: e.clientY, moved: false, ghost: null, over: null };
+      chip.setPointerCapture(e.pointerId);
+    }
+    function moveDrag(e) {
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      if (!drag.moved) {
+        drag.moved = true; picked = drag.a;
+        drag.ghost = h("span", { class: "fghost" }, photo(formOf(drag.a)));
+        document.body.append(drag.ghost); document.body.classList.add("dragging");
+      }
+      drag.ghost.style.transform = `translate(${e.clientX - 32}px, ${e.clientY - 32}px)`;
+      const z = zoneAt(e.clientX, e.clientY);
+      if (z !== drag.over) { drag.over?.classList.remove("over"); drag.over = z; z?.classList.add("over"); }
+    }
+    function endDrag(e) {
+      if (!drag) return;
+      const d = drag; drag = null;
+      d.ghost?.remove(); d.over?.classList.remove("over"); document.body.classList.remove("dragging");
+      if (d.moved) { const z = zoneAt(e.clientX, e.clientY); picked = null; if (z) place(+z.dataset.aura, d.a); }
+      else picked = picked === d.a ? null : d.a;      // a tap picks the Dawn (tap again to put it back)
+      trayKey = null; draw();
+    }
+    function cancelDrag() { if (drag) { drag.ghost?.remove(); drag.over?.classList.remove("over"); document.body.classList.remove("dragging"); drag = null; } }
+
+    return [[title, sub, hint, tray, h("ul", { class: "farm" }, zones.map(z => z.el))], () => {
+      set(title, F.name);
+      setPlain(sub, `Drag a Dawn from your ${D.armyName} into an aura. Every Dawn of that kind is boosted for ${F.seconds / 60} minutes, then the aura regenerates for ${F.rest / 60} minute.`);
+      const owned = G.army.servants.filter(a => C.lv(a.id) > 0);
+      if (picked && (!C.lv(picked.id) || C.farmSlot(picked) >= 0)) picked = null;
+      setPlain(hint, !owned.length ? `Recruit Dawns in the ${D.armyName} first.` : drag?.moved ? `Drop the ${drag.a.form}s on a ready aura.` : picked ? `Now tap an aura to put the ${picked.form}s in it, or tap ${picked.form} again to cancel.` : "Drag a Dawn into a ready aura (or tap a Dawn, then tap an aura).");
+      // the tray of Dawns
+      const tk = owned.map(a => a.id + C.lv(a.id) + "/" + C.farmSlot(a)).join() + "|" + picked?.id;
+      if (tk !== trayKey && !drag) {
+        trayKey = tk;
+        tray.replaceChildren(...owned.map(a => {
+          const busy = C.farmSlot(a);
+          const chip = h("button", { class: `chip${busy >= 0 ? " busy" : ""}${picked === a ? " picked" : ""}`, "aria-pressed": picked === a, "aria-disabled": busy >= 0 },
+            h("span", { class: "shot" }, photo(formOf(a))),
+            h("span", { class: "ptext" }, h("b", null, a.form), h("small", null, busy >= 0 ? `In ${D.auras[busy].name}` : `${fmt(C.lv(a.id))} in the ${D.armyName}`)));
+          if (busy >= 0) chip.onclick = () => C.say(`${a.form}s are already in ${D.auras[busy].name}`);
+          else {
+            chip.onpointerdown = e => startDrag(e, a, chip);
+            chip.onpointermove = moveDrag; chip.onpointerup = endDrag; chip.onpointercancel = cancelDrag;
+            chip.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); picked = picked === a ? null : a; trayKey = null; draw(); } };
+          }
+          return chip;
+        }));
+      }
+      // the auras
+      const holding = picked;
+      for (const z of zones) {
+        const { i, au } = z, st = C.farmState(i), f = C.s.farm[i], known = C.s.level >= au.level;
+        const key = st + "|" + (st === "farming" ? f.who : "");
+        if (z.key !== key) {
+          z.key = key; z.el.className = st;
+          z.core.replaceChildren(st === "locked" ? icon("lock") : st === "farming" ? photo(formOf(servant(f.who))) : h("span", { class: "plus" }, st === "ready" ? "+" : ""));
+          z.zone.setAttribute("aria-label", st === "ready" ? `Put the picked Dawn in ${au.name}` : au.name);
+        }
+        const can = holding && C.canFarm(i, holding);
+        z.zone.classList.toggle("can", !!can);
+        z.zone.classList.toggle("cant", !!holding && !can);
+        set(z.price, st !== "ready" ? (st === "resting" ? clock(f.rest) : "") : holding ? (C.farmSlot(holding) >= 0 ? "In use" : fmt(C.farmCost(i, holding))) : "Drop here");
+        set(z.name, st === "locked" && !known ? "???" : au.name);
+        set(z.info, `x${au.boost} ${G.currency} and ${D.dust.name}`);
+        const fill = st === "farming" ? f.left / F.seconds : st === "resting" ? 1 - f.rest / F.rest : 0;
+        z.bar.hidden = !(st === "farming" || st === "resting");
+        z.bar.firstChild.style.width = fill * 100 + "%";
+        set(z.state, st === "locked" ? `Opens after Dawn goes beyond ${known ? au.name : "???"}`
+          : st === "farming" ? `${servant(f.who).form}s are Aura Farming · ${clock(f.left)} left`
+          : st === "resting" ? `Regenerating · ready in ${clock(f.rest)}` : "Ready");
+      }
+    }];
+  }
+
   /* ---------- tabs ---------- */
   let tab = "click", drawView = () => {};
-  const nav = {}, locked = id => id === "army" && C.s.level < G.army.level, tabName = id => id === "army" ? words().army : G.tabs[id];
+  // The Aura Farm tab only shows once Dawn is Dawnku, and opens when she passes her first aura.
+  const opensAt = id => id === "army" ? G.army.level : id === "farm" ? C.farmOpenAt(0) : 0;
+  const nav = {}, locked = id => C.s.level < opensAt(id), tabName = id => id === "army" ? words().army : G.tabs[id];
   for (const id of Object.keys(G.tabs)) {
-    nav[id] = h("button", { onclick: () => locked(id) ? C.say(`The ${tabName("army")} opens at level ${G.army.level}`) : open(id) });
+    nav[id] = h("button", { onclick: () => locked(id) ? C.say(`The ${tabName(id)} opens at level ${opensAt(id)}`) : open(id) });
     $("nav").append(nav[id]);
   }
   function open(id) {
     tab = id;
-    const [els, fn] = id === "army" ? army() : upgrades(id);
+    const [els, fn] = id === "army" ? army() : id === "farm" ? farmView() : upgrades(id);
     $("view").replaceChildren(...els); $("view").scrollTop = 0; drawView = fn;
     draw();
   }
@@ -305,7 +429,8 @@
     if (iconKu !== ku()) { iconKu = ku(); $("productIcon").replaceChildren(iconKu ? productIcon(["#ff9a2e", "#e06a00", "#ffd29a", "#fff0dc"]) : productIcon()); $("productBox").classList.toggle("dust", iconKu); }
     drawDawn();
     for (const id in nav) {
-      set(nav[id], locked(id) ? `${tabName(id)}: level ${G.army.level}` : tabName(id));
+      set(nav[id], locked(id) ? `${tabName(id)}: level ${opensAt(id)}` : tabName(id));
+      if (id === "farm") { nav[id].hidden = !ku(); $("nav").classList.toggle("five", ku()); if (!ku() && tab === "farm") return open("click"); }
       nav[id].classList.toggle("locked", locked(id));
       nav[id].setAttribute("aria-pressed", id === tab);
     }
@@ -313,17 +438,124 @@
     drawView(); drawTemu(); checkPeace();
   }
 
+  /* ---------- leaderboard ----------
+     Players are ranked by how many Dawns they have right now. The game sends
+     the player's name, level and Dawns to the server on the Pi every minute.
+     The player's name and secret token are kept apart from the game save,
+     so Reset doesn't take them away. */
+  const LB = G.leaderboard, lbOn = !!LB?.url && !LB.url.includes("YOUR-PI");
+  const meKey = "dawn-clicker-player", raw = t => document.createTextNode(t);   // names aren't title-cased
+  let me = {};
+  try { me = JSON.parse(localStorage.getItem(meKey)) || {}; } catch { /* first visit */ }
+  if (!/^[0-9a-f]{32}$/.test(me.token || "")) me = { name: me.name, token: Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("") };
+  const saveMe = () => { try { localStorage.setItem(meKey, JSON.stringify(me)); } catch { /* private window */ } };
+  saveMe();
+  let board = { players: [], total: 0 }, lbState = "loading", myRank = null, lastSent = "", editing = false, problem = "", lbTimer = 0;
+
+  async function sendScore(name = me.name, force = false) {
+    if (!lbOn || !name) return {};
+    const body = { token: me.token, name, level: C.s.level, dawns: Math.floor(C.s.points) }, key = JSON.stringify(body);
+    if (!force && key === lastSent) return {};
+    try {
+      // Sent as plain text so the browser doesn't need to ask the server first.
+      const r = await fetch(LB.url + "/score", { method: "POST", headers: { "Content-Type": "text/plain" }, body: key, keepalive: true });
+      const d = await r.json();
+      if (r.ok) { lastSent = key; myRank = d.rank; drawBoardBtn(); }
+      return r.status === 429 ? {} : d;
+    } catch { lbState = "offline"; return { error: "The leaderboard is offline right now" }; }
+  }
+  async function loadBoard() {
+    try {
+      const r = await fetch(LB.url + "/top", { cache: "no-store" });
+      if (!r.ok) throw 0;
+      board = await r.json(); lbState = "ok";
+    } catch { lbState = "offline"; }
+    drawBoard();
+  }
+  const drawBoardBtn = () => set($("boardBtn"), myRank && me.name ? `Leaderboard #${myRank}` : "Leaderboard");
+
+  function row(p, mine) {
+    return h("li", { class: `rank${mine ? " me" : ""}${p.rank <= 3 ? " top" + p.rank : ""}` },
+      h("span", { class: "place" }, `#${p.rank}`),
+      h("span", { class: "who" }, h("b", null, raw(p.name)), h("small", null, `Level ${p.level}`)),
+      h("span", { class: "amt" }, h("b", null, fmt(p.dawns)), h("small", null, G.currency)));
+  }
+  function drawBoard() {
+    const el = $("board");
+    if (!el.open) return;
+    let you;
+    if (!me.name || editing) {
+      const input = h("input", { type: "text", maxlength: 16, placeholder: "Your Name", value: me.name || "", "aria-label": "Your leaderboard name", autocomplete: "nickname" });
+      const join = async e => {
+        e.preventDefault();
+        const name = input.value.trim(); if (!name) return;
+        btn.setAttribute("aria-disabled", true);
+        const d = await sendScore(name, true);
+        if (d.ok) { me.name = d.name; saveMe(); drawBoardBtn(); editing = false; problem = ""; loadBoard(); }
+        else { problem = d.error || "Something went wrong"; drawBoard(); }
+      };
+      const btn = h("button", { class: "small main", type: "submit" }, me.name ? "Save" : "Join");
+      you = h("form", { class: "you join", onsubmit: join },
+        h("b", null, me.name ? "Change Your Name" : "Join the Leaderboard"),
+        h("div", { class: "row" }, input, btn,
+          me.name && h("button", { class: "small", type: "button", onclick: () => { editing = false; problem = ""; drawBoard(); } }, "Cancel")),
+        problem ? h("small", { class: "problem", role: "alert" }, plain(problem)) : h("small", null, plain("Your name is public, so use a nickname.")));
+      setTimeout(() => input.focus(), 50);
+    } else {
+      you = h("div", { class: "you" },
+        h("span", null, "Playing as ", h("b", null, raw(me.name)), myRank ? ` · #${myRank}` : ""),
+        h("button", { class: "link", type: "button", onclick: () => { editing = true; drawBoard(); } }, "Change Name"));
+    }
+    const list = board.players.map(p => row(p, me.name && p.name.toLowerCase() === me.name.toLowerCase()));
+    if (me.name && myRank > board.players.length && board.players.length)
+      list.push(h("li", { class: "gap", "aria-hidden": "true" }, "⋯"), row({ rank: myRank, name: me.name, level: C.s.level, dawns: Math.floor(C.s.points) }, true));
+    const note = lbState === "offline" ? "The leaderboard is offline right now. Your game still saves."
+      : lbState === "loading" ? "Loading…" : !board.players.length ? "No one is on the leaderboard yet. Be the first!"
+      : `${board.total} player${board.total === 1 ? "" : "s"}`;
+    el.replaceChildren(h("div", { class: "binner" },   // padding lives in here, so a click on the dialog itself means outside
+      h("div", { class: "bhead" }, h("h2", null, "Leaderboard"), h("button", { class: "x", type: "button", "aria-label": "Close leaderboard", onclick: () => showBoard(false) }, "×")),
+      you,
+      h("ol", { class: "ranks" }, ...list),
+      h("p", { class: `bnote${lbState === "offline" ? " off" : ""}` }, plain(note))));
+  }
+  // The leaderboard is a pop-up window. Esc, the × or clicking outside it closes it.
+  function showBoard(open) {
+    const el = $("board");
+    if (open && !el.open) {
+      el.showModal();
+      lbState = board.players.length ? lbState : "loading"; drawBoard();
+      sendScore().then(loadBoard);
+      clearInterval(lbTimer); lbTimer = setInterval(loadBoard, LB.refresh * 1000);
+    } else if (!open && el.open) el.close();
+  }
+  $("board").addEventListener("close", () => { clearInterval(lbTimer); editing = false; problem = ""; });
+  $("board").addEventListener("click", e => { if (e.target === $("board")) showBoard(false); });   // a click on the dimmed area outside
+  if (lbOn) {
+    $("boardBtn").hidden = false; drawBoardBtn();
+    $("boardBtn").onclick = () => showBoard(true);
+    setInterval(() => sendScore(), LB.every * 1000);
+    addEventListener("pagehide", () => sendScore());
+    if (me.name) setTimeout(() => sendScore(), 3000);
+  }
+
   /* ---------- reset ---------- */
   $("reset").onclick = () => popup("Reset the game?", "Dawn goes back to level 1, and you lose your Dawns, upgrades and army. You can't undo this.",
     [["Cancel"], ["Reset", () => { C.load(null); open("click"); save(); }, true]]);
 
   /* ---------- start ---------- */
-  for (const k in G.colors) document.documentElement.style.setProperty("--" + k, G.colors[k]);
   titlePage();
+  // On phones the tabs stick just under the top bar, whose height changes with what it shows.
+  new ResizeObserver(() => document.documentElement.style.setProperty("--topH", document.querySelector(".top").offsetHeight + "px")).observe(document.querySelector(".top"));
   document.title = G.title; set($("title"), G.title); set($("currency"), G.currency);
   $("clicker").setAttribute("aria-label", "Click Dawn to earn " + G.currency);
   let iconKu = null;
-  const showMusic = () => { set($("music"), Music.on ? "Music: on" : "Music: off"); $("music").setAttribute("aria-pressed", Music.on); };
+  // Music and Reset are small icon buttons, so the header fits the Leaderboard button too.
+  const SPEAKER = "M4 9h4l5-4v14l-5-4H4z", WAVES = "M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12", MUTE = "M16 9l5 6M21 9l-5 6";
+  const showMusic = () => {
+    const label = Music.on ? "Music is on" : "Music is off";
+    $("music").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SPEAKER}"/><path class="line" d="${Music.on ? WAVES : MUTE}"/></svg>`;
+    $("music").setAttribute("aria-label", label); $("music").title = label; $("music").setAttribute("aria-pressed", Music.on);
+  };
   $("music").onclick = () => { Music.toggle(); showMusic(); };
   showMusic();
   open("click");
