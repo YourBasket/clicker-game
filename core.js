@@ -49,8 +49,23 @@ const Core = (() => {
     for (const u of [...G.click, ...G.helpers, ...G.boosts, ...G.army.servants]) n.levels[u.id] = Math.floor(num((d.levels || {})[u.id]));
     for (const a of G.army.servants) if (n.best < clearedAt(a.form, n)) n.levels[a.id] = 0;
     for (const a of G.army.servants) n.distributors[a.id] = a.distributor ? Math.min(n.levels[a.id], Math.floor(num((d.distributors || {})[a.id]))) : 0;
-    if (!n.search.who || n.search.n < 1) n.search = { who: "", n: 0, progress: n.search.progress };
+    if (!n.search.who || n.search.n < 1) n.search = { who: "", n: 0, progress: n.search.progress, t: 0, find: 0 };
     else n.search.n = Math.min(n.search.n, n.distributors[n.search.who]);
+    // ONE-TIME FIX (Dec 2026): everyone past Dawnos goes back to level 199, right before her last stone,
+    // with what they had then. Anything that only comes after beating her is undone; Dawnkus are refunded.
+    if (n.dawnos.won && d.fix1 !== true) {
+      const ku = G.army.servants.find(a => a.form === D.name), k = n.levels[ku.id], kd = n.distributors[ku.id];
+      for (let i = 0; i < k; i++) n.points += Math.ceil(ku.cost * ku.growth ** i);
+      for (let i = 0; i < kd; i++) n.points += Math.ceil(ku.cost * G.distributors.cost * G.distributors.growth ** i);
+      n.levels[ku.id] = n.distributors[ku.id] = 0;
+      for (const f of n.farm) if (f.who === ku.id) { f.who = ""; f.left = 0; }
+      n.level = X.level - 1; n.best = Math.min(n.best, n.level); n.xp = 0;
+      n.dawnos = { warned: true, seen: true, won: false, rematch: false };
+      n.multi = n.peace = false; n.boon = { id: "", left: 0 };
+      n.balls = n.built = n.building = 0; n.wish = ""; n.search = { who: "", n: 0, progress: 0, t: 0, find: 0 };
+      n.rollNote = true;   // tell them once
+    } else n.rollNote = d.rollNote === true;
+    n.fix1 = true;
     return n;
   }
   const lv = id => s.levels[id] || 0;

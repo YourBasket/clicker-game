@@ -8,9 +8,35 @@
   const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   /* ---------- saving ---------- */
-  try { C.load(JSON.parse(localStorage.getItem(G.saveKey))); } catch { /* first visit */ }
+  // Saves. Besides the main save there's a backup (only ever replaced by a save that's at least as far along)
+  // and a copy taken right before the Dawnos fight. A save that won't load is kept aside, never replaced by a new game.
+  const SAVES = { main: G.saveKey, backup: G.saveKey + "-backup", prefight: G.saveKey + "-prefight", broken: G.saveKey + "-broken" };
+  const read = key => {
+    let raw = null;
+    try { raw = localStorage.getItem(key); } catch { return null; }
+    if (!raw) return null;
+    try { return { raw, d: JSON.parse(raw) }; } catch { return { raw, d: null }; }   // broken: still kept aside below
+  };
+  const keep = (key, data) => { try { localStorage.setItem(key, typeof data === "string" ? data : JSON.stringify(data)); } catch { /* full or private */ } };
+  let backupBest = 0, restored = false;
+  {
+    const main = read(SAVES.main), backup = read(SAVES.backup), pre = read(SAVES.prefight);
+    const best = x => x && x.d && typeof x.d.best === "number" ? x.d.best : 0;
+    if (main && !main.d) keep(SAVES.broken, main.raw);   // a save that won't even read is kept aside, untouched
+    // use the main save, unless it's missing or broken, or it's far behind the backup (it was wiped somehow)
+    const order = main && best(main) + 10 >= best(backup) ? [main, backup, pre] : [backup, main, pre];
+    for (const got of order) {
+      if (!got) continue;
+      try { if (!got.d) throw 0; C.load(got.d); if (got !== main) restored = true; break; }
+      catch { keep(SAVES.broken, got.raw); C.load(null); }
+    }
+    if (C.s.rollNote) keep(SAVES.backup, C.s);   // the one-time rollback replaces the backup too
+    backupBest = best(read(SAVES.backup));
+  }
   function save() {
-    try { localStorage.setItem(G.saveKey, JSON.stringify(C.s)); } catch { /* private window */ }
+    const raw = JSON.stringify(C.s);
+    keep(SAVES.main, raw);
+    if (C.s.best >= backupBest) { keep(SAVES.backup, raw); backupBest = C.s.best; }   // never back up a step backwards
   }
 
   // A pop-up with a title, text and buttons: [[label, what it does, main?], ...]
@@ -711,6 +737,7 @@
   function dawnosFight() {
     if (C.fighting || !$("arena").hidden) return;
     C.fighting = true; foe = "Dawnos Battle"; draw();   // the battle has its own theme
+    save(); keep(SAVES.prefight, C.s);   // a copy of everything right before the fight
     Dust.load().catch(() => {});   // ready to picture the battle if she wins
     const ultra = D.auras[D.auras.length - 1], shield = C.s.wish === "shield", lost = {};
     dawnosBattle($("arena"), {
@@ -898,7 +925,10 @@
 
   /* ---------- reset ---------- */
   $("reset").onclick = () => popup("Reset the game?", "Dawn goes back to level 1, and you lose your Dawns, upgrades and army. You can't undo this.",
-    [["Cancel"], ["Reset", () => { C.load(null); open("click"); save(); }, true]]);
+    [["Cancel"], ["Reset", () => {
+      try { for (const k of [SAVES.backup, SAVES.prefight, SAVES.broken]) localStorage.removeItem(k); } catch { /* private */ }
+      backupBest = 0; C.load(null); open("click"); save();
+    }, true]]);
 
   /* ---------- start ---------- */
   titlePage();
@@ -917,6 +947,12 @@
   $("music").onclick = () => { Music.toggle(); showMusic(); };
   showMusic();
   open("click");
+  if (restored) C.say("Your game was restored from a backup");
+  // The one-time rollback (everyone past Dawnos went back to level 199): tell them once.
+  if (C.s.rollNote) {
+    C.s.rollNote = false; save();
+    popup(plain("Back to level 199"), `A bug was found with beating ${X.name}, so everyone who got past her has been taken back to level 199, right before she takes her last stone. Get ready to face her again!`, [["Okay", null, true]], X.image);
+  }
   // Saves from before Dawnku existed: anyone who already beat Temu Dawn is told right away.
   if (C.s.temu === "beaten" && !C.s.evolved)
     popup("Dawn can evolve!", `You beat ${G.temu.name}, so Dawn is ready to become ${D.name}.`, [["Evolve", evolve, true], ["Not yet"]]);
