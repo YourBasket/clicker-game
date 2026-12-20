@@ -91,6 +91,47 @@ GAME.songs = {
     drums: ["khskkhsk"],
   },
 
+  "Dawnos": {
+    tempo: 96, lead: "sawtooth", bass: "square",
+    notes: [
+      "D4 - - F4 E4 - D4 -", "C#4 - - - A3 - - -", "D4 - - F4 G4 - A4 -", "Bb4 - A4 - G4 - - -",
+      "F4 - - G4 A4 - D5 -", "C5 - Bb4 - A4 - - -", "G4 - F4 - E4 - C#4 -", "D4 - - - - - . .",
+    ],
+    bassNotes: [
+      "D2 . D2 . D2 . D2 .", "A1 . A1 . A1 . A1 .", "Bb1 . Bb1 . Bb1 . Bb1 .", "G1 . G1 . A1 . A1 .",
+      "D2 . D2 . D2 . D2 .", "F1 . F1 . F1 . F1 .", "G1 . G1 . A1 . A1 .", "D2 . D2 . D2 . . .",
+    ],
+    drums: ["k..sk.s.", "k..sk.ss"],
+  },
+
+  // Dawnos rises from the dust: slow, heavy and huge.
+  "Dawnos Rises": {
+    tempo: 80, lead: "sawtooth", bass: "sawtooth",
+    notes: [
+      "D3 - - - - - A3 -", "Bb3 - - - A3 - G3 -", "F3 - - - E3 - - -", "D3 - - - - - . .",
+      "D4 - - - F4 - E4 -", "D4 - C#4 - D4 - E4 -", "F4 - - - G4 - A4 -", "D4 - - - - - . .",
+    ],
+    bassNotes: [
+      "D2 . . . D2 . D2 .", "Bb1 . . . Bb1 . Bb1 .", "G1 . . . A1 . A1 .", "D2 . . . D2 . . .",
+      "D2 . . . D2 . D2 .", "Bb1 . . . Bb1 . Bb1 .", "G1 . . . A1 . A1 .", "D2 . . . D2 . . .",
+    ],
+    drums: ["k...k.s.", "k.k.k.s.", "k...k.s.", "k.kkskss"],
+  },
+
+  // The Dawnos battle: fast and intense, with a driving bass and a pounding beat.
+  "Dawnos Battle": {
+    tempo: 176, lead: "square", bass: "sawtooth",
+    notes: [
+      "D5 D5 . D5 F5 . E5 D5", "C#5 . A4 . C#5 D5 E5 .", "D5 D5 . D5 F5 . G5 A5", "Bb5 . A5 . G5 . F5 E5",
+      "F5 F5 . F5 A5 . G5 F5", "E5 . C#5 . E5 F5 G5 .", "A5 . G5 F5 E5 . C#5 .", "D5 - - - D4 . A4 .",
+    ],
+    bassNotes: [
+      "D2 D2 D3 D2 D2 D3 D2 D3", "A1 A1 A2 A1 A1 A2 A1 A2", "Bb1 Bb1 Bb2 Bb1 Bb1 Bb2 Bb1 Bb2", "G1 G1 G2 G1 A1 A1 A2 A1",
+      "F1 F1 F2 F1 F1 F2 F1 F2", "A1 A1 A2 A1 A1 A2 A1 A2", "Bb1 Bb1 Bb2 Bb1 A1 A1 A2 A1", "D2 D2 D3 D2 D2 D3 D2 D3",
+    ],
+    drums: ["kkshkksh", "kkshkkss"],
+  },
+
   "Temu Dawn": {
     tempo: 168, lead: "square", bass: "sawtooth",
     notes: [

@@ -5,7 +5,7 @@ const Music = (() => {
   const KEY = GAME.saveKey + "-music", LEVEL = { square: .12, sawtooth: .14, triangle: .3, sine: .16 };
   let on = true;
   try { on = localStorage.getItem(KEY) !== "off"; } catch { /* private window */ }
-  let ctx = null, master = null, want = null, playing = null, cur = null, file = null;
+  let ctx = null, master = null, want = null, playing = null, cur = null, file = null, held, fade = .12, fading = [];
 
   /* ---------- turning the notes into sound ---------- */
   const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -167,18 +167,135 @@ const Music = (() => {
     setTimeout(() => limit.disconnect(), (len + 1) * 1000);
   }
 
+  /* ---------- sound effects for Dawnos ---------- */
+  function sweep(c, dest, t, f1, f2, len, peak, wave = "sine") {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = wave; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + len);
+    env(g, t, peak, .005, len * .2, len * .8); o.connect(g); g.connect(dest); o.start(t); o.stop(t + len + .05);
+  }
+  function hiss(c, dest, t, len, peak, from, to, type = "lowpass") {
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    n.buffer = noise(c); n.loop = true; f.type = type; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
+    env(g, t, peak, .005, len * .1, len * .9); n.connect(f); f.connect(g); g.connect(dest); n.start(t); n.stop(t + len + .05);
+  }
+  // a sound that grows louder (env() only fades)
+  function swell(c, dest, t, f1, f2, len, peak, wave) {
+    const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+    o.type = wave; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + len);
+    lp.frequency.setValueAtTime(300, t); lp.frequency.exponentialRampToValueAtTime(5000, t + len);
+    g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + len); g.gain.linearRampToValueAtTime(0, t + len + .05);
+    o.connect(lp); lp.connect(g); g.connect(dest); o.start(t); o.stop(t + len + .1);
+  }
+  function rush(c, dest, t, len, peak) {   // rising noise
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    n.buffer = noise(c); n.loop = true; f.type = "bandpass"; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(200, t); f.frequency.exponentialRampToValueAtTime(7000, t + len);
+    g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + len); g.gain.linearRampToValueAtTime(0, t + len + .04);
+    n.connect(f); f.connect(g); g.connect(dest); n.start(t); n.stop(t + len + .1);
+  }
+  // a huge movie-trailer horn: detuned saws with a filter that blasts open, then slowly closes
+  function braam(c, dest, t, f, len, peak) {
+    const g = c.createGain(), lp = c.createBiquadFilter();
+    lp.type = "lowpass"; lp.Q.value = 1.2;
+    lp.frequency.setValueAtTime(150, t); lp.frequency.exponentialRampToValueAtTime(1800, t + .05); lp.frequency.exponentialRampToValueAtTime(220, t + len);
+    env(g, t, peak, .06, len * .25, len * .75); lp.connect(g); g.connect(dest);
+    for (const d of [-9, 0, 8]) { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + len + .1); }
+  }
+  // a dark choir: soft detuned voices that swell in, with a slow wobble
+  function choir(c, dest, t, f, len, peak) {
+    const g = c.createGain(), bp = c.createBiquadFilter(), lfo = c.createOscillator(), depth = c.createGain();
+    bp.type = "bandpass"; bp.frequency.value = 900; bp.Q.value = .8;
+    g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + 1.2); g.gain.setValueAtTime(peak, t + len - 1.5); g.gain.linearRampToValueAtTime(0, t + len);
+    lfo.frequency.value = 5; depth.gain.value = 6; lfo.connect(depth);
+    for (const d of [-12, 0, 11]) { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = d; depth.connect(o.detune); o.connect(bp); o.start(t); o.stop(t + len + .1); }
+    bp.connect(g); g.connect(dest); lfo.start(t); lfo.stop(t + len + .1);
+  }
+  const timpani = (c, d, t, f, v) => { sweep(c, d, t, f, f * .7, 1.2, v); hiss(c, d, t, .15, v * .4, 900, 200); };
+
+  const SFX = {
+    // Dawnos arrives: thunder, a deep boom and a low, ominous chord
+    arrive(c, d, t) { hiss(c, d, t, 1.8, .7, 3000, 120); sweep(c, d, t + .05, 90, 28, 1.6, .9);
+      for (const f of [73.4, 87.3, 110, 138.6]) sweep(c, d, t + .3, f, f * .98, 2.4, .07, "sawtooth"); return 2.8; },
+    // a stone joins the gauntlet: a boom, a ringing chime and a falling shimmer
+    stone(c, d, t) { sweep(c, d, t, 120, 40, .9, .8); hiss(c, d, t, .6, .4, 5000, 400);
+      for (const [k, f] of [[0, 880], [1, 1318.5], [2, 1760], [3, 2349]]) sweep(c, d, t + .06 + k * .07, f, f * .5, 1.6, .06);
+      sweep(c, d, t + .9, 600, 1800, .7, .04, "triangle"); return 2; },
+    // the gauntlet rises into view: a deep whoosh and a metal ring
+    gauntlet(c, d, t) { rush(c, d, t, .55, .25); sweep(c, d, t + .55, 90, 40, 1.2, .7);   // the boom is when it lands (.55s)
+      for (const f of [220, 330.5, 440]) sweep(c, d, t + .56, f, f * .995, 1.8, .05, "triangle"); return 1.6; },
+    // a stone clicks into its socket: a click and a chime, a little higher for each stone
+    slot(c, d, t, i = 0) { const f = [523.3, 587.3, 659.3, 784, 880][i] || 880;
+      hiss(c, d, t, .05, .5, 8000, 2500, "highpass"); sweep(c, d, t, 160, 60, .25, .45);
+      sweep(c, d, t + .01, f * 2, f * 2, 1, .07); sweep(c, d, t + .01, f * 3, f * 3, .6, .03); return .5; },
+    // all five stones are in: power builds up, a rising hum and shimmer
+    charge(c, d, t) { swell(c, d, t, 55, 110, 1.5, .25, "sawtooth"); swell(c, d, t, 220, 880, 1.5, .05, "square"); rush(c, d, t + .3, 1.2, .2); return 1.6; },
+    // the snap itself: a sharp finger snap with a ringing echo and a deep boom
+    fingersnap(c, d, t) {
+      hiss(c, d, t, .05, 1, 9000, 2500, "highpass"); sweep(c, d, t, 2400, 900, .04, .35, "square");
+      hiss(c, d, t + .01, .4, .3, 4000, 1500, "bandpass"); [.12, .24, .36].forEach((s, k) => hiss(c, d, t + s, .05, .25 - k * .07, 8000, 3000, "highpass"));
+      sweep(c, d, t + .05, 70, 24, 2.2, .9); return 1.2; },
+    // the dust gathers into Dawnos: a rising rush and a speeding drum roll that ends right as she forms
+    rise(c, d, t, len = 3.25) {
+      rush(c, d, t, len, .3); swell(c, d, t, 60, 480, len, .1, "sawtooth");
+      // the drum roll speeds up and its last beat lands just before the hit
+      [0, .28, .49, .65, .77, .86, .92, .97].forEach((s, k) => timpani(c, d, t + s * len, 82, .18 + k * .05));
+      return len + .05; },
+    // she's formed: one clean trailer hit — a crack, a deep boom, a horn and a single drum, then a choir rises behind
+    hit(c, d, t) {
+      hiss(c, d, t, .08, .7, 9000, 3000, "highpass");
+      sweep(c, d, t, 62, 28, 2.8, .9);
+      for (const f of [36.7, 73.4]) braam(c, d, t, f, 3.6, f < 50 ? .45 : .3);
+      timpani(c, d, t, 73.4, .8);
+      for (const f of [293.7, 349.2, 440]) choir(c, d, t + .35, f, 5.5, .045);
+      return 2; },
+    // everything turns to dust: a long, rising rush of wind with crackling grit and a low rumble under it
+    dust(c, d, t) { hiss(c, d, t, .9, .35, 6000, 1500, "highpass");   // the crackle as everything turns to dust
+      hiss(c, d, t + .8, 5.6, .5, 400, 3500, "bandpass"); hiss(c, d, t + 1.1, 5, .22, 9000, 2500, "highpass");
+      sweep(c, d, t + .8, 55, 28, 5.4, .45); sweep(c, d, t + 1, 220, 110, 4.8, .04, "triangle"); return 6.4; },
+    zap(c, d, t) { sweep(c, d, t, 1400, 500, .09, .12, "square"); hiss(c, d, t, .08, .2, 6000, 2000, "highpass"); return .2; },
+    hurt(c, d, t) { sweep(c, d, t, 180, 60, .35, .5, "sawtooth"); hiss(c, d, t, .3, .5, 2000, 200); return .5; },
+    win(c, d, t) { hiss(c, d, t, 1.4, .5, 6000, 300); sweep(c, d, t, 110, 30, 1.2, .8);
+      [523.3, 659.3, 784, 1046.5].forEach((f, k) => sweep(c, d, t + .4 + k * .12, f, f, 1.6, .08, "triangle")); return 2.4; },
+    // Dawnos snaps the gauntlet: a sharp finger snap, a moment of silence, then a deep boom and drifting dust
+    snap(c, d, t) {
+      hiss(c, d, t, .05, 1, 9000, 2500, "highpass"); sweep(c, d, t, 2400, 900, .04, .35, "square");
+      hiss(c, d, t + .01, .35, .25, 4000, 1500, "bandpass");
+      sweep(c, d, t + .55, 70, 22, 2, .9); hiss(c, d, t + .55, 2.4, .5, 1800, 90);
+      [220, 207.7, 196, 174.6].forEach((f, k) => sweep(c, d, t + .8 + k * .4, f, f * .92, 1, .05, "triangle")); return 3.2; },
+    lose(c, d, t) { sweep(c, d, t, 160, 25, 2.2, .8, "sawtooth"); hiss(c, d, t, 2, .5, 1500, 80);
+      [220, 207.7, 196, 185].forEach((f, k) => sweep(c, d, t + k * .35, f, f * .9, .9, .06, "triangle")); return 2.6; },
+  };
+  function sfx(kind, arg) {
+    if (!on || !ctx || ctx.state !== "running" || !SFX[kind]) return;
+    const bus = ctx.createGain(), limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = -10; limit.ratio.value = 12; limit.attack.value = .003; limit.release.value = .25;
+    bus.gain.value = .9; bus.connect(limit); limit.connect(master);
+    const t0 = ctx.currentTime + .02, len = SFX[kind](ctx, bus, t0, arg);
+    if (cur && len > 1) { const g = cur.bus.gain; g.cancelScheduledValues(t0); g.setTargetAtTime(.3, t0, .08); g.setTargetAtTime(1, t0 + len - .5, .4); }
+    setTimeout(() => limit.disconnect(), (len + 1) * 1000);
+  }
+
   /* ---------- playing live ---------- */
   function tick() {
-    if (!cur || ctx.state !== "running") return;
-    if (cur.t < ctx.currentTime) cur.t = ctx.currentTime + .05;   // fell behind
-    while (cur.t < ctx.currentTime + .2) { play(ctx, cur.bus, cur.s, cur.step++, cur.t); cur.t += cur.s.step; }
+    if (!ctx || ctx.state !== "running") return;
+    fading = fading.filter(f => f.until > ctx.currentTime);
+    for (const p of cur ? [cur, ...fading] : fading) {
+      if (p.t < ctx.currentTime) p.t = ctx.currentTime + .05;   // fell behind
+      while (p.t < ctx.currentTime + .2 && (!p.until || p.t < p.until)) { play(ctx, p.bus, p.s, p.step++, p.t); p.t += p.s.step; }
+    }
   }
   function stop() {
-    if (cur) { const b = cur.bus; b.gain.setTargetAtTime(0, ctx.currentTime, .12); setTimeout(() => b.disconnect(), 1500); cur = null; }
+    if (cur) {
+      const b = cur.bus, now = ctx.currentTime;
+      b.gain.cancelScheduledValues(now); b.gain.setValueAtTime(b.gain.value, now);
+      if (fade > .5) { b.gain.linearRampToValueAtTime(0, now + fade); cur.until = now + fade; fading.push(cur); }   // long fades: the song keeps playing as it goes quiet
+      else b.gain.setTargetAtTime(0, now, fade);
+      setTimeout(() => b.disconnect(), fade * 1000 + 1500); cur = null;
+    }
     if (file) { file.pause(); file = null; }
   }
   function sync() {                             // plays the song we want, or nothing
-    const go = on && ctx?.state === "running" && !document.hidden ? want : null;
+    const go = on && ctx?.state === "running" && !document.hidden ? (held !== undefined ? held : want) : null;
     if (go === playing) return;
     stop(); playing = go;
     const s = go && song(go);
@@ -210,6 +327,11 @@ const Music = (() => {
     get on() { return on; },
     get playing() { return playing; },
     set(name) { want = name; sync(); },
+    // plays this song (null: silence) instead of the normal one, fading over "secs", until release()
+    // queues the next few seconds of the song now, so it keeps playing if the page is busy for a moment
+    ahead(secs) { if (cur && ctx?.state === "running") while (cur.t < ctx.currentTime + secs) { play(ctx, cur.bus, cur.s, cur.step++, cur.t); cur.t += cur.s.step; } },
+    hold(name, secs = .5) { held = name; fade = secs > 1.5 ? secs : secs / 3; sync(); fade = .12; },
+    release(secs = 1) { held = undefined; fade = secs / 3; sync(); fade = .12; },
     toggle() {
       on = !on;
       try { localStorage.setItem(KEY, on ? "on" : "off"); } catch { /* private window */ }
@@ -217,6 +339,13 @@ const Music = (() => {
       return on;
     },
     powerUp: effect,
+    sfx,
+    // Renders a sound effect without playing it (used for testing).
+    renderSfx(kind) {
+      const c = new OfflineAudioContext(1, 44100 * 3.5, 44100), m = c.createGain();
+      m.gain.value = .5; m.connect(c.destination); SFX[kind](c, m, .05);
+      return c.startRendering();
+    },
     // Renders a power-up sound without playing it (used for testing).
     renderPowerUp(i) {
       const c = new OfflineAudioContext(1, 44100 * 4.5, 44100), m = c.createGain(), bus = c.createGain(), limit = c.createDynamicsCompressor();

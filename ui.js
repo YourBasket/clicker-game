@@ -96,12 +96,19 @@
     const from = a ? a.level : G.temu.level, part = next ? Math.min(1, (C.s.level - from + C.s.xp / C.needXp(C.s.level)) / (next.level - from)) : 1;
     set($("stageName"), a ? a.name : D.name);
     set($("stageOf"), `Stage ${G.forms.length + 2 + i} of ${G.forms.length + 1 + D.auras.length}`);
+    if (!next && !C.s.dawnos.won && C.s.level >= G.dawnos.start) {   // after Ultra Dawn: the countdown to Dawnos's snap
+      const X = G.dawnos, p = Math.min(1, (C.s.level - X.start + C.s.xp / C.needXp(C.s.level)) / (X.level - X.start));
+      set($("nextLabel"), C.mustFight() ? `${X.name} is ready to snap!` : `Next: ${X.name} (level ${X.level})`);
+      set($("nextPct"), Math.floor(p * 100) + "%");
+      $("nextBar").style.width = p * 100 + "%";
+      return;
+    }
     set($("nextLabel"), next ? `Next: ${next.name} (level ${next.level})` : "Every aura unlocked");
     set($("nextPct"), next ? Math.floor(part * 100) + "%" : "Final form");
     $("nextBar").style.width = part * 100 + "%";
   }
   function drawLevel() {
-    const maxed = C.s.level >= G.levels.max;
+    const maxed = C.s.level >= C.maxLevel();
     set($("levelNum"), fmt(C.s.level));
     $("levelBar").style.width = (maxed ? 1 : C.s.xp / C.needXp(C.s.level)) * 100 + "%";
     set($("levelXp"), maxed ? "MAX LEVEL" : `${fmt(C.s.xp)} of ${fmt(C.needXp(C.s.level))} XP`);
@@ -109,12 +116,12 @@
   // At the max level (as Dawnku), the message shows once, after the power-up has played.
   let peaceSoon = false;
   function checkPeace() {
-    if (peaceSoon || C.s.peace || !ku() || C.s.level < G.levels.max) return;
+    if (peaceSoon || C.s.peace || !ku() || !C.s.dawnos.won) return;   // shown after beating Dawnos
     peaceSoon = true;
     setTimeout(function tryNow() {
       if (document.querySelector("dialog[open]") || !$("cine").hidden || C.fighting) return setTimeout(tryNow, 1000);
       C.s.peace = true; save();
-      popup("MAX LEVEL REACHED", G.levels.maxMessage, [["OK", null, true]]);
+      popup("MAX LEVEL REACHED", G.levels.maxMessage, [["Okay", null, true]]);
     }, 2800);
   }
   function drawDawn() {
@@ -228,7 +235,8 @@
         c.more.hidden = c.up.hidden = !sells;
         if (!sells) continue;
         const w = words().dist;
-        set(c.more, `${plural(n, w)}, each earns ${fmt(a.perSecond * C.rate.all * G.distributors.times * C.farmBoost(a))} per second${ku() ? ` and ${fmt(a.dust * C.farmBoost(a))} ${D.dust.name}` : ""}`);
+        const out = C.away(a) ? ` (${fmt(C.away(a))} out searching)` : "";
+        set(c.more, `${plural(n, w)}${out}, each earns ${fmt(a.perSecond * C.rate.all * G.distributors.times * C.farmBoost(a))} per second${ku() ? ` and ${fmt(a.dust * C.farmBoost(a))} ${D.dust.name}` : ""}`);
         set(c.up, free ? `Make a ${w} for ${fmt(C.distCost(a))}` : C.lv(a.id) ? `All are ${w}s` : "Recruit one first");
         c.up.className = can ? "blue" : ""; c.up.setAttribute("aria-disabled", !can);
       }
@@ -403,10 +411,284 @@
     }];
   }
 
+  /* ---------- Dawnos and the David Balls ----------
+     From level 160 Dawnos collects the five David Stones; at 200 she snaps the
+     David Gauntlet unless Dawn fights her off. Before then, Dawn can (if she
+     wants) find the 7 David Balls, summon David and make one wish. */
+  const X = G.dawnos, B = G.balls, DV = G.david;
+  let foe = "";   // who Dawn is fighting, for the music
+  let flying = 0; // stones still on their way to the ROAD TO DAWNOS button
+  const shownStones = () => Math.max(0, C.stones() - flying);
+  const many = (n, word) => `${fmt(n)} ${word}${n === 1 ? "" : "s"}`;
+  const whose = name => name.endsWith("s") ? `${name}'` : `${name}'s`;   // "Dawnos' David Gauntlet"
+  function drawDawnos() {
+    const on = ku() && C.s.level >= X.start && !C.s.dawnos.won, el = $("dawnosBox");
+    el.hidden = !on;
+    if (!on) return;
+    const n = shownStones();
+    if (el.dataset.n !== String(n)) {
+      el.dataset.n = n;
+      el.classList.toggle("all", n >= X.stones.length);
+      el.replaceChildren(h("img", { src: X.face, alt: "" }),
+        h("div", { class: "dtext" }, h("small", null, plain(`${whose(X.name)} ${X.gauntlet}`)), h("b", null, n >= X.stones.length ? `All ${X.stones.length} David Stones!` : `${n} of ${X.stones.length} David Stones`)),
+        h("div", { class: "gems" }, ...X.stones.map((st, i) => { const g = h("span", { class: i < n ? "got" : "", title: st.name }); g.append(stoneIcon(st.color)); return g; })));
+    }
+  }
+  /* A new stone: a flash and burst in the stone's colour with a sound, then the
+     stone floats to the ROAD TO DAWNOS button and drops into the gauntlet. */
+  C.onStone = k => {
+    const st = X.stones[k - 1], fx = $("stonefx");
+    C.say(`${X.name} collected the ${st.name}! (${k} of ${X.stones.length})`);
+    Music.sfx("stone");
+    if (calmMotion.matches) return;
+    const last = k === X.stones.length;
+    if (last) Dust.load().catch(() => {});
+    flying++;
+    const gem = h("div", { class: "fxgem" }); gem.append(stoneIcon(st.color));
+    const burst = h("div", { class: "fxburst" }, h("i"), h("i"), h("i")), label = h("div", { class: "fxlabel" }, h("small", null, plain(`${X.name} collected the`)), h("b", null, st.name));
+    const flash = h("div", { class: "fxflash" });
+    fx.style.setProperty("--c", st.color);
+    fx.append(flash, burst, gem, label);
+    setTimeout(() => {
+      label.remove(); burst.remove();
+      const slot = $("dawnosBox").querySelectorAll(".gems span")[k - 1], to = (slot || $("dawnosBox")).getBoundingClientRect(), from = gem.getBoundingClientRect();
+      const x = Math.min(innerWidth - 30, Math.max(30, to.left + to.width / 2)), y = Math.min(innerHeight - 30, Math.max(30, to.top + to.height / 2));
+      const fly = gem.animate([{ transform: "translate(-50%, -50%) scale(1)" },
+        { transform: `translate(calc(-50% + ${x - (from.left + from.width / 2)}px), calc(-50% + ${y - (from.top + from.height / 2)}px)) scale(${Math.max(.1, to.width / from.width)})`, opacity: 1 }],
+        { duration: 900, easing: "cubic-bezier(.5, 0, .9, .4)", fill: "forwards" });
+      fly.onfinish = () => {
+        gem.remove(); flash.remove(); flying = Math.max(0, flying - 1);
+        if (last) snapping = true;
+        const box = $("dawnosBox"); box.classList.remove("newstone"); void box.offsetWidth; box.classList.add("newstone");
+        draw();
+        const landed = box.querySelectorAll(".gems span")[k - 1]; landed?.classList.add("landed");
+        // the last stone: everything turns to dust and Dawnos forms out of it
+        if (last) return setTimeout(() => snapGauntlet(() => Dust.snap({ image: X.image, title: "The Gauntlet Is Complete", sound: Music.sfx,
+          dark: () => $("gauntletfx")?.classList.add("settle"),      // the dim behind it gives way to the dark
+          placed: gloveToHand,                                        // it glides into her hand while she forms
+          formed: () => $("gauntletfx")?.classList.add("gone") },     // and becomes the gauntlet in her picture
+          () => { $("gauntletfx")?.remove(); snapping = false; checkDawnos(); })), 1000);
+      };
+    }, 1700);
+  };
+  // The gauntlet rises, the five stones fly from the tracker into its sockets, it powers up and snaps.
+  function snapGauntlet(then) {
+    const cr = X.crop, fx = h("div", { id: "gauntletfx", class: "gauntletfx" });
+    const sockets = X.stones.map(st => {
+      const s = st.socket, g = h("span", { class: "gsocket" });
+      g.style.cssText = `left:${(s[0] * cr.of / 100 - cr.x) / cr.w * 100}%;top:${(s[1] * cr.of / 100 - cr.y) / cr.h * 100}%;width:${s[2] * cr.of / cr.w}%;height:${s[3] * cr.of / cr.h}%;--c:${st.color}`;
+      return g;
+    });
+    const glove = h("div", { class: "glove" }, h("img", { src: X.gauntletImage, alt: X.gauntlet }), ...sockets);
+    fx.append(h("div", { class: "gflash" }), glove);
+    document.body.append(fx);
+    Music.hold(null, 3);   // the music fades away as the gauntlet appears
+    Music.sfx("gauntlet");
+    requestAnimationFrame(() => fx.classList.add("in"));
+    const gems = [...$("dawnosBox").querySelectorAll(".gems span")];
+    setTimeout(() => X.stones.forEach((st, i) => setTimeout(() => {
+      const from = (gems[i] || $("dawnosBox")).getBoundingClientRect(), to = sockets[i].getBoundingClientRect();
+      const gem = h("div", { class: "gfly" }); gem.append(stoneIcon(st.color)); gem.style.setProperty("--c", st.color);
+      const fx0 = from.left + from.width / 2, fy0 = from.top + from.height / 2, fx1 = to.left + to.width / 2, fy1 = to.top + to.height / 2, size = Math.max(from.width, 18);
+      Object.assign(gem.style, { left: fx0 + "px", top: fy0 + "px", width: size + "px", height: size + "px" });
+      fx.append(gem);
+      gems[i]?.classList.add("out");   // it leaves the tracker
+      document.body.classList.add("gemsout");
+      const scale = to.width / size, mx = (fx0 + fx1) / 2 - fx0, my = Math.min(fy0, fy1) - 120 - fy0;   // it arcs up, then drops into the socket
+      gem.animate([
+        { transform: "translate(-50%, -50%) scale(1)" },
+        { transform: `translate(calc(-50% + ${mx}px), calc(-50% + ${my}px)) scale(${(1 + scale) / 2 * 1.3})`, offset: .5 },
+        { transform: `translate(calc(-50% + ${fx1 - fx0}px), calc(-50% + ${fy1 - fy0}px)) scale(${scale})` },
+      ], { duration: 750, easing: "cubic-bezier(.35, 0, .85, .6)", fill: "forwards" }).onfinish = () => {   // it speeds up into the socket and lands on the click
+        gem.remove(); sockets[i].append(stoneIcon(st.color)); sockets[i].classList.add("in"); Music.sfx("slot", i);
+      };
+    }, i * 380)), 1000);
+    // all in: it powers up, then snaps
+    const charged = 1000 + 4 * 380 + 750 + 300;
+    setTimeout(() => { fx.classList.add("charged"); Music.sfx("charge"); }, charged);
+    setTimeout(() => { fx.classList.add("snap"); Music.sfx("fingersnap"); }, charged + 1600);
+    setTimeout(then, charged + 1600 + 350);
+  }
+
+  // Moves the gauntlet onto the spot where it sits in Dawnos's picture ("box"), shrinking it to fit.
+  function gloveToHand(box) {
+    const glove = $("gauntletfx")?.querySelector(".glove");
+    if (!glove) return;
+    const cr = X.crop, r = box.getBoundingClientRect();
+    glove.style.animation = "none"; glove.style.transform = "none";
+    const g = glove.getBoundingClientRect(), w = cr.w / cr.of * r.width;
+    const dx = r.left + cr.x / cr.of * r.width - g.left, dy = r.top + cr.y / cr.of * r.height - g.top;
+    glove.style.transformOrigin = "0 0";
+    glove.animate([{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${w / g.width})` }],
+      { duration: 1500, easing: "cubic-bezier(.6, 0, .25, 1)", fill: "forwards" });
+    return 1900;   // Dawnos starts forming once it has settled
+  }
+
+  // The warning at 160 (after Ultra Dawn's power-up), Dawnos at 165, and the fight Dawn can't avoid at 200.
+  let warnSoon = false, snapping = false;
+  function checkDawnos() {
+    if (!ku() || C.fighting || document.querySelector("dialog[open]") || !$("cine").hidden || !$("arena").hidden || flying || snapping) return;
+    if (C.canWish()) return summon();   // David comes as soon as the 7th ball is found
+    if (C.mustFight())
+      return popup(plain(`${X.name} has all five David Stones!`), `She's about to snap the ${X.gauntlet}, wiping out half of everything and sending you back to level ${X.back}. Go to ${X.name} and stop her to save the universe!`,
+        [[`Go to ${X.name}`, () => { Dust.clear(); dawnosFight(); }, true]], X.image);
+    if (C.s.level >= X.warnAt && C.s.level < X.start && !C.s.dawnos.warned && !C.s.dawnos.seen && !warnSoon) {
+      warnSoon = true;   // let the power-up animation finish first
+      return setTimeout(() => { warnSoon = false; if (document.querySelector("dialog[open]") || C.s.dawnos.warned) return; C.s.dawnos.warned = true; save(); popup("Danger ahead", X.warning, [["Okay", null, true]]); }, calmMotion.matches ? 300 : 3000);
+    }
+    if (C.s.level >= X.start && !C.s.dawnos.seen) {
+      C.s.dawnos.seen = true; C.s.dawnos.warned = true; save();
+      popup(`${X.name} has begun collecting the David Stones!`, `At level ${X.level}, she'll snap the ${X.gauntlet}, wiping out half of everything and sending you back to level ${X.back}. Find all ${B.count} ${B.name} first to summon ${DV.name} for a power-up. They're optional: you must fight her at level ${X.level} either way to have a chance at saving the universe!`,
+        [["Okay", null, true]], X.image);
+    }
+  }
+
+  function roadView() {
+    const head = h("h2", { class: "roadhead" }), sub = h("p"), orbs = h("div", { class: "orbs" }), cards = h("div", { class: "bcards" });
+    // Dawnos's picture, with the stones she has sitting in the gauntlet
+    const sockets = X.stones.map(st => { const g = h("span", { class: "socket", title: st.name }); g.style.cssText = `--c:${st.color};left:${st.socket[0]}%;top:${st.socket[1]}%;width:${st.socket[2]}%;height:${st.socket[3]}%`; return g; });
+    const photoBox = h("div", { class: "gauntletpic" }, h("img", { src: X.empty, alt: `${X.name} holding the ${X.gauntlet}` }), ...sockets);
+    const stoneLine = h("b");
+    const dawnosCard = h("div", { class: "dcard" }, photoBox, h("div", { class: "dinfo" }, h("small", null, plain(`${whose(X.name)} ${X.gauntlet}`)), stoneLine));
+    const ballHead = h("h3"), ballSub = h("p", { class: "bsub" });
+    let shown = -1;
+    let key = null, pick = null, amount = 0, ref = {};
+    const collectorKinds = () => G.army.servants.filter(a => a.dust && C.dist(a) > 0);
+    function searchCard() {
+      const out = G.army.servants.find(a => a.id === C.s.search.who);
+      if (out) {
+        ref.sbar = h("span", { class: "bar" }, h("i")); ref.seta = h("small");
+        return h("div", { class: "bcard" }, h("b", null, `${many(C.s.search.n, `${out.form} collector`)} are searching`),
+          ref.sbar, ref.seta, h("div", { class: "row" }, h("button", { onclick: () => { C.endSearch(); save(); draw(); } }, "Call them back")));
+      }
+      const kinds = collectorKinds();
+      if (!kinds.length) return h("div", { class: "bcard" }, h("b", null, "Send collectors searching"), h("p", null, plain(`Make collectors in the ${D.armyName} first.`)));
+      if (!pick || !kinds.includes(pick)) pick = kinds.reduce((p, a) => C.dist(a) * a.dust > C.dist(p) * p.dust ? a : p);
+      amount = Math.min(Math.max(1, amount || Math.ceil(C.dist(pick) / 2)), C.dist(pick));
+      const label = h("b"), eta = h("small"), slider = h("input", { type: "range", min: 1, max: C.dist(pick), value: amount, "aria-label": "How many collectors to send" });
+      const send = h("button", { class: "main", onclick: () => { if (C.sendSearch(pick, amount)) { save(); key = null; draw(); } } });
+      const showAmount = () => {
+        set(label, `Send ${many(amount, `${pick.form} collector`)}`);
+        setPlain(eta, `Finds a ball about every ${clock(B.search / (amount * pick.dust))}.`);
+        set(send, `Send ${fmt(amount)}`);
+      };
+      slider.oninput = () => { amount = +slider.value; showAmount(); };
+      const kindsRow = h("div", { class: "kinds" }, ...kinds.map(a => h("button", { class: a === pick ? "chip picked" : "chip", "aria-pressed": a === pick, onclick: () => { pick = a; amount = 0; key = null; draw(); } },
+        h("span", { class: "shot" }, photo(formOf(a))), h("span", { class: "ptext" }, h("b", null, a.form), h("small", null, `${fmt(C.dist(a))} collectors`)))));
+      showAmount();
+      return h("div", { class: "bcard" }, h("b", null, "Send collectors searching"),
+        h("p", null, plain("Searching collectors don't earn anything. Stronger Dawns search faster.")),
+        kindsRow, label, slider, eta, h("div", { class: "row" }, send));
+    }
+    function buildCard() {
+      if (C.s.building) {
+        ref.bbar = h("span", { class: "bar" }, h("i")); ref.bleft = h("small");
+        return h("div", { class: "bcard" }, h("b", null, `Building David Ball ${C.s.balls + 1}`), ref.bbar, ref.bleft);
+      }
+      ref.build = h("button", { onclick: () => { if (C.buildBall()) { save(); key = null; draw(); } else C.say(`You need ${fmt(C.buildCost())} ${D.dust.name}`); } });
+      return h("div", { class: "bcard" }, h("b", null, "Build a David Ball"),
+        h("p", null, plain(`Takes ${B.buildTime / 60} minutes. ${D.dust.name} boost is off while building.`)),
+        h("div", { class: "row" }, ref.build));
+    }
+    function fightRow() { return h("div", { class: "row" }, h("button", { class: "main", onclick: dawnosFight }, `Fight ${X.name}`)); }
+    return [[head, sub, dawnosCard, ballHead, ballSub, orbs, cards], () => {
+      head.textContent = "ROAD TO DAWNOS";
+      setPlain(sub, C.s.dawnos.won ? "You saved the universe!" : `Stop ${X.name} before she snaps the ${X.gauntlet} at level ${X.level}.`);
+      const n = C.s.dawnos.won ? 0 : shownStones();
+      if (n !== shown) {
+        sockets.forEach((g, i) => { g.classList.toggle("in", i < n); g.classList.toggle("fresh", i === n - 1 && shown >= 0 && n > shown); });
+        shown = n;
+      }
+      set(stoneLine, C.s.dawnos.won ? `${X.name} is defeated` : `${n} of ${X.stones.length} David Stones`);
+      set(ballHead, B.name);
+      setPlain(ballSub, `Find all ${B.count} to summon ${DV.name} for one wish. They're optional: you must fight her at level ${X.level} either way to have a chance at saving the universe!`);
+      if (orbs.dataset.n !== String(C.s.balls) + C.s.wish) {
+        orbs.dataset.n = String(C.s.balls) + C.s.wish;
+        orbs.replaceChildren(...Array.from({ length: B.count }, (_, i) => { const o = h("span", { class: i < C.s.balls ? "got" : "" }); o.append(ballIcon(i + 1, i < C.s.balls)); return o; }));
+        orbs.setAttribute("aria-label", `${C.s.balls} of ${B.count} ${B.name}`);
+      }
+      const wished = G.wishes.find(w => w.id === C.s.wish);
+      const k = [C.s.dawnos.won, wished?.id, C.canWish(), C.hunting(), C.mustFight(), C.s.search.who, !!C.s.building, C.s.balls, collectorKinds().map(a => a.id + C.dist(a)).join()].join("|");
+      if (k !== key) {
+        key = k; ref = {};
+        if (C.s.dawnos.won) cards.replaceChildren(h("div", { class: "bcard" }, h("b", null, `You beat ${X.name}!`)));
+        else if (wished) cards.replaceChildren(h("div", { class: "bcard wished" }, h("small", null, "Your wish"), h("b", null, wished.name), h("p", null, plain(wished.text)), C.mustFight() ? fightRow() : null));
+        else if (C.canWish()) cards.replaceChildren(h("div", { class: "bcard ready" }, h("b", null, `All ${B.count} ${B.name} found!`), h("p", null, plain(`Summon ${DV.name} to make one wish.`)), h("div", { class: "row" }, h("button", { class: "main", onclick: summon }, `Summon ${DV.name}`))));
+        else if (!C.hunting()) cards.replaceChildren(h("div", { class: "bcard" }, h("b", null, C.mustFight() ? `${X.name} has every stone` : `The hunt starts at level ${X.start}`), h("p", null, plain(C.mustFight() ? `No time left to find ${B.name}.` : `The hunt starts at level ${X.start}.`)), C.mustFight() ? fightRow() : null));
+        else cards.replaceChildren(searchCard(), buildCard());
+      }
+      if (ref.sbar) { ref.sbar.firstChild.style.width = C.s.search.progress / B.search * 100 + "%"; setPlain(ref.seta, `Next ball in ${clock((B.search - C.s.search.progress) / Math.max(1, C.searchPower()))}`); }
+      if (ref.bbar) { ref.bbar.firstChild.style.width = (1 - C.s.building / B.buildTime) * 100 + "%"; set(ref.bleft, `${clock(C.s.building)} left`); }
+      if (ref.build) { const can = C.canBuild(); ref.build.className = can ? "main" : ""; ref.build.setAttribute("aria-disabled", !can); set(ref.build, `Build for ${fmt(C.buildCost())} ${D.dust.name}`); }
+    }];
+  }
+
+  // Summoning David: the balls glow and circle, a flash, and David appears to grant one wish.
+  function summon() {
+    if (!C.canWish() || !$("cine").hidden) return;
+    const calm = calmMotion.matches, cine = $("cine");
+    const ring = h("div", { class: "ballring" }, ...Array.from({ length: B.count }, (_, i) => { const o = h("span"); o.style.setProperty("--i", i); o.append(ballIcon(i + 1, true)); return o; }));
+    const who = h("div", { class: "david" }, photo({ image: DV.image, name: DV.name })), head = h("h2"), choices = h("div", { class: "wishes" });
+    cine.className = "cine summon" + (calm ? " calm" : "");
+    cine.replaceChildren(ring, who, head, choices, h("div", { class: "flash" }));
+    cine.hidden = false; set(head, `The ${B.name} are glowing…`);
+    const done = () => { cine.hidden = true; cine.replaceChildren(); key0(); draw(); };
+    setTimeout(() => {
+      cine.classList.add("done"); set(head, `${DV.name} has been summoned! Make one wish.`);
+      choices.replaceChildren(...G.wishes.map(w => h("button", { class: "wish", onclick: () => {
+        if (!C.wish(w.id)) return;
+        save(); set(head, "Your wish is granted!");
+        const go = h("button", { class: "main", onclick: done }, "Continue");
+        choices.replaceChildren(h("div", { class: "granted" }, h("b", null, w.name), h("p", null, plain(w.text))), go); go.focus();
+      } }, h("b", null, w.name), h("small", null, plain(w.text)))));
+      choices.querySelector("button")?.focus();
+    }, calm ? 1000 : 3400);
+  }
+  const key0 = () => { if (tab === "road") open("road"); };
+
+  // The Dawnos battle: dodge her attacks with Ultra Dawn and click her to bring her health down.
+  // Every hit costs health and kills part of the Dawn Force; losing resets everything.
+  function dawnosFight() {
+    if (C.fighting || !$("arena").hidden) return;
+    C.fighting = true; foe = "Dawnos Battle"; draw();   // the battle has its own theme
+    const ultra = D.auras[D.auras.length - 1], shield = C.s.wish === "shield", lost = {};
+    dawnosBattle($("arena"), {
+      boss: X, slow: C.s.wish === "time", player: { image: ultra.image, aura: ultra.aura }, sound: kind => Music.sfx(kind),
+      // your health is your Dawns (at least enough for one hit), and each click hits for your Dawns per click
+      fight: { playerHealth: Math.max(C.s.points, X.fight.hit), damage: Math.max(1, C.rate.click) },
+      onHit: () => {
+        if (shield) return `Your wish shielded the ${D.armyName}`;
+        const hurt = C.dawnosHit(); save();
+        for (const [a, n] of hurt) lost[a.id] = (lost[a.id] || 0) + n;
+        return hurt.length ? hurt.map(([a, n]) => `-${many(n, a.form)}`).join(", ") : null;
+      },
+      // What the Dawn Force lost: everyone killed in the fight, and if she snaps, half of who's left.
+      summary: won => {
+        const snaps = !won && !(C.s.wish === "again" && !C.s.dawnos.rematch);
+        const lines = G.army.servants.map(a => {
+          const fight = lost[a.id] || 0, snap = snaps ? Math.floor(C.lv(a.id) / 2) : 0;
+          if (!fight && !snap) return null;
+          return snaps ? `${many(fight + snap, a.form)} (${fmt(fight)} in the fight, ${fmt(snap)} in the snap)` : many(fight, a.form);
+        }).filter(Boolean);
+        return lines.length ? lines : [shield ? "No one: your wish shielded them" : "No one"];
+      },
+    }, won => {
+      C.fighting = false; foe = "";
+      const result = C.dawnosOver(won); save();
+      if (result === "won") { C.s.peace = true; save(); popup(`You beat ${X.name}!`, G.levels.maxMessage, [["Okay", null, true]]); }
+      else if (result === "rematch") popup(`${X.name} won`, "Your wish gives you one rematch.", [["Rematch", dawnosFight, true]], X.image);
+      else { open("click"); popup(`${X.name} snapped the ${X.gauntlet}`, `You lost half of everything and went back to level ${X.back}.`, [["Okay", null, true]], X.image); }
+      draw();
+    });
+  }
+
   /* ---------- tabs ---------- */
   let tab = "click", drawView = () => {};
   // The Aura Farm tab only shows once Dawn is Dawnku, and opens when she passes her first aura.
   const opensAt = id => id === "army" ? G.army.level : id === "farm" ? C.farmOpenAt(0) : 0;
+  const shows = id => id === "farm" ? ku() : true;
+  const roadOpen = () => ku() && C.s.level >= G.dawnos.start;   // the ROAD TO DAWNOS button
+  $("roadBtn").onclick = () => open("road");
   const nav = {}, locked = id => C.s.level < opensAt(id), tabName = id => id === "army" ? words().army : G.tabs[id];
   for (const id of Object.keys(G.tabs)) {
     nav[id] = h("button", { onclick: () => locked(id) ? C.say(`The ${tabName(id)} opens at level ${opensAt(id)}`) : open(id) });
@@ -414,12 +696,12 @@
   }
   function open(id) {
     tab = id;
-    const [els, fn] = id === "army" ? army() : id === "farm" ? farmView() : upgrades(id);
+    const [els, fn] = id === "army" ? army() : id === "farm" ? farmView() : id === "road" ? roadView() : upgrades(id);
     $("view").replaceChildren(...els); $("view").scrollTop = 0; drawView = fn;
     draw();
   }
   function draw() {
-    Music.set(C.fighting ? G.temu.name : ku() ? D.name : C.form().now.name);
+    Music.set(C.fighting ? (foe || G.temu.name) : ku() ? D.name : C.form().now.name);
     set($("points"), fmt(Math.floor(C.s.points)));
     set($("perClick"), `${fmt(C.rate.click)} per click,`);
     set($("perSec"), `${fmt(C.rate.sec)} per second`);
@@ -430,12 +712,17 @@
     drawDawn();
     for (const id in nav) {
       set(nav[id], locked(id) ? `${tabName(id)}: level ${opensAt(id)}` : tabName(id));
-      if (id === "farm") { nav[id].hidden = !ku(); $("nav").classList.toggle("five", ku()); if (!ku() && tab === "farm") return open("click"); }
+      nav[id].hidden = !shows(id);
+      if (!shows(id) && tab === id) return open("click");
       nav[id].classList.toggle("locked", locked(id));
       nav[id].setAttribute("aria-pressed", id === tab);
     }
+    $("roadBtn").hidden = !roadOpen(); $("roadBtn").setAttribute("aria-pressed", tab === "road");
+    if (tab === "road" && !roadOpen()) return open("click");
+    const count = Object.values(nav).filter(b => !b.hidden).length;
+    $("nav").style.setProperty("--tabs", count); $("nav").classList.toggle("many", count > 5);
     document.body.classList.toggle("dawnku", ku());   // collectors turn orange like David Dust
-    drawView(); drawTemu(); checkPeace();
+    drawDawnos(); drawView(); drawTemu(); checkPeace(); checkDawnos();
   }
 
   /* ---------- leaderboard ----------

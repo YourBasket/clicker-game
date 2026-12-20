@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=30">
+  <link rel="stylesheet" href="style.css?v=70">
 </head>
 <body>
   <header class="top">
@@ -44,6 +44,7 @@
         <div class="box now"><small>Dawn's stage</small><b id="stageName"></b><small id="stageOf"></small></div>
         <div class="box level"><small>Level</small><b id="levelNum"></b><div class="bar"><i id="levelBar"></i></div><small id="levelXp"></small></div>
         <div class="box next"><small id="nextLabel"></small><b id="nextPct"></b><div class="bar"><i id="nextBar"></i></div></div>
+        <div class="box dawnosbox" id="dawnosBox" hidden></div>
       </div>
 
       <div class="pad" id="pad">
@@ -61,6 +62,7 @@
     </section>
 
     <section class="panel" aria-label="Upgrades">
+      <button class="road" id="roadBtn" type="button" hidden>ROAD TO DAWNOS</button>
       <nav id="nav" aria-label="Upgrade types"></nav>
       <div class="view" id="view"></div>
     </section>
@@ -68,17 +70,20 @@
 
   <div class="toasts" id="toasts" role="status"></div>
   <div class="cine" id="cine" hidden></div>
+  <div class="arena" id="arena" hidden></div>
+  <div class="stonefx" id="stonefx" aria-hidden="true"></div>
   <dialog class="board" id="board" aria-label="Leaderboard"></dialog>
 
   <dialog id="ask"></dialog>
   <dialog id="fight" aria-label="Fight"></dialog>
 
-  <script src="config.js?v=30"></script>
-  <script src="songs.js?v=30"></script>
-  <script src="core.js?v=30"></script>
-  <script src="icons.js?v=30"></script>
-  <script src="fight.js?v=30"></script>
-  <script src="music.js?v=30"></script>
-  <script src="ui.js?v=30"></script>
+  <script src="config.js?v=70"></script>
+  <script src="songs.js?v=70"></script>
+  <script src="core.js?v=70"></script>
+  <script src="icons.js?v=70"></script>
+  <script src="fight.js?v=70"></script>
+  <script src="music.js?v=70"></script>
+  <script src="dust.js?v=70"></script>
+  <script src="ui.js?v=70"></script>
 </body>
 </html>

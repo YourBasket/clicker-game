@@ -62,6 +62,23 @@ function title(text) {
     return out;
   }).join("");
 }
+// A David Stone: a cut gem in the stone's colour.
+function stoneIcon(color) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 40 40"); s.setAttribute("aria-hidden", "true");
+  s.innerHTML = `<path d="M20 3 35 14 30 34H10L5 14Z" fill="${color}"/><path d="M20 3 27 15H13ZM5 14h8l7 20M35 14h-8l-7 20" fill="#fff" opacity=".28"/><path d="M13 15h14l-7 19Z" fill="#000" opacity=".12"/><path d="M15 9l3-2" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>`;
+  return s;
+}
+// A David Ball: a glowing glass orb with its number.
+function ballIcon(n, found) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 40 40"); s.setAttribute("aria-hidden", "true");
+  s.innerHTML = found
+    ? `<defs><radialGradient id="db${n}" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#e9fff9"/><stop offset=".45" stop-color="#2ec4b6"/><stop offset="1" stop-color="#0b5d6b"/></radialGradient></defs><circle cx="20" cy="20" r="17" fill="url(#db${n})" stroke="#f2c14e" stroke-width="2"/><ellipse cx="14" cy="12" rx="5" ry="3" fill="#fff" opacity=".7"/><text x="20" y="26" text-anchor="middle" font-size="16" font-weight="800" fill="#f2c14e" font-family="Inter, system-ui, sans-serif">${n}</text>`
+    : `<circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" opacity=".5"/><text x="20" y="25.5" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor" opacity=".5" font-family="Inter, system-ui, sans-serif">${n}</text>`;
+  return s;
+}
+
 // Explanations (full sentences) stay in normal sentence case: wrap them in plain().
 const plain = text => document.createTextNode(text);
 // Title-cases all the text already written in the page.

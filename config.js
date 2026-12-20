@@ -51,11 +51,11 @@ const GAME = {
      "rebuild" = after Temu Dawn takes over, each lost level costs this much of
      what your highest level costs (0.1 = 10%). */
   levels: {
-    xp: { 1: 30, 5: 140, 10: 600, 20: 15e3, 30: 28e4, 40: 7e6, 50: 7e8, 60: 14e9, 70: 18e10, 80: 6e12, 90: 18e12, 100: 2e13, 110: 3e14, 120: 3e15, 130: 8e15, 140: 1.5e16, 150: 3e16, 160: 6e16 },
+    xp: { 1: 30, 5: 140, 10: 600, 20: 15e3, 30: 28e4, 40: 7e6, 50: 7e8, 60: 14e9, 70: 18e10, 80: 6e12, 90: 18e12, 100: 2e13, 110: 3e14, 120: 3e15, 130: 8e15, 140: 1.5e16, 150: 3e16, 160: 6e16, 170: 3.5e16, 180: 3.8e16, 190: 4.2e16, 200: 4.5e16 },
     rebuild: 0.1,
-    // Dawn can't level up past "max". Reaching it (as Dawnku) shows this message once.
-    max: 160,
-    maxMessage: "The universe is currently at bay, but Dawn is now strong enough for when the next threat emerges!",
+    // Dawn can't level up past "max". Beating Dawnos there shows this message.
+    max: 200,
+    maxMessage: "The universe is at bay for now. Rebuild your forces and get ready, because Dawn will evolve again soon!",
   },
 
   /* THE DAWN ARMY: a form can join as a Dawn Servant only after Dawn has moved
@@ -120,6 +120,57 @@ const GAME = {
   },
 
   /* UPGRADES. "growth" = how much the price rises each time (1.15 = 15%). */
+  /* DAWNOS: at level "start" (as Dawnku) Dawnos begins collecting the five
+     David Stones, one at a time, and has them all at "level". Then she snaps
+     the David Gauntlet unless Dawn fights her off. Losing costs half of
+     everything (Dawns, David Dust, upgrades, Dawn Force, David Balls) and sends
+     Dawn back to level "back".
+     The fight: she flies around throwing attacks. Click her to take away her
+     "health"; each attack that touches your cursor costs you "hit" of your
+     "playerHealth" and kills "kill" of every kind of Dawn in the Dawn Force.
+     Help for the player: green orbs heal "heal" of the health you've lost (0.2 = 20%), and every "charge" hits
+     on Dawnos fill the Galaxy Blast, which does "blast" damage and clears her attacks.
+     "empty" is her picture with empty stone sockets; each stone's "socket" is
+     where it sits in the gauntlet (x, y, width, height in % of the picture). */
+  dawnos: {
+    name: "Dawnos", image: "images/dawnos.jpg", face: "images/dawnos-face.jpg",
+    start: 162, level: 200, back: 100, empty: "images/dawnos-empty.jpg",
+    // at "warnAt" (Ultra Dawn, after her power-up) this warning comes first
+    warnAt: 160, warning: "Danger can be sensed, keep powering up to prepare for what lies ahead! It might be a good idea to stockpile your David Dust...",
+    // In the game your health is your Dawns and each click hits for your Dawns per click.
+    // health and hit are set for a typical player at level 200 (about 10Qa Dawns, 1.7T per click):
+    // her 250T health is about 145 clicks, and her 1Qa hits take about 10 to wipe out their health.
+    // playerHealth and damage are only used when there's no game (the boss-fight page). blast: clicks' worth of damage.
+    fight: { health: 2.5e14, playerHealth: 1.06e16, damage: 1.74e12, hit: 1e15, kill: 0.05, heal: 0.2, blast: 15, charge: 20 },
+    gauntlet: "David Gauntlet",
+    // the gauntlet on its own (cut out of "empty"), for the snap: "crop" is where it sits in "empty", in pixels of that picture
+    gauntletImage: "images/gauntlet.png", crop: { x: 0, y: 420, w: 490, h: 480, of: 900 },
+    stones: [
+      { name: "Heaven Stone", color: "#ff4fb8", socket: [12.9, 66.6, 6.9, 7.8] },
+      { name: "Monika Stone", color: "#3aa8ff", socket: [25.1, 65.6, 6.5, 7.3] },
+      { name: "Danny Stone",  color: "#ff3b30", socket: [38.0, 65.4, 6.0, 7.1] },
+      { name: "Joey Stone",   color: "#ff9500", socket: [47.9, 66.3, 4.7, 6.5] },
+      { name: "Chloe Stone",  color: "#ffd60a", socket: [34.8, 81.7, 10.2, 12.5] },
+    ],
+  },
+
+  /* DAVID BALLS (optional): find all 7 between levels 160 and 200 to summon
+     David, who grants one wish before the Dawnos fight. Dawn fights Dawnos at
+     200 either way.
+     Searching: send collectors out. Each collector adds its "dust" number of
+     search power (see the servants above), and a ball is found after "search"
+     power-seconds. Collectors that are out don't earn anything.
+     Building: costs "build" David Dust (x "buildGrowth" for each one built) and
+     takes "buildTime" seconds, and while it's being built the David Dust XP
+     boost is switched off. */
+  balls: { name: "David Balls", count: 7, search: 450000, build: 1e6, buildGrowth: 1.5, buildTime: 600 },
+  david: { name: "David", image: "images/david.png" },   // cut out, see-through background
+  wishes: [
+    { id: "time",   name: "Slow Dawnos down",       text: "Dawnos moves and attacks slower." },
+    { id: "shield", name: "Shield the Dawn Force",  text: "Her attacks can't hurt your Dawn Force." },
+    { id: "again",  name: "A second chance",        text: "Get one rematch if you lose." },
+  ],
+
   tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm" },
 
   /* CLICK: "adds" = extra Dawns per click. */
