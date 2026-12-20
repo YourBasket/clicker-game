@@ -648,3 +648,9 @@ body.undust > :not(#dustfx):not(dialog) { transition: opacity .8s ease; }
 .gauntletfx.snap .gflash { animation: gflash 1s cubic-bezier(.1, .8, .3, 1) forwards; }
 @keyframes gflash { 0% { opacity: 0; } 6% { opacity: 1; } 100% { opacity: 0; } }
 body.gemsout #dawnosBox .gems span.out { visibility: hidden; }
+/* "Give up?" inside the fight */
+.quitask { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: #05020acc; padding: 16px; }
+.quitask > div { max-width: 400px; background: #151022; color: #efe6ff; border: 1px solid #3b2a55; border-radius: 18px; padding: 24px; text-align: center; box-shadow: 0 20px 60px #000a; }
+.quitask h2 { margin: 0 0 8px; font-size: 24px; }
+.quitask p { margin: 0 0 18px; color: #d3c4ee; }
+.quitask .row { justify-content: center; gap: 10px; }

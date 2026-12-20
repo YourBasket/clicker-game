@@ -220,6 +220,10 @@ const Music = (() => {
     stone(c, d, t) { sweep(c, d, t, 120, 40, .9, .8); hiss(c, d, t, .6, .4, 5000, 400);
       for (const [k, f] of [[0, 880], [1, 1318.5], [2, 1760], [3, 2349]]) sweep(c, d, t + .06 + k * .07, f, f * .5, 1.6, .06);
       sweep(c, d, t + .9, 600, 1800, .7, .04, "triangle"); return 2; },
+    // a gentle heads-up: two soft, warm bell notes going up, with a little shimmer
+    notice(c, d, t) {
+      for (const [s, f] of [[0, 523.3], [.16, 784]]) { sweep(c, d, t + s, f, f, 1.4, .09, "sine"); sweep(c, d, t + s, f * 2, f * 2, .7, .025, "sine"); }
+      sweep(c, d, t + .32, 1568, 1568, .9, .015, "triangle"); return .8; },
     // the gauntlet rises into view: a deep whoosh and a metal ring
     gauntlet(c, d, t) { rush(c, d, t, .55, .25); sweep(c, d, t + .55, 90, 40, 1.2, .7);   // the boom is when it lands (.55s)
       for (const f of [220, 330.5, 440]) sweep(c, d, t + .56, f, f * .995, 1.8, .05, "triangle"); return 1.6; },

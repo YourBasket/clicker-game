@@ -20,12 +20,13 @@ const Dust = (() => {
   const ASH = [92, 84, 80], DUST = 1.25;   // seconds for everything to turn to dust before it blows away
 
   // Takes the snapshot now, so it's ready when the dust starts.
-  async function capture() {
+  async function capture(el = document.body) {
     await load();
-    const bg = getComputedStyle(document.body).backgroundColor;
+    const bg = getComputedStyle(el === document.body ? document.body : el).backgroundColor;
     const shoot = typeof html2canvas === "function" ? html2canvas : html2canvas.default;
-    return shoot(document.body, {
-      scale: 1, x: scrollX, y: scrollY, width: innerWidth, height: innerHeight, backgroundColor: bg,
+    const whole = el === document.body ? { x: scrollX, y: scrollY, width: innerWidth, height: innerHeight } : {};
+    return shoot(el, {
+      scale: 1, ...whole, backgroundColor: bg === "rgba(0, 0, 0, 0)" ? "#07030b" : bg,
       logging: false, useCORS: true, ignoreElements: el => el.id === "dustfx" || el.id === "toasts" || el.id === "stonefx" || el.id === "gauntletfx",
     });
   }
@@ -185,6 +186,21 @@ const Dust = (() => {
     else { sound?.("dust"); document.body.classList.add("fading"); setTimeout(next, 2200); }
   }
 
+  // Just the crumble: the screen turns to dust and blows away, "mid" runs in the dark (change the game there),
+  // then the page fades back in and "done" runs.
+  // "shot": a picture taken earlier (e.g. of the battle) to crumble instead of the page as it is now.
+  async function vanish({ sound, mid, shot }, done) {
+    stage();
+    if (!shot) {
+      Music.ahead(1.5);
+      try { shot = await capture(); } catch { /* can't snapshot: just fade */ }
+    }
+    Music.hold(null, shot ? 6.2 : 2.2);
+    const after = () => { layer?.classList.add("dark"); mid?.(); setTimeout(() => { clear(); setTimeout(done, 700); }, 1200); };
+    if (shot) crumble(shot, after, () => sound?.("dust"));
+    else { sound?.("dust"); document.body.classList.add("fading"); setTimeout(after, 2200); }
+  }
+
   // Brings the page back.
   function clear() {
     if (!layer) return;
@@ -195,5 +211,5 @@ const Dust = (() => {
     setTimeout(() => { l.remove(); document.body.classList.remove("undust"); }, 900);
   }
 
-  return { load, snap, clear, get active() { return !!layer; } };
+  return { load, capture, snap, vanish, clear, get active() { return !!layer; } };
 })();

@@ -69,6 +69,8 @@ const GAME = {
       { id: "a2", form: "Old Dawn", cost: 2e7, growth: 1.08, perSecond: 1e5, distributor: true, dust: 1 },
       { id: "a3", form: "Man Dawn", cost: 3e10, growth: 1.08, perSecond: 1e8, distributor: true, dust: 4 },
       { id: "a4", form: "Dawnsenberg", cost: 2e12, growth: 1.08, perSecond: 4e9, distributor: true, dust: 15 },
+      // Dawnku joins once Dawnos is beaten (Dawn has moved on to the multiverse)
+      { id: "a5", form: "Dawnku", cost: 2e15, growth: 1.08, perSecond: 2.5e12, distributor: true, dust: 50 },
     ],
   },
 
@@ -163,7 +165,10 @@ const GAME = {
      Building: costs "build" David Dust (x "buildGrowth" for each one built) and
      takes "buildTime" seconds, and while it's being built the David Dust XP
      boost is switched off. */
-  balls: { name: "David Balls", count: 7, search: 450000, build: 1e6, buildGrowth: 1.5, buildTime: 600 },
+  // after Dawnos, each search trip is chance-based: the party comes back with a ball (never sooner than tripMin seconds),
+  // or empty-handed after tripMax seconds. Bigger, stronger parties tend to find one sooner.
+  // tripLuck: the best chance any trip has of finding a ball
+  balls: { tripMin: 60, tripMax: 3600, tripLuck: 0.85, name: "David Balls", count: 7, search: 450000, build: 1e6, buildGrowth: 1.5, buildTime: 600 },
   david: { name: "David", image: "images/david.png" },   // cut out, see-through background
   wishes: [
     { id: "time",   name: "Slow Dawnos down",       text: "Dawnos moves and attacks slower." },
@@ -171,7 +176,20 @@ const GAME = {
     { id: "again",  name: "A second chance",        text: "Get one rematch if you lose." },
   ],
 
-  tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm" },
+  tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm", balls: "David Balls" },
+
+  /* THE MULTIVERSE: after beating Dawnos. Dawn starts out as Dawnbob, there's no level cap,
+     and the David Balls can be found again and again; each wish is a timed boost ("times" for "minutes"). */
+  multiverse: {
+    name: "Dawnbob", image: "images/dawnbob.jpg", accent: "#f2cf1d", sky: ["#2f8fd6", "#7fd0f2"], land: "#3aa35a",
+    title: "Dawnos is defeated!",
+    message: "It appears, though, that you were supposed to lose. Because of this, the multiverse has begun colliding - discover and collect Dawns from different universes! You may also continue collecting and crafting the David balls to summon David and wish for boosts.",
+    boons: [
+      { id: "click", name: "Mighty clicks", text: "Dawns per click x5 for 10 minutes.", times: 5, minutes: 10 },
+      { id: "sec",   name: "Dawn rush",     text: "Dawns per second x5 for 10 minutes.", times: 5, minutes: 10 },
+      { id: "xp",    name: "Fast levels",   text: "XP x5 for 10 minutes.", times: 5, minutes: 10 },
+    ],
+  },
 
   /* CLICK: "adds" = extra Dawns per click. */
   click: [

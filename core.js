@@ -1,7 +1,7 @@
 /* The rules of the game: no drawing in here. Names and numbers are in config.js. */
 "use strict";
 const Core = (() => {
-  const G = GAME, D = G.dawnku, X = G.dawnos, B = G.balls, C = { say() {}, onForm() {}, onTakeover() {}, onAura() {}, onDawnos() {}, onStone() {}, onSnap() {}, fighting: false, G };   // ui.js fills these in
+  const G = GAME, D = G.dawnku, X = G.dawnos, B = G.balls, M = G.multiverse, C = { say() {}, onForm() {}, onTakeover() {}, onAura() {}, onDawnos() {}, onStone() {}, onSnap() {}, fighting: false, G };   // ui.js fills these in
   const num = v => typeof v === "number" && isFinite(v) && v >= 0 ? v : 0;
   let s, rate = {};
 
@@ -20,18 +20,23 @@ const Core = (() => {
     n.temu = ["on", "beaten"].includes(d.temu) ? d.temu : "";  // "" = she hasn't shown up yet
     n.share = n.temu === "on" ? Math.min(.999, num(d.share)) : 0;
     n.evolved = d.evolved === true && n.temu === "beaten";   // she has become Dawnku
+    // Dawnos: whether her warning was shown, whether she's been beaten, and the second-chance rematch.
+    const dn = d.dawnos && typeof d.dawnos === "object" ? d.dawnos : {};
+    n.dawnos = { warned: dn.warned === true, seen: dn.seen === true, won: dn.won && n.evolved ? true : false, rematch: dn.rematch === true };
     const top = maxLevel(n);
     n.level = Math.min(n.level, top);
     n.best = Math.min(top, Math.max(n.level, Math.floor(num(d.best))));   // the highest level ever reached
-    // Dawnos: whether his warning was shown, whether he's been beaten, and the second-chance rematch.
-    const dn = d.dawnos && typeof d.dawnos === "object" ? d.dawnos : {};
-    n.dawnos = { warned: dn.warned === true, seen: dn.seen === true, won: dn.won === true, rematch: dn.rematch === true };
-    n.peace = d.peace === true && n.dawnos.won;   // the message for beating Dawnos has been shown
+    n.peace = d.peace === true && n.dawnos.won;   // (old) the max-level message was shown
+    n.multi = d.multi === true && n.dawnos.won;   // the multiverse message has been shown
+    // a wished-for boost that's running (after Dawnos): which one and seconds left
+    const bn = d.boon && typeof d.boon === "object" ? d.boon : {}, boon = M.boons.find(b => b.id === bn.id);
+    n.boon = boon && n.dawnos.won ? { id: boon.id, left: Math.min(boon.minutes * 60, num(bn.left)) } : { id: "", left: 0 };
     // The David Balls found so far, how many were built, the search party, and the wish.
     n.balls = Math.min(B.count, Math.floor(num(d.balls)));
     n.built = Math.floor(num(d.built));
     const sp = d.search && typeof d.search === "object" ? d.search : {};
-    n.search = { who: G.army.servants.some(a => a.id === sp.who && a.dust) ? sp.who : "", n: Math.floor(num(sp.n)), progress: Math.min(B.search, num(sp.progress)) };
+    n.search = { who: G.army.servants.some(a => a.id === sp.who && a.dust) ? sp.who : "", n: Math.floor(num(sp.n)), progress: Math.min(B.search, num(sp.progress)),
+      t: Math.min(B.tripMax, num(sp.t)), find: Math.min(B.tripMax, num(sp.find)) };   // a multiverse trip: seconds out, and when they'll find a ball (0: they won't)
     n.wish = G.wishes.some(w => w.id === d.wish) ? d.wish : "";
     n.building = n.balls < B.count ? Math.min(B.buildTime, num(d.building)) : 0;   // seconds left on a ball being built
     // The Aura Farm: for each aura, which Dawn is in it, seconds left, and seconds of regenerating left.
@@ -51,7 +56,8 @@ const Core = (() => {
   const lv = id => s.levels[id] || 0;
   const dist = a => s.distributors[a.id] || 0;
   // The level cap: 160 until Dawn evolves into Dawnku, then 200 (when Dawnos snaps).
-  const maxLevel = (st = s) => st.evolved ? G.levels.max : X.warnAt;
+  // no cap once Dawnos is beaten (the multiverse)
+  const maxLevel = (st = s) => st.dawnos?.won ? Infinity : st.evolved ? G.levels.max : X.warnAt;
   // Collectors out searching for David Balls don't earn anything until they come back.
   const away = a => s.search && s.search.who === a.id ? s.search.n : 0;
 
@@ -68,8 +74,8 @@ const Core = (() => {
     const army = G.army.servants.reduce((t, a) => t + (lv(a.id) - away(a) + (dist(a) - away(a)) * (G.distributors.times - 1)) * a.perSecond * farmBoost(a), 0);
     const base = G.helpers.reduce((t, h) => t + lv(h.id) * h.perSecond * (each[h.id] || 1), 0) + army;
     rate = {
-      all, each, army: army * all, sec: base * all,
-      click: ((1 + G.click.reduce((t, u) => t + lv(u.id) * u.adds, 0)) * click + base * share) * all,
+      all, each, army: army * all, sec: base * all * boonTimes("sec"),
+      click: ((1 + G.click.reduce((t, u) => t + lv(u.id) * u.adds, 0)) * click + base * share) * all * boonTimes("click"),
     };
   }
 
@@ -113,37 +119,54 @@ const Core = (() => {
   /* ---------- the Dawn Army ---------- */
   // A form can join once Dawn has moved on to the one after it. The last form
   // can join once she has evolved into Dawnku.
-  const clearedAt = (name, st = s) => G.forms[G.forms.findIndex(f => f.name === name) + 1]?.level ?? (st.evolved ? G.temu.level : Infinity);
+  const clearedAt = (name, st = s) => name === D.name ? (st.dawnos?.won ? 0 : Infinity)   // Dawnku: once Dawnos is beaten
+    : G.forms[G.forms.findIndex(f => f.name === name) + 1]?.level ?? (st.evolved ? G.temu.level : Infinity);
   const canServe = a => s.best >= clearedAt(a.form);
   const armySize = () => G.army.servants.reduce((t, a) => t + lv(a.id), 0);
 
   /* ---------- Product and distributors ---------- */
   const productAt = G.forms.find(f => f.name === G.product.form).level;
   const making = () => s.level >= productAt;
-  const xpTimes = () => !making() || s.building ? 1 : s.evolved ? Math.min(D.dust.most, 1 + s.product / D.dust.boost) : Math.min(G.product.most, 1 + s.product / G.product.boost);
+  const xpTimes = () => (!making() || s.building ? 1 : s.evolved ? Math.min(D.dust.most, 1 + s.product / D.dust.boost) : Math.min(G.product.most, 1 + s.product / G.product.boost)) * boonTimes("xp");
   const dustRate = () => s.evolved ? G.army.servants.reduce((t, a) => t + (dist(a) - away(a)) * (a.dust || 0) * farmBoost(a), 0) : 0;
 
   /* ---------- Dawnos and the David Balls ---------- */
   // Dawnos has a new stone every 8 levels from 160, and all five at 200.
   const stonesAt = level => level < X.start ? 0 : level >= X.level ? X.stones.length : Math.floor((level - X.start) * X.stones.length / (X.level - X.start));
   const stones = () => s.evolved ? stonesAt(s.level) : 0;
-  const hunting = () => s.evolved && s.level >= X.start && s.level < X.level && !s.wish && !s.dawnos.won;   // balls can be found
+  // balls can be found during Dawnos's hunt, and any time once she's beaten
+  const hunting = () => s.dawnos.won ? s.evolved : s.evolved && s.level >= X.start && s.level < X.level && !s.wish;
   const searchPower = () => { const a = G.army.servants.find(x => x.id === s.search.who); return a ? s.search.n * a.dust : 0; };
   const canSearch = (a, n) => hunting() && s.balls < B.count && a.dust > 0 && n >= 1 && n <= dist(a) && !s.search.who;
   function sendSearch(a, n) {
     n = Math.floor(n);
     if (!canSearch(a, n)) return false;
-    s.search = { who: a.id, n, progress: s.search.progress }; calc();
+    s.search = { who: a.id, n, progress: s.search.progress, t: 0, find: 0 };
+    if (s.dawnos.won) {   // the multiverse: roll when (if ever) they'll find one
+      const rate = n * a.dust / B.search, at = B.tripMin - Math.log(1 - Math.random()) / rate;
+      s.search.find = at <= B.tripMax && Math.random() < B.tripLuck ? at : 0;   // 0: they won't find one this trip
+    }
+    calc();
     C.say(`${n} ${a.form} collector${n === 1 ? " is" : "s are"} searching for ${B.name}`);
     return true;
   }
   function endSearch() {   // the party comes home (the search so far isn't lost)
     if (!s.search.who) return;
-    s.search = { who: "", n: 0, progress: s.search.progress }; calc();
+    s.search = { who: "", n: 0, progress: s.search.progress, t: 0, find: 0 }; calc();
   }
   function searchTick(dt) {
     if (!s.search.who) return;
     if (!hunting() || s.balls >= B.count) return endSearch();
+    if (s.dawnos.won) {   // a chance-based trip: home with a ball, or empty-handed after an hour
+      const a = G.army.servants.find(x => x.id === s.search.who), n = s.search.n;
+      s.search.t += dt;
+      if (s.search.find && s.search.t >= s.search.find) {
+        s.balls++; endSearch();
+        C.say(`Your ${a.form} collector${n === 1 ? "" : "s"} came back with David Ball ${s.balls}!`);
+        if (s.balls >= B.count) C.say(`All ${B.count} ${B.name} found! Summon ${G.david.name}`);
+      } else if (s.search.t >= B.tripMax) { endSearch(); C.say(`Your ${a.form} collector${n === 1 ? "" : "s"} came back empty-handed`); }
+      return;
+    }
     s.search.progress += searchPower() * dt;
     while (s.search.progress >= B.search && s.balls < B.count) {
       s.search.progress -= B.search; s.balls++;
@@ -171,11 +194,22 @@ const Core = (() => {
       if (s.balls >= B.count) { endSearch(); C.say(`All ${B.count} ${B.name} found! Summon ${G.david.name}`); }
     }
   }
-  const canWish = () => s.evolved && s.balls >= B.count && !s.wish && !s.dawnos.won;
+  // After Dawnos, wishes are timed boosts (one at a time); before, they help in her fight.
+  const wishList = () => s.dawnos.won ? M.boons : G.wishes;
+  const canWish = () => s.evolved && s.balls >= B.count && (s.dawnos.won ? !s.boon.left : !s.wish);
   function wish(id) {
-    if (!canWish() || !G.wishes.some(w => w.id === id)) return false;
-    s.wish = id; s.balls = 0;   // the balls scatter once the wish is made
+    const w = wishList().find(x => x.id === id);
+    if (!canWish() || !w) return false;
+    if (s.dawnos.won) s.boon = { id, left: w.minutes * 60 }; else s.wish = id;
+    s.balls = 0; s.built = 0;   // the balls scatter once the wish is made
+    calc();
     return true;
+  }
+  const boonTimes = id => s.boon?.left && s.boon.id === id ? M.boons.find(b => b.id === id).times : 1;
+  function boonTick(dt) {
+    if (!s.boon.left) return;
+    s.boon.left = Math.max(0, s.boon.left - dt);
+    if (!s.boon.left) { const b = M.boons.find(x => x.id === s.boon.id); s.boon.id = ""; calc(); C.say(`${b.name} has worn off`); }
   }
   const mustFight = () => s.evolved && s.level >= X.level && !s.dawnos.won;
   // A Dawnos attack that hits kills part of every kind of Dawn in the Dawn Force.
@@ -195,7 +229,7 @@ const Core = (() => {
   // The end of the fight: "won", "rematch" (the second-chance wish), or "snapped":
   // she wipes out half of everything and sends Dawn back to level 100.
   function dawnosOver(won) {
-    if (won) { s.dawnos.won = true; return "won"; }
+    if (won) { s.dawnos.won = true; C.say(`Dawn moved on from ${D.name}, so ${D.name}s can join the ${D.armyName}!`); s.wish = ""; s.balls = 0; s.built = 0; endSearch(); s.building = 0; return "won"; }   // the multiverse opens: no cap, a fresh ball hunt
     if (s.wish === "again" && !s.dawnos.rematch) { s.dawnos.rematch = true; return "rematch"; }
     const half = n => Math.floor(n / 2);
     s.points = half(s.points); s.product = half(s.product);
@@ -300,7 +334,7 @@ const Core = (() => {
   function tick(dt) {
     const dawns = rate.sec * dt, product = productRate() * dt;
     s.points += dawns; s.product += product; addXp(dawns + product);
-    farmTick(dt); searchTick(dt); buildTick(dt);
+    farmTick(dt); searchTick(dt); buildTick(dt); boonTick(dt);
     if (s.temu === "on" && !C.fighting) temuTakes(G.temu.perMinute / 60 * dt);
   }
 
@@ -318,6 +352,6 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); calc(); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+  return Object.assign(C, { wishList, boonTimes, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;

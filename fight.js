@@ -132,12 +132,13 @@ function dawnosBattle(root, o, over) {
   const pace = o.slow ? .6 : 1;                     // the "Slow Dawnos down" wish
   let raf = 0, timers = [], done = false;
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  let lastShot = null;   // a picture of the battle right before it was lost (for the snap)
   const close = won => {
     if (done) return; done = true;
     cancelAnimationFrame(raf); timers.forEach(clearTimeout);
     removeEventListener("resize", size); root.closeKeys?.();
     root.hidden = true; root.replaceChildren(); root.className = "arena";
-    over(won);
+    over(won, lastShot);
   };
 
   /* 1. "Dawnos has arrived!" */
@@ -168,7 +169,16 @@ function dawnosBattle(root, o, over) {
     ctx = canvas.getContext("2d");
     const herBar = h("i"), youBar = h("i"), herNum = h("b"), youNum = h("b"), feed = h("div", { class: "feed", role: "status" });
     const blastFill = h("i"), blastBtn = h("button", { class: "blast", type: "button", "aria-label": "Galaxy Blast" }, blastFill, h("span", null, plain("Galaxy Blast")));
-    const quit = h("button", { class: "quit", onclick: () => { if (!done) end(false, "You gave up."); } }, "Give up");
+    // giving up has to be confirmed (she'll snap); the battle pauses while you decide
+    const quit = h("button", { class: "quit", onclick: () => { if (!done && !st.paused && !root.classList.contains("over")) askQuit(); } }, "Give up");
+    function askQuit() {
+      st.paused = true;
+      const box = h("div", { class: "quitask", role: "alertdialog", "aria-label": "Give up?" });
+      const keep = h("button", { class: "main", onclick: () => { box.remove(); st.paused = false; } }, "Keep fighting");
+      const yes = h("button", { onclick: () => { box.remove(); end(false, "You gave up."); } }, "Give up");
+      box.append(h("div", null, h("h2", null, plain("Give up?")), h("p", null, plain(o.quitText || `${X.name} will snap the ${X.gauntlet}.`)), h("div", { class: "row" }, keep, yes)));
+      root.append(box); keep.focus();
+    }
     const player = h("div", { class: "player" }, h("img", { class: "paura", src: o.player.aura, alt: "", draggable: "false" }), h("img", { class: "pface", src: o.player.image, alt: "Ultra Dawn", draggable: "false" }));
     root.replaceChildren(canvas,
       h("div", { class: "hud top" }, h("span", null, plain(X.name)), h("div", { class: "hp her" }, herBar), herNum, quit),
@@ -176,6 +186,7 @@ function dawnosBattle(root, o, over) {
       feed, player);
     size(); addEventListener("resize", size);
 
+    let freezing = false;
     const st = { hp: F.health, you: F.playerHealth, safe: 0, flash: 0, shake: 0, t: 0, next: 1.4, charge: 0, healIn: 6, wave: 0 };
     const heals = [];
     const boss = { x: W / 2, y: H * .3, tx: W / 2, ty: H * .3, dash: 0 };
@@ -243,6 +254,7 @@ function dawnosBattle(root, o, over) {
     let last = performance.now();
     function frame(now) {
       if (done) return;
+      if (st.paused) { last = now; raf = requestAnimationFrame(frame); return; }   // waiting on "Give up?"
       const dt = Math.min(.05, (now - last) / 1000); last = now; st.t += dt;
       // Dawnos flies to a new spot whenever she gets near the last one, and sometimes dashes
       const speed = (240 + (1 - st.hp / F.health) * 200) * pace * (boss.dash > 0 ? 2.6 : 1);
@@ -336,6 +348,11 @@ function dawnosBattle(root, o, over) {
     // the end of the battle: a burst of light (or darkness), then back to the game
     function end(won, text) {
       if (done || root.classList.contains("over")) return;
+      // losing: first take a picture of the battle as it is (it stays frozen meanwhile), for the snap after Continue
+      if (!won && o.capture && !freezing) {
+        freezing = st.paused = true;
+        return o.capture(root).then(s => { lastShot = s; }, () => {}).finally(() => { freezing = "done"; end(won, text); });
+      }
       cancelAnimationFrame(raf);
       root.classList.add("over", won ? "win" : "lose");
       o.sound?.(won ? "win" : "snap");   // if she wins, she snaps

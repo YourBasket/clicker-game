@@ -44,7 +44,7 @@
     putImage(el, f.image, (box, broken) => box.append(h("b", null, broken ? "Can't find " + f.image : f.name)));
     return el;
   }
-  const formOf = a => G.forms.find(f => f.name === a.form);
+  const formOf = a => G.forms.find(f => f.name === a.form) || (a.form === G.dawnku.name ? { name: G.dawnku.name, image: G.dawnku.image, accent: G.dawnku.accent } : null);
   // Words that change once Dawn evolves into Dawnku.
   const D = G.dawnku, ku = () => C.s.evolved;
   const words = () => ku() ? { product: D.dust.name, army: D.armyName, dist: D.distributor }
@@ -76,7 +76,29 @@
     document.documentElement.style.setProperty("--on-accent", light ? "#15171c" : "#ffffff");
     document.body.classList.toggle("dark", dark);
   }
+  // After Dawnos: Dawnbob (the multiverse). No aura, no cap.
+  function drawMulti() {
+    const M = G.multiverse;
+    theme(M.accent, true);
+    if (shown !== "multi") {
+      const first = typeof shown !== "string";
+      shown = "multi";
+      const pic = photo({ image: M.image, name: M.name });
+      if (!first && !calmMotion.matches) pic.classList.add("newhair");
+      $("clicker").replaceChildren(...(first ? [] : [$("clicker").lastChild]), pic);
+      $("clicker").style.setProperty("--slide", "0%");
+      aura.hidden = sparks.hidden = true;
+      for (const [k, v] of [["--a", M.sky[0]], ["--b", M.sky[1]], ["--land", M.land]]) $("scene").style.setProperty(k, v);
+      $("scene").style.setProperty("--glow", "transparent"); $("scene").classList.remove("powered");
+    }
+    set($("stageName"), M.name);
+    set($("stageOf"), "The multiverse");
+    set($("nextLabel"), "Discover Dawns from other universes");
+    set($("nextPct"), "");
+    $("nextBar").style.width = "0%";
+  }
   function drawKu() {
+    if (C.s.dawnos.won) return drawMulti();
     const i = C.auraAt(C.s.level), a = D.auras[i], next = D.auras[i + 1], key = "ku" + i;
     theme(a ? a.color : D.accent, true);
     if (shown !== key) {
@@ -113,16 +135,18 @@
     $("levelBar").style.width = (maxed ? 1 : C.s.xp / C.needXp(C.s.level)) * 100 + "%";
     set($("levelXp"), maxed ? "MAX LEVEL" : `${fmt(C.s.xp)} of ${fmt(C.needXp(C.s.level))} XP`);
   }
-  // At the max level (as Dawnku), the message shows once, after the power-up has played.
+  // After beating Dawnos (back on the main screen), the multiverse message shows once.
+  // Players who beat her before this update see it the next time they play.
   let peaceSoon = false;
   function checkPeace() {
-    if (peaceSoon || C.s.peace || !ku() || !C.s.dawnos.won) return;   // shown after beating Dawnos
+    if (peaceSoon || C.s.multi || !ku() || !C.s.dawnos.won) return;
     peaceSoon = true;
     setTimeout(function tryNow() {
-      if (document.querySelector("dialog[open]") || !$("cine").hidden || C.fighting) return setTimeout(tryNow, 1000);
-      C.s.peace = true; save();
-      popup("MAX LEVEL REACHED", G.levels.maxMessage, [["Okay", null, true]]);
-    }, 2800);
+      if (document.querySelector("dialog[open]") || !$("cine").hidden || !$("arena").hidden || C.fighting) return setTimeout(tryNow, 1000);
+      C.s.multi = C.s.peace = true; save();
+      Music.sfx("notice");
+      popup(plain(G.multiverse.title), G.multiverse.message, [["Okay", null, true]], G.multiverse.image);
+    }, 1200);
   }
   function drawDawn() {
     drawLevel();
@@ -415,7 +439,7 @@
      From level 160 Dawnos collects the five David Stones; at 200 she snaps the
      David Gauntlet unless Dawn fights her off. Before then, Dawn can (if she
      wants) find the 7 David Balls, summon David and make one wish. */
-  const X = G.dawnos, B = G.balls, DV = G.david;
+  const X = G.dawnos, B = G.balls, DV = G.david, M = G.multiverse;
   let foe = "";   // who Dawn is fighting, for the music
   let flying = 0; // stones still on their way to the ROAD TO DAWNOS button
   const shownStones = () => Math.max(0, C.stones() - flying);
@@ -538,12 +562,14 @@
     }
     if (C.s.level >= X.start && !C.s.dawnos.seen) {
       C.s.dawnos.seen = true; C.s.dawnos.warned = true; save();
-      popup(`${X.name} has begun collecting the David Stones!`, `At level ${X.level}, she'll snap the ${X.gauntlet}, wiping out half of everything and sending you back to level ${X.back}. Find all ${B.count} ${B.name} first to summon ${DV.name} for a power-up. They're optional: you must fight her at level ${X.level} either way to have a chance at saving the universe!`,
+      Music.sfx("notice");   // a soft heads-up chime, not an alarm
+      popup(`${X.name} has begun collecting the David Stones!`, "Once Dawnos collects all five David stones, she'll snap and erase half of the everything, including half of all your progress! You must keep powering up to stand a chance against her and save the universe. To gain even more power, you can summon David by sending collectors out to search for the David balls or craft them with your David dust.",
         [["Okay", null, true]], X.image);
     }
   }
 
-  function roadView() {
+  // multi: the David Balls tab after Dawnos (no Dawnos card; chance-based trips; wishes are timed boosts)
+  function roadView(multi = false) {
     const head = h("h2", { class: "roadhead" }), sub = h("p"), orbs = h("div", { class: "orbs" }), cards = h("div", { class: "bcards" });
     // Dawnos's picture, with the stones she has sitting in the gauntlet
     const sockets = X.stones.map(st => { const g = h("span", { class: "socket", title: st.name }); g.style.cssText = `--c:${st.color};left:${st.socket[0]}%;top:${st.socket[1]}%;width:${st.socket[2]}%;height:${st.socket[3]}%`; return g; });
@@ -558,7 +584,8 @@
       const out = G.army.servants.find(a => a.id === C.s.search.who);
       if (out) {
         ref.sbar = h("span", { class: "bar" }, h("i")); ref.seta = h("small");
-        return h("div", { class: "bcard" }, h("b", null, `${many(C.s.search.n, `${out.form} collector`)} are searching`),
+        return h("div", { class: "bcard" }, h("b", null, `${many(C.s.search.n, `${out.form} collector`)} ${C.s.search.n === 1 ? "is" : "are"} searching`),
+          multi ? h("p", null, plain("They'll come back once they find a David Ball, or empty-handed after an hour.")) : null,
           ref.sbar, ref.seta, h("div", { class: "row" }, h("button", { onclick: () => { C.endSearch(); save(); draw(); } }, "Call them back")));
       }
       const kinds = collectorKinds();
@@ -569,7 +596,7 @@
       const send = h("button", { class: "main", onclick: () => { if (C.sendSearch(pick, amount)) { save(); key = null; draw(); } } });
       const showAmount = () => {
         set(label, `Send ${many(amount, `${pick.form} collector`)}`);
-        setPlain(eta, `Finds a ball about every ${clock(B.search / (amount * pick.dust))}.`);
+        setPlain(eta, multi ? `${Math.round(Math.min(B.tripLuck, 1 - Math.exp(-(B.tripMax - B.tripMin) * amount * pick.dust / B.search)) * 100)}% chance they find a ball on this trip.` : `Finds a ball about every ${clock(B.search / (amount * pick.dust))}.`);
         set(send, `Send ${fmt(amount)}`);
       };
       slider.oninput = () => { amount = +slider.value; showAmount(); };
@@ -577,7 +604,7 @@
         h("span", { class: "shot" }, photo(formOf(a))), h("span", { class: "ptext" }, h("b", null, a.form), h("small", null, `${fmt(C.dist(a))} collectors`)))));
       showAmount();
       return h("div", { class: "bcard" }, h("b", null, "Send collectors searching"),
-        h("p", null, plain("Searching collectors don't earn anything. Stronger Dawns search faster.")),
+        h("p", null, plain(multi ? "It's up to chance: they might find a ball in a minute, or come back empty-handed after an hour. More and stronger collectors have better odds. Searching collectors don't earn anything." : "Searching collectors don't earn anything. Stronger Dawns search faster.")),
         kindsRow, label, slider, eta, h("div", { class: "row" }, send));
     }
     function buildCard() {
@@ -591,7 +618,8 @@
         h("div", { class: "row" }, ref.build));
     }
     function fightRow() { return h("div", { class: "row" }, h("button", { class: "main", onclick: dawnosFight }, `Fight ${X.name}`)); }
-    return [[head, sub, dawnosCard, ballHead, ballSub, orbs, cards], () => {
+    return [multi ? [ballHead, ballSub, orbs, cards] : [head, sub, dawnosCard, ballHead, ballSub, orbs, cards], () => {
+      if (multi) return drawBalls();
       head.textContent = "ROAD TO DAWNOS";
       setPlain(sub, C.s.dawnos.won ? "You saved the universe!" : `Stop ${X.name} before she snaps the ${X.gauntlet} at level ${X.level}.`);
       const n = C.s.dawnos.won ? 0 : shownStones();
@@ -617,10 +645,42 @@
         else if (!C.hunting()) cards.replaceChildren(h("div", { class: "bcard" }, h("b", null, C.mustFight() ? `${X.name} has every stone` : `The hunt starts at level ${X.start}`), h("p", null, plain(C.mustFight() ? `No time left to find ${B.name}.` : `The hunt starts at level ${X.start}.`)), C.mustFight() ? fightRow() : null));
         else cards.replaceChildren(searchCard(), buildCard());
       }
-      if (ref.sbar) { ref.sbar.firstChild.style.width = C.s.search.progress / B.search * 100 + "%"; setPlain(ref.seta, `Next ball in ${clock((B.search - C.s.search.progress) / Math.max(1, C.searchPower()))}`); }
+      bars();
+    }];
+    function drawOrbs() {
+      if (orbs.dataset.n !== String(C.s.balls) + C.s.wish) {
+        orbs.dataset.n = String(C.s.balls) + C.s.wish;
+        orbs.replaceChildren(...Array.from({ length: B.count }, (_, i) => { const o = h("span", { class: i < C.s.balls ? "got" : "" }); o.append(ballIcon(i + 1, i < C.s.balls)); return o; }));
+        orbs.setAttribute("aria-label", `${C.s.balls} of ${B.count} ${B.name}`);
+      }
+    }
+    // the David Balls tab (after Dawnos)
+    function drawBalls() {
+      set(ballHead, B.name);
+      setPlain(ballSub, `Find all ${B.count} to summon ${DV.name} and wish for a boost. Then they scatter and you can find them again.`);
+      drawOrbs();
+      const boon = M.boons.find(b => b.id === C.s.boon.id && C.s.boon.left);
+      const k = ["m", boon?.id, C.canWish(), C.s.search.who, !!C.s.building, C.s.balls, collectorKinds().map(a => a.id + C.dist(a)).join()].join("|");
+      if (k !== key) {
+        key = k; ref = {};
+        const parts = [];
+        if (boon) { ref.boon = h("small"); parts.push(h("div", { class: "bcard wished" }, h("small", null, "Your wish"), h("b", null, boon.name), h("p", null, plain(boon.text)), ref.boon)); }
+        if (C.canWish()) parts.push(h("div", { class: "bcard ready" }, h("b", null, `All ${B.count} ${B.name} found!`), h("div", { class: "row" }, h("button", { class: "main", onclick: summon }, `Summon ${DV.name}`))));
+        else if (C.s.balls >= B.count) parts.push(h("div", { class: "bcard ready" }, h("b", null, `All ${B.count} ${B.name} found!`), h("p", null, plain(`You can summon ${DV.name} once your boost wears off.`))));
+        else parts.push(searchCard(), buildCard());
+        cards.replaceChildren(...parts);
+      }
+      if (ref.boon) set(ref.boon, `${clock(C.s.boon.left)} left`);
+      bars();
+    }
+    function bars() {
+      if (ref.sbar) {
+        if (multi) { ref.sbar.firstChild.style.width = C.s.search.t / B.tripMax * 100 + "%"; set(ref.seta, `Out for ${clock(C.s.search.t)}`); }
+        else { ref.sbar.firstChild.style.width = C.s.search.progress / B.search * 100 + "%"; setPlain(ref.seta, `Next ball in ${clock((B.search - C.s.search.progress) / Math.max(1, C.searchPower()))}`); }
+      }
       if (ref.bbar) { ref.bbar.firstChild.style.width = (1 - C.s.building / B.buildTime) * 100 + "%"; set(ref.bleft, `${clock(C.s.building)} left`); }
       if (ref.build) { const can = C.canBuild(); ref.build.className = can ? "main" : ""; ref.build.setAttribute("aria-disabled", !can); set(ref.build, `Build for ${fmt(C.buildCost())} ${D.dust.name}`); }
-    }];
+    }
   }
 
   // Summoning David: the balls glow and circle, a flash, and David appears to grant one wish.
@@ -635,7 +695,7 @@
     const done = () => { cine.hidden = true; cine.replaceChildren(); key0(); draw(); };
     setTimeout(() => {
       cine.classList.add("done"); set(head, `${DV.name} has been summoned! Make one wish.`);
-      choices.replaceChildren(...G.wishes.map(w => h("button", { class: "wish", onclick: () => {
+      choices.replaceChildren(...C.wishList().map(w => h("button", { class: "wish", onclick: () => {
         if (!C.wish(w.id)) return;
         save(); set(head, "Your wish is granted!");
         const go = h("button", { class: "main", onclick: done }, "Continue");
@@ -644,16 +704,20 @@
       choices.querySelector("button")?.focus();
     }, calm ? 1000 : 3400);
   }
-  const key0 = () => { if (tab === "road") open("road"); };
+  const key0 = () => { if (tab === "road" || tab === "balls") open(tab); };
 
   // The Dawnos battle: dodge her attacks with Ultra Dawn and click her to bring her health down.
   // Every hit costs health and kills part of the Dawn Force; losing resets everything.
   function dawnosFight() {
     if (C.fighting || !$("arena").hidden) return;
     C.fighting = true; foe = "Dawnos Battle"; draw();   // the battle has its own theme
+    Dust.load().catch(() => {});   // ready to picture the battle if she wins
     const ultra = D.auras[D.auras.length - 1], shield = C.s.wish === "shield", lost = {};
     dawnosBattle($("arena"), {
       boss: X, slow: C.s.wish === "time", player: { image: ultra.image, aura: ultra.aura }, sound: kind => Music.sfx(kind),
+      capture: el => calmMotion.matches ? Promise.reject() : Dust.capture(el),   // a picture of the battle, for the snap
+      quitText: C.s.wish === "again" && !C.s.dawnos.rematch ? `Your wish gives you one rematch, but this counts as a loss.`
+        : `${X.name} will snap the ${X.gauntlet}, wiping out half of everything and sending you back to level ${X.back}.`,
       // your health is your Dawns (at least enough for one hit), and each click hits for your Dawns per click
       fight: { playerHealth: Math.max(C.s.points, X.fight.hit), damage: Math.max(1, C.rate.click) },
       onHit: () => {
@@ -672,10 +736,17 @@
         }).filter(Boolean);
         return lines.length ? lines : [shield ? "No one: your wish shielded them" : "No one"];
       },
-    }, won => {
+    }, (won, shot) => {
       C.fighting = false; foe = "";
+      const rematch = !won && C.s.wish === "again" && !C.s.dawnos.rematch;
+      if (!won && !rematch && !calmMotion.matches) {
+        // she snaps: the battle, frozen as it was, turns to dust, and the game comes back halved, at level 100
+        snapping = true;   // (first, so no alert pops up over it)
+        return Dust.vanish({ shot, sound: Music.sfx, mid: () => { C.dawnosOver(false); save(); open("click"); draw(); } },
+          () => { snapping = false; popup(`${X.name} snapped the ${X.gauntlet}`, `You lost half of everything and went back to level ${X.back}.`, [["Okay", null, true]], X.image); draw(); });
+      }
       const result = C.dawnosOver(won); save();
-      if (result === "won") { C.s.peace = true; save(); popup(`You beat ${X.name}!`, G.levels.maxMessage, [["Okay", null, true]]); }
+      if (result === "won") { C.s.peace = true; save(); draw(); }   // checkPeace shows the multiverse message
       else if (result === "rematch") popup(`${X.name} won`, "Your wish gives you one rematch.", [["Rematch", dawnosFight, true]], X.image);
       else { open("click"); popup(`${X.name} snapped the ${X.gauntlet}`, `You lost half of everything and went back to level ${X.back}.`, [["Okay", null, true]], X.image); }
       draw();
@@ -686,8 +757,8 @@
   let tab = "click", drawView = () => {};
   // The Aura Farm tab only shows once Dawn is Dawnku, and opens when she passes her first aura.
   const opensAt = id => id === "army" ? G.army.level : id === "farm" ? C.farmOpenAt(0) : 0;
-  const shows = id => id === "farm" ? ku() : true;
-  const roadOpen = () => ku() && C.s.level >= G.dawnos.start;   // the ROAD TO DAWNOS button
+  const shows = id => id === "farm" ? ku() : id === "balls" ? C.s.dawnos.won : true;   // David Balls: after Dawnos
+  const roadOpen = () => ku() && C.s.level >= G.dawnos.start && !C.s.dawnos.won;   // the ROAD TO DAWNOS button, gone once she's beaten
   $("roadBtn").onclick = () => open("road");
   const nav = {}, locked = id => C.s.level < opensAt(id), tabName = id => id === "army" ? words().army : G.tabs[id];
   for (const id of Object.keys(G.tabs)) {
@@ -696,7 +767,7 @@
   }
   function open(id) {
     tab = id;
-    const [els, fn] = id === "army" ? army() : id === "farm" ? farmView() : id === "road" ? roadView() : upgrades(id);
+    const [els, fn] = id === "army" ? army() : id === "farm" ? farmView() : id === "road" ? roadView() : id === "balls" ? roadView(true) : upgrades(id);
     $("view").replaceChildren(...els); $("view").scrollTop = 0; drawView = fn;
     draw();
   }
