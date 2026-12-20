@@ -231,7 +231,17 @@
     boosts: u => u.type === "click" ? `Clicks earn x${u.amount}` : u.type === "all" ? `Everything earns x${u.amount}`
       : u.type === "share" ? `Clicks also earn ${Math.round(u.amount * 100)}% of your per second` : `${helperName(u.target)} earns x${u.amount}`,
   };
-  function purchase(u) { if (C.buy(u)) { draw(); save(); } }
+  // Right before Dawnos (level 198+), a big purchase first reminds you that your Dawns are your health in her fight.
+  // Shown once per play session; "Buy anyway" goes ahead.
+  let warnedSpend = false;
+  function careful(cost, go) {
+    const close = C.s.evolved && !C.s.dawnos.won && C.s.level >= G.dawnos.level - 2 && C.s.level <= G.dawnos.level;
+    if (!close || warnedSpend || cost < C.s.points * 0.1 || cost > C.s.points) return go();
+    warnedSpend = true;
+    popup(plain("Save your Dawns?"), `The Dawns you have when you face ${G.dawnos.name} are your health in the fight, so it might be a good idea to save them.`,
+      [["Keep my Dawns"], ["Buy anyway", go, true]], G.dawnos.image);
+  }
+  function purchase(u) { careful(C.costOf(u), () => { if (C.buy(u)) { draw(); save(); } }); }
 
   function upgrades(name) {
     const rows = G[name].map(u => {
@@ -256,7 +266,7 @@
     const title = h("h2"), field = h("div", { class: "field" }), extra = h("p");
     const cards = G.army.servants.filter(a => C.clearedAt(a.form) < Infinity).map(a => {
       const shot = h("span", { class: "shot" }), name = h("b"), info = h("span"), more = h("span", { class: "dist" });
-      const get = h("button", { onclick: () => purchase(a) }), up = h("button", { onclick: () => { if (C.promote(a)) { draw(); save(); } } });
+      const get = h("button", { onclick: () => purchase(a) }), up = h("button", { onclick: () => careful(C.distCost(a), () => { if (C.promote(a)) { draw(); save(); } }) });
       const acts = h("div", { class: "acts" }, get, up);
       return { a, shot, name, info, more, get, up, acts, open: null, el: h("li", null, shot, h("div", null, name, info, more), acts) };
     });
@@ -377,6 +387,7 @@
       return { i, au, zone, core, price, name, info, state, bar, key: null, el: h("li", null, zone, name, info, state, bar) };
     });
     function place(i, a) {
+      if (C.canFarm(i, a) && !warnedSpend && C.farmCost(i, a) >= C.s.points * 0.1) return careful(C.farmCost(i, a), () => { if (C.farm(i, a)) { picked = null; save(); draw(); } });
       if (C.farm(i, a)) { picked = null; save(); draw(); return; }
       const st = C.farmState(i), busy = C.farmSlot(a);
       C.say(st === "locked" ? `${D.auras[i].name} hasn't opened yet` : st !== "ready" ? `${D.auras[i].name} isn't ready yet`
