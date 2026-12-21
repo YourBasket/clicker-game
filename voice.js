@@ -2,7 +2,9 @@
    One player makes a room and shares its 5-letter code; friends join with it (up to 6 people).
    The Pi server (the same one as the leaderboard) only passes along the setup messages:
    the sound goes straight between players' browsers (WebRTC), so it never goes through the Pi.
-   Your mic is on once you join, with a button to mute yourself. */
+   Your mic is on once you join, with a button to mute yourself.
+   On purpose, voices sound TERRIBLE: tinny, crunchy and broken up, like a cheap walkie-talkie
+   (see crunch() below, and the tiny bitrate in connect()). */
 "use strict";
 (() => {
   const LB = GAME.leaderboard;
@@ -13,7 +15,7 @@
   const savedName = () => { try { return JSON.parse(localStorage.getItem(nameKey))?.name || ""; } catch { return ""; } };
 
   let room = null;      // { code, id, key, name }
-  let mic = null, muted = false, problem = "", busy = false, pollTimer = 0;
+  let mic = null, out = null, muted = false, problem = "", busy = false, pollTimer = 0;
   const peers = new Map();   // id -> { name, pc, audio, level }
 
   async function call(path, body, keep) {
@@ -74,6 +76,7 @@
     catch { throw new Error("Voice chat needs your microphone. Allow it in your browser and try again."); }
     const r = await call("/voice/join", { room: code, name });
     room = { code: r.room, id: r.id, key: r.key, name: r.name };
+    out = crunch(mic);
     muted = false; setMute(false);
     watch(mic, "vme");
     for (const p of r.people) connect(p.id, p.name, true);   // the newcomer calls everyone already there
@@ -83,6 +86,7 @@
     clearInterval(pollTimer);
     for (const id of [...peers.keys()]) drop(id);
     mic?.getTracks().forEach(t => t.stop()); mic = null;
+    out?.getTracks().forEach(t => t.stop()); out = null;
     room = null;
   }
   function leave() {
@@ -92,7 +96,7 @@
   addEventListener("pagehide", leave);
   function setMute(m) {
     muted = m;
-    mic?.getAudioTracks().forEach(t => { t.enabled = !m; });
+    for (const s of [mic, out]) s?.getAudioTracks().forEach(t => { t.enabled = !m; });
     draw();
   }
 
@@ -103,7 +107,12 @@
     const audio = new Audio(); audio.autoplay = true;
     const p = { name, pc, audio, ok: false };
     peers.set(id, p);
-    mic.getTracks().forEach(t => pc.addTrack(t, mic));
+    out.getTracks().forEach(t => {
+      const sender = pc.addTrack(t, out);
+      // squeeze it down to about the lowest bitrate a voice can be sent at
+      const squeeze = () => { const p = sender.getParameters(); if (!p.encodings?.length) return; p.encodings[0].maxBitrate = 6000; sender.setParameters(p).catch(() => {}); };
+      pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "connected") squeeze(); });
+    });
     pc.onicecandidate = e => { if (e.candidate) sendTo(id, { ice: e.candidate.toJSON() }); };
     pc.ontrack = e => { audio.srcObject = e.streams[0]; audio.play().catch(() => {}); watch(e.streams[0], "vp-" + id); };
     pc.onconnectionstatechange = () => {
@@ -111,7 +120,7 @@
       if (st === "connected" && !p.ok) { p.ok = true; if (box.open) draw(); }
       if (st === "failed") { problem = `Couldn't connect to ${name}. Their network might block voice chat.`; if (box.open) draw(); }
     };
-    if (calling) pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => sendTo(id, { sdp: pc.localDescription.toJSON() }));
+    if (calling) pc.createOffer().then(o => pc.setLocalDescription(lofi(o))).then(() => sendTo(id, { sdp: pc.localDescription.toJSON() }));
     if (box.open) draw();
     return p;
   }
@@ -133,12 +142,37 @@
       try {
         if (m.data.sdp) {
           await p.pc.setRemoteDescription(m.data.sdp);
-          if (m.data.sdp.type === "offer") { await p.pc.setLocalDescription(await p.pc.createAnswer()); sendTo(m.from, { sdp: p.pc.localDescription.toJSON() }); }
+          if (m.data.sdp.type === "offer") { await p.pc.setLocalDescription(lofi(await p.pc.createAnswer())); sendTo(m.from, { sdp: p.pc.localDescription.toJSON() }); }
         } else if (m.data.ice) await p.pc.addIceCandidate(m.data.ice);
       } catch { /* a late or duplicate message */ }
       changed = true;
     }
     if (changed && box.open) draw();
+  }
+
+  /* ---------- making it sound terrible ---------- */
+  // mono, low sample rate, tiny bitrate (Opus settings in the connection setup)
+  const lofi = d => ({ type: d.type, sdp: d.sdp.replace(/(a=fmtp:\d+ [^\r\n]*)/g, (line) => line.includes("minptime") ? line + ";maxaveragebitrate=6000;maxplaybackrate=8000;sprop-maxcapturerate=8000;stereo=0;useinbandfec=0" : line) });
+  // the mic goes through a cheap-walkie-talkie chain before it's sent:
+  // tinny (only the middle frequencies), overdriven, crunchy (very few volume steps), and it cuts out now and then
+  function crunch(stream) {
+    ac = ac || new AudioContext();
+    const src = ac.createMediaStreamSource(stream);
+    const lo = new BiquadFilterNode(ac, { type: "highpass", frequency: 900, Q: 4 });
+    const hi = new BiquadFilterNode(ac, { type: "lowpass", frequency: 2200, Q: 6 });
+    const boost = new GainNode(ac, { gain: 9 });
+    const fuzz = new WaveShaperNode(ac, { curve: Float32Array.from({ length: 1024 }, (_, i) => { const x = i / 511.5 - 1; return Math.round(Math.tanh(x * 4) * 5) / 5; }) });   // overdrive + 11 volume steps
+    const drop = new GainNode(ac, { gain: 1 });   // random little dropouts
+    const dst = ac.createMediaStreamDestination();
+    src.connect(lo).connect(hi).connect(boost).connect(fuzz).connect(drop).connect(dst);
+    (function glitch() {
+      if (!room && dst.stream.getTracks().every(t => t.readyState === "ended")) return;
+      const now = ac.currentTime;
+      if (Math.random() < .35) { drop.gain.setValueAtTime(0, now); drop.gain.setValueAtTime(1, now + .04 + Math.random() * .12); }
+      setTimeout(glitch, 300 + Math.random() * 700);
+    })();
+    ac.resume?.();
+    return dst.stream;
   }
 
   /* ---------- the ring that lights up when someone talks ---------- */
