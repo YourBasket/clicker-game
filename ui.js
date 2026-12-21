@@ -107,24 +107,61 @@ function startDawnClicker() {
   }
   // After Dawnos: Dawnbob (the multiverse). No aura, no cap.
   function drawMulti() {
-    const M = G.multiverse;
+    const M = G.multiverse, skin = COSMETICS.get(C.s.look.equip.skin) || COSMETICS.get("skin-dawnbob");
     theme(M.accent, true);
-    if (shown !== "multi") {
+    if (shown !== "multi:" + skin.id) {
       const first = typeof shown !== "string";
-      shown = "multi";
-      const pic = photo({ image: M.image, name: M.name });
+      shown = "multi:" + skin.id;
+      const pic = photo({ image: skin.image, name: skin.name });
+      if (skin.fit) pic.classList.add("fit-" + skin.fit);
       if (!first && !calmMotion.matches) pic.classList.add("newhair");
       $("clicker").replaceChildren(...(first ? [] : [$("clicker").lastChild]), pic);
       $("clicker").style.setProperty("--slide", "0%");
-      aura.hidden = sparks.hidden = true;
+      aura.hidden = !skin.aura; sparks.hidden = true;
+      if (skin.aura) aura.src = skin.aura;
       for (const [k, v] of [["--a", M.sky[0]], ["--b", M.sky[1]], ["--land", M.land]]) $("scene").style.setProperty(k, v);
       $("scene").style.setProperty("--glow", "transparent"); $("scene").classList.remove("powered");
     }
-    set($("stageName"), M.name);
+    set($("stageName"), skin.id === "skin-dawnbob" ? M.name : `${M.name} (${skin.name} skin)`);
     set($("stageOf"), "The multiverse");
+    dressUp();
     set($("nextLabel"), "Discover Dawns from other universes");
     set($("nextPct"), "");
     $("nextBar").style.width = "0%";
+  }
+  // The store looks (after Dawnos): color style and border on her picture, and the site's background and font.
+  let dressed = "";
+  function dressUp() {
+    const e = C.s.look.equip, won = C.s.dawnos.won, key = won ? JSON.stringify(e) : "";
+    if (key === dressed) return;
+    dressed = key;
+    const clicker = $("clicker"), root = document.documentElement;
+    for (const c of [...clicker.classList]) if (/^(style|border)-/.test(c)) clicker.classList.remove(c);
+    for (const c of [...root.classList]) if (/^(bg|font)-/.test(c)) root.classList.remove(c);
+    if (!won) return;
+    if (e.style !== "style-none") clicker.classList.add(e.style);
+    if (e.border !== "border-none") clicker.classList.add(e.border);
+    if (e.bg !== "bg-none") root.classList.add(e.bg);
+    if (e.font !== "font-none") { const f = COSMETICS.get(e.font); loadFont(f); root.classList.add(e.font); }
+  }
+  const fontsLoaded = new Set();
+  function loadFont(f) {
+    if (!f.url || fontsLoaded.has(f.id)) return;
+    fontsLoaded.add(f.id);
+    document.head.append(h("link", { rel: "stylesheet", href: `https://fonts.googleapis.com/css2?family=${f.url}&display=swap` }));
+  }
+  // what flies out of Dawn when you click her (the equipped click effect)
+  function clickFx(x, y) {
+    const fx = C.s.dawnos.won && COSMETICS.get(C.s.look.equip.fx);
+    if (!fx?.glyphs || calmMotion.matches) return;
+    for (let i = 0; i < 7; i++) {
+      const p = h("span", { class: "cfx", "aria-hidden": "true" }, fx.glyphs[i % fx.glyphs.length]);
+      const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 60;
+      Object.assign(p.style, { left: x + "px", top: y + "px", color: fx.colors[i % fx.colors.length] });
+      p.style.setProperty("--dx", Math.cos(a) * d + "px"); p.style.setProperty("--dy", Math.sin(a) * d - 30 + "px");
+      p.style.setProperty("--r", (Math.random() * 360 - 180) + "deg"); p.style.setProperty("--s", .7 + Math.random() * .8);
+      $("pad").append(p); setTimeout(() => p.remove(), 900);
+    }
   }
   function drawKu() {
     if (C.s.dawnos.won) return drawMulti();
@@ -163,6 +200,11 @@ function startDawnClicker() {
     set($("levelNum"), fmt(C.s.level));
     $("levelBar").style.width = (maxed ? 1 : C.s.xp / C.needXp(C.s.level)) * 100 + "%";
     set($("levelXp"), maxed ? "MAX LEVEL" : `${fmt(C.s.xp)} of ${fmt(C.needXp(C.s.level))} XP`);
+    const a = C.account();   // the account level: never goes down, on its own XP curve
+    set($("acctNum"), a.level.toLocaleString("en-US"));
+    $("acctBar").style.width = a.xp / a.need * 100 + "%";
+    set($("acctXp"), `${fmt(a.xp)} of ${fmt(a.need)} XP`);
+    $("acct").setAttribute("aria-label", `Account level ${a.level}, ${Math.floor(a.xp / a.need * 100)}% to the next`);
   }
   // After beating Dawnos (back on the main screen), the multiverse message shows once.
   // Players who beat her before this update see it the next time they play.
@@ -178,7 +220,7 @@ function startDawnClicker() {
     }, 1200);
   }
   function drawDawn() {
-    drawLevel();
+    drawLevel(); dressUp();
     if (ku()) return drawKu();
     aura.hidden = sparks.hidden = true; $("scene").style.setProperty("--glow", "transparent"); $("scene").classList.remove("powered");
     const f = C.form();
@@ -220,6 +262,7 @@ function startDawnClicker() {
     el.style.left = (real ? e.clientX - box.left : box.width / 2) + "px";
     el.style.top = (real ? e.clientY - box.top - 20 : box.height / 2) + "px";
     $("pad").append(el);
+    clickFx(real ? e.clientX - box.left : box.width / 2, real ? e.clientY - box.top : box.height / 2);
     setTimeout(() => el.remove(), 800);
     draw();
   };
@@ -374,6 +417,56 @@ function startDawnClicker() {
      to boost every Dawn of that kind for 2 minutes; then it regenerates. */
   const clock = sec => { sec = Math.max(0, Math.ceil(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
   const servant = id => G.army.servants.find(a => a.id === id);
+  /* ---------- Store (after Dawnos) ---------- */
+  // a small picture of an item: a skin's photo, a border, a style, an effect, a background, a font or a soundtrack
+  function itemArt(c) {
+    const box = h("span", { class: "rart" });
+    if (c.kind === "skin") box.append(photo({ image: c.image, name: c.name }));
+    else if (c.kind === "style") box.append(h("span", { class: "clicker swatch " + c.id }, photo({ image: G.multiverse.image, name: "" })));
+    else if (c.kind === "border") { box.classList.add("borderart", c.id); box.append(photo({ image: G.multiverse.image, name: "" })); }
+    else if (c.kind === "fx") box.append(h("b", { class: "fxart", style: `color:${c.colors?.[0] || "#fff"}` }, c.glyphs ? c.glyphs.join("") : "+1"));
+    else if (c.kind === "bg") { box.classList.add("bgart"); box.dataset.bg = c.id; }
+    else if (c.kind === "font") { loadFont(c); box.append(h("b", { class: "fontart", style: c.family ? `font-family:"${c.family}"` : "" }, "Aa")); }
+    else if (c.kind === "music") { box.classList.add("musicart"); box.append(h("b", null, "♫")); }
+    return box;
+  }
+  function storeView() {
+    const S = G.store, pick = h("div", { class: "storepick", role: "tablist" }), body = h("div", { class: "storebody" });
+    let side = "shop", key = "", preview = null;
+    const sides = [["shop", S.shop, G.currency], ["david", S.david, D.dust.name]];
+    for (const [id, label] of sides) pick.append(h("button", { role: "tab", "data-side": id, onclick: () => { side = id; key = ""; } }, label));
+    function card(c) {
+      const owned = C.owns(c.id), on = C.s.look.equip[c.kind] === c.id, p = C.priceOf(c), can = C.canBuyLook(c.id);
+      const btn = on ? h("span", { class: "done" }, "Equipped")
+        : owned ? h("button", { onclick: () => { C.equip(c.id); save(); draw(); } }, "Equip")
+        : h("button", { class: can ? "main" : "", "aria-disabled": !can, onclick: () => {
+            if (!C.buyLook(c.id)) return C.say(`Not enough ${p.cur === "dust" ? D.dust.name : G.currency}`);
+            Music.sfx("slot", 3); C.say(`You got ${c.name}!`); save(); draw();
+          } }, c.free ? "Free" : `${fmt(p.n)} ${p.cur === "dust" ? D.dust.name : G.currency}`);
+      const el = h("div", { class: "sitem" + (on ? " on" : "") + (c.david ? " david" : "") }, itemArt(c), h("b", null, c.name), btn);
+      if (c.kind === "music") el.querySelector(".rart").onclick = () => listen(c);
+      return el;
+    }
+    // soundtracks: tap the note to hear a bit before buying
+    function listen(c) {
+      if (!c.song) return;
+      clearTimeout(preview); Music.hold(c.song, .2); C.say(`Playing ${c.name}…`);
+      preview = setTimeout(() => Music.release(.5), 8000);
+    }
+    return [[pick, body], () => {
+      const k = [side, C.s.look.owned.length, JSON.stringify(C.s.look.equip), Math.floor(Math.log10(Math.max(1, C.s.points)) * 4), Math.floor(Math.log10(Math.max(1, C.s.product)) * 4)].join("|");
+      if (k === key) return;
+      key = k;
+      for (const b of pick.children) b.setAttribute("aria-selected", b.dataset.side === side);
+      const david = side === "david";
+      const intro = david ? `Exclusive animated items, paid in ${D.dust.name}. You have ${fmt(C.s.product)}.` : `Change Dawn's look, the frame around her, the whole site and the music, paid in ${G.currency}. You have ${fmt(C.s.points)}.`;
+      body.replaceChildren(h("p", { class: "storeintro" }, plain(intro)), ...Object.entries(COSMETICS.kinds).map(([kind, label]) => {
+        const items = COSMETICS.list.filter(c => c.kind === kind && !!c.david === david && (david || true));
+        return items.length ? h("section", null, h("h3", null, label), h("div", { class: "lgrid" }, ...items.map(card))) : null;
+      }).filter(Boolean));
+    }];
+  }
+
   function farmView() {
     /* Drag a Dawn from the tray into an aura to start Aura Farming. Dragging works
        with a mouse or a finger. You can also tap a Dawn, then tap an aura. */
@@ -798,7 +891,7 @@ function startDawnClicker() {
   let tab = "click", drawView = () => {};
   // The Aura Farm tab only shows once Dawn is Dawnku, and opens when she passes her first aura.
   const opensAt = id => id === "army" ? G.army.level : id === "farm" ? C.farmOpenAt(0) : 0;
-  const shows = id => id === "farm" ? ku() : id === "balls" ? C.s.dawnos.won : true;   // David Balls: after Dawnos
+  const shows = id => id === "farm" ? ku() : ["balls", "store"].includes(id) ? C.s.dawnos.won : true;   // after Dawnos
   const roadOpen = () => ku() && C.s.level >= G.dawnos.start && !C.s.dawnos.won;   // the ROAD TO DAWNOS button, gone once she's beaten
   $("roadBtn").onclick = () => open("road");
   const nav = {}, locked = id => C.s.level < opensAt(id), tabName = id => id === "army" ? words().army : G.tabs[id];
@@ -808,12 +901,13 @@ function startDawnClicker() {
   }
   function open(id) {
     tab = id;
-    const [els, fn] = id === "army" ? army() : id === "farm" ? farmView() : id === "road" ? roadView() : id === "balls" ? roadView(true) : upgrades(id);
+    const [els, fn] = id === "army" ? army() : id === "farm" ? farmView() : id === "road" ? roadView() : id === "balls" ? roadView(true) : id === "store" ? storeView() : upgrades(id);
     $("view").replaceChildren(...els); $("view").scrollTop = 0; drawView = fn;
     draw();
   }
   function draw() {
-    Music.set(C.fighting ? (foe || G.temu.name) : ku() ? D.name : C.form().now.name);
+    const track = C.s.dawnos.won && COSMETICS.get(C.s.look.equip.music)?.song;   // the soundtrack from the store
+    Music.set(C.fighting ? (foe || G.temu.name) : track || (ku() ? D.name : C.form().now.name));
     set($("points"), fmt(Math.floor(C.s.points)));
     set($("perClick"), `${fmt(C.rate.click)} per click,`);
     set($("perSec"), `${fmt(C.rate.sec)} per second`);
@@ -854,7 +948,7 @@ function startDawnClicker() {
   async function sendScore(name = me.name, force = false) {
     if (stopped) return;   // this tab stepped aside
     if (!lbOn || !name) return {};
-    const body = { token: me.token, name, level: C.s.level, dawns: Math.floor(C.s.points) }, key = JSON.stringify(body);
+    const body = { token: me.token, name, level: C.account().level, dawns: Math.floor(C.s.points) }, key = JSON.stringify(body);   // the account level
     if (!force && key === lastSent) return {};
     try {
       // Sent as plain text so the browser doesn't need to ask the server first.
@@ -877,7 +971,7 @@ function startDawnClicker() {
   function row(p, mine) {
     return h("li", { class: `rank${mine ? " me" : ""}${p.rank <= 3 ? " top" + p.rank : ""}` },
       h("span", { class: "place" }, `#${p.rank}`),
-      h("span", { class: "who" }, h("b", null, raw(p.name)), h("small", null, `Level ${p.level}`)),
+      h("span", { class: "who" }, h("b", null, raw(p.name)), h("small", null, `Account Level ${p.level}`)),
       h("span", { class: "amt" }, h("b", null, fmt(p.dawns)), h("small", null, G.currency)));
   }
   function drawBoard() {
@@ -908,7 +1002,7 @@ function startDawnClicker() {
     }
     const list = board.players.map(p => row(p, me.name && p.name.toLowerCase() === me.name.toLowerCase()));
     if (me.name && myRank > board.players.length && board.players.length)
-      list.push(h("li", { class: "gap", "aria-hidden": "true" }, "⋯"), row({ rank: myRank, name: me.name, level: C.s.level, dawns: Math.floor(C.s.points) }, true));
+      list.push(h("li", { class: "gap", "aria-hidden": "true" }, "⋯"), row({ rank: myRank, name: me.name, level: C.account().level, dawns: Math.floor(C.s.points) }, true));
     const note = lbState === "offline" ? "The leaderboard is offline right now. Your game still saves."
       : lbState === "loading" ? "Loading…" : !board.players.length ? "No one is on the leaderboard yet. Be the first!"
       : `${board.total} player${board.total === 1 ? "" : "s"}`;
@@ -999,13 +1093,42 @@ function startDawnClicker() {
     stage.append(el); lucky = el;
   }
 
+  /* ---------- the Great Dawn Parade (every 1,000 account levels) ---------- */
+  const HAT = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L80 92 H20 Z" fill="#ff5fa2" stroke="#b0306d" stroke-width="3" stroke-linejoin="round"/><path d="M50 6 L57 26 H43 Z M38 46 H62 L66 58 H34 Z M28 74 H72 L76 86 H24 Z" fill="#ffe14d"/><circle cx="50" cy="8" r="8" fill="#fff"/></svg>`;
+  function partyCheck() {
+    if (document.hidden || document.querySelector("dialog[open]") || !$("cine").hidden || !$("arena").hidden || C.fighting || snapping || Dust.active || $("gauntletfx") || $("parade")) return;
+    const n = C.partyDue();
+    if (n) { save(); parade(n); }
+  }
+  function parade(n) {
+    const A = G.account, joke = A.jokes[(n / A.party - 1) % A.jokes.length].replace("{n}", n.toLocaleString("en-US"));
+    const faces = [...new Set([...G.forms.map(f => f.image), G.dawnku.image, ...G.dawnku.auras.map(a => a.image), G.multiverse.image, G.lucky.image, G.temu.still])];
+    const box = h("div", { id: "parade", class: "parade", role: "status" },
+      h("div", { class: "banner" }, h("small", null, "The Great Dawn Parade"), h("b", null, `Account Level ${n.toLocaleString("en-US")}!`), h("p", null, plain(joke))));
+    const line = h("div", { class: "conga", "aria-hidden": "true" });
+    for (let i = 0; i < 16; i++) {
+      const d = h("span", { class: "dancer" }); d.style.setProperty("--i", i);
+      d.append(h("img", { src: faces[i % faces.length], alt: "" })); const hat = h("i"); hat.innerHTML = HAT; d.append(hat);
+      line.append(d);
+    }
+    for (let i = 0; i < 40; i++) {
+      const c = h("span", { class: "confetto", "aria-hidden": "true" }, ["▬", "■", "▲", "✦"][i % 4]);
+      Object.assign(c.style, { left: Math.random() * 100 + "%", color: ["#ff4f7a", "#3ad1ff", "#ffd23a", "#40c057", "#9b6bff"][i % 5], animationDelay: Math.random() * 3 + "s", animationDuration: 2.5 + Math.random() * 2 + "s" });
+      box.append(c);
+    }
+    box.append(line); document.body.append(box);
+    Music.sfx("kazoo");
+    if (!calmMotion.matches) { document.querySelector(".game")?.classList.add("jelly"); setTimeout(() => document.querySelector(".game")?.classList.remove("jelly"), 3200); }
+    setTimeout(() => { box.classList.add("bye"); setTimeout(() => box.remove(), 800); }, 9000);
+  }
+
   let before = Date.now(), sinceSave = 0;
   const loop = setInterval(() => {
     const t = Date.now(), dt = Math.min(60, Math.max(0, (t - before) / 1e3));   // no big payout after the computer sleeps
     before = t;
     C.tick(dt);
     if ((sinceSave += dt) > 10) { sinceSave = 0; save(); }
-    draw(); luckyCheck();
+    draw(); luckyCheck(); partyCheck();
   }, 100);
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });

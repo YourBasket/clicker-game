@@ -176,7 +176,7 @@ const GAME = {
     { id: "again",  name: "A second chance",        text: "Get one rematch if you lose." },
   ],
 
-  tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm", balls: "David Balls" },
+  tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm", balls: "David Balls", store: "Store" },
 
   /* CPS DAWN: pops up somewhere on the clicker screen every so often ("every": between this many seconds)
      and leaves after "stay" seconds. Click her for a random boost that lasts "seconds". */
@@ -189,9 +189,29 @@ const GAME = {
     ],
   },
 
+  /* STORE (after beating Dawnos): the items and prices are in cosmetics.js.
+     The Shop sells for Dawns; the David Store sells its own animated items for David Dust. */
+  store: { name: "Store", shop: "Shop", david: "David Store" },
+
+  /* ACCOUNT LEVEL: never goes down. Every bit of XP counts toward it too, but each account level needs
+     base × level^power XP (a curve of its own), so it climbs at its own pace. It's what the leaderboard shows. */
+  account: { name: "Account Level", base: 1000, power: 8,
+    // every "party" account levels, the Great Dawn Parade happens, with one of these jokes ({n} is the level).
+    // After the last joke they repeat from the start.
+    party: 1000,
+    jokes: [
+      "{n} account levels?! Dawn has been clicked so much she's legally a button now.",
+      "{n} levels. Dawn has filed a formal complaint about your finger.",
+      "{n}. Scientists would like to study your clicking hand.",
+      "{n} levels. Dawn would like to know if you've been outside lately.",
+      "{n}. At this point, Dawn is clicking YOU.",
+      "{n} levels! Dawn's mouse has asked for a raise.",
+    ] },
+
   /* THE MULTIVERSE: after beating Dawnos. Dawn starts out as Dawnbob, there's no level cap,
      and the David Balls can be found again and again; each wish is a timed boost ("times" for "minutes"). */
   multiverse: {
+    cap: 210,   // the progression level stops here for now (the account level keeps going)
     name: "Dawnbob", image: "images/dawnbob.jpg", accent: "#f2cf1d", sky: ["#2f8fd6", "#7fd0f2"], land: "#3aa35a",
     title: "Dawnos is defeated!",
     message: "It appears, though, that you were supposed to lose. Because of this, the multiverse has begun colliding - discover and collect Dawns from different universes! You may also continue collecting and crafting the David balls to summon David and wish for boosts.",

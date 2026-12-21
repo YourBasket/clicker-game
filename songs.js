@@ -118,6 +118,47 @@ GAME.songs = {
     drums: ["k...k.s.", "k.k.k.s.", "k...k.s.", "k.kkskss"],
   },
 
+  // ---- David Store soundtracks ----
+  // David's Theme: bright and heroic.
+  "David's Theme": {
+    tempo: 120, lead: "sawtooth", bass: "triangle",
+    notes: [
+      "C4 - E4 - G4 - C5 -", "B4 - A4 - G4 - - -", "A4 - F4 - A4 - C5 -", "D5 - - - C5 - B4 -",
+      "C5 - B4 - A4 - G4 -", "F4 - E4 - D4 - E4 -", "F4 - A4 - G4 - B4 -", "C5 - - - . . . .",
+    ],
+    bassNotes: [
+      "C2 . C2 . G1 . G1 .", "G1 . G1 . D2 . D2 .", "F1 . F1 . C2 . C2 .", "G1 . G1 . G1 . B1 .",
+      "A1 . A1 . E2 . E2 .", "F1 . F1 . C2 . C2 .", "F1 . F1 . G1 . G1 .", "C2 . G1 . C2 . . .",
+    ],
+    drums: ["k.h.s.h.", "k.h.s.hk", "k.h.s.h.", "k.kss.ss"],
+  },
+  // Multiverse Groove: funky and bouncy.
+  "Multiverse Groove": {
+    tempo: 116, lead: "square", bass: "sawtooth",
+    notes: [
+      "A4 . C5 A4 . G4 . E4", "G4 - A4 . . . . .", "A4 . C5 A4 . D5 . C5", "E5 - D5 . C5 . A4 .",
+      "F4 . A4 F4 . G4 . A4", "G4 - E4 . . . . .", "A4 . E5 . D5 C5 . A4", "C5 - A4 - . . . .",
+    ],
+    bassNotes: [
+      "A1 . A2 . A1 A1 . G1", "G1 . G2 . E1 . G1 .", "A1 . A2 . A1 A1 . C2", "C2 . E2 . D2 . E2 .",
+      "F1 . F2 . F1 F1 . G1", "G1 . G2 . E1 . G1 .", "A1 . A2 . A1 . C2 .", "E1 . E2 . A1 . . .",
+    ],
+    drums: ["k.hsh.kh", "k.hsh.sh", "k.hskhkh", "kkhsh.ss"],
+  },
+  // Dust Storm: fast and driving.
+  "Dust Storm": {
+    tempo: 168, lead: "sawtooth", bass: "square",
+    notes: [
+      "E4 E4 G4 E4 B4 E4 A4 G4", "F#4 E4 D4 E4 F#4 - G4 -", "E4 E4 G4 E4 B4 E4 C5 B4", "A4 G4 F#4 G4 A4 - B4 -",
+      "C5 B4 A4 B4 C5 - E5 -", "D5 C5 B4 C5 D5 - B4 -", "E5 D5 C5 B4 A4 G4 F#4 G4", "E4 - B3 - E4 - . .",
+    ],
+    bassNotes: [
+      "E2 . E2 . E2 . D2 .", "D2 . D2 . D2 . B1 .", "E2 . E2 . E2 . C2 .", "D2 . D2 . D2 . B1 .",
+      "C2 . C2 . C2 . D2 .", "D2 . D2 . G1 . G1 .", "C2 . C2 . D2 . B1 .", "E2 . B1 . E2 . . .",
+    ],
+    drums: ["kshskshs", "kshskhss", "kshskshs", "kkskskss"],
+  },
+
   // The Dawnos battle: fast and intense, with a driving bass and a pounding beat.
   "Dawnos Battle": {
     tempo: 176, lead: "square", bass: "sawtooth",

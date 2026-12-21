@@ -224,6 +224,21 @@ const Music = (() => {
     notice(c, d, t) {
       for (const [s, f] of [[0, 523.3], [.16, 784]]) { sweep(c, d, t + s, f, f, 1.4, .09, "sine"); sweep(c, d, t + s, f * 2, f * 2, .7, .025, "sine"); }
       sweep(c, d, t + .32, 1568, 1568, .9, .015, "triangle"); return .8; },
+    // the Great Dawn Parade: a buzzy kazoo tune with a slide whistle on top
+    kazoo(c, d, t) {
+      const tune = [[392, .2], [392, .2], [440, .2], [392, .2], [523, .2], [494, .4], [392, .2], [392, .2], [440, .2], [392, .2], [587, .2], [523, .4],
+        [392, .2], [392, .2], [784, .2], [659, .2], [523, .2], [494, .2], [440, .4], [698, .2], [698, .2], [659, .2], [523, .2], [587, .2], [523, .5]];
+      let at = t;
+      for (const [f, len] of tune) {
+        const o = c.createOscillator(), g = c.createGain(), bp = c.createBiquadFilter(), lfo = c.createOscillator(), wob = c.createGain();
+        o.type = "sawtooth"; o.frequency.value = f; bp.type = "bandpass"; bp.frequency.value = 1200; bp.Q.value = 2.5;
+        lfo.frequency.value = 7; wob.gain.value = f * .02; lfo.connect(wob); wob.connect(o.frequency);
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.16, at + .02); g.gain.setValueAtTime(.16, at + len * .8); g.gain.linearRampToValueAtTime(0, at + len * .95);
+        o.connect(bp); bp.connect(g); g.connect(d); o.start(at); lfo.start(at); o.stop(at + len); lfo.stop(at + len);
+        at += len;
+      }
+      sweep(c, d, t + .1, 600, 1800, .7, .05, "sine"); sweep(c, d, at - .2, 1800, 500, .8, .05, "sine");   // slide whistle up, then down
+      return at - t; },
     // the gauntlet rises into view: a deep whoosh and a metal ring
     gauntlet(c, d, t) { rush(c, d, t, .55, .25); sweep(c, d, t + .55, 90, 40, 1.2, .7);   // the boom is when it lands (.55s)
       for (const f of [220, 330.5, 440]) sweep(c, d, t + .56, f, f * .995, 1.8, .05, "triangle"); return 1.6; },
