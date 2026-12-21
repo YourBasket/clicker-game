@@ -1034,6 +1034,15 @@ function startDawnClicker() {
   }
   $("board").addEventListener("close", () => { clearInterval(lbTimer); editing = false; problem = ""; });
   $("board").addEventListener("click", e => { if (e.target === $("board")) showBoard(false); });   // a click on the dimmed area outside
+  // Global Chat (chat.js) uses the leaderboard name and token
+  window.DawnPlayer = {
+    me: () => ({ name: me.name, token: me.token }),
+    async join(name) {
+      const d = await sendScore(name, true);
+      if (d.ok) { me.name = d.name; saveMe(); drawBoardBtn(); }
+      return d;
+    },
+  };
   if (lbOn) {
     $("boardBtn").hidden = false; drawBoardBtn();
     $("boardBtn").onclick = () => showBoard(true);
