@@ -2,7 +2,7 @@
 "use strict";
 const Core = (() => {
   const G = GAME, D = G.dawnku, X = G.dawnos, B = G.balls, M = G.multiverse, C = { say() {}, onForm() {}, onTakeover() {}, onAura() {}, onDawnos() {}, onStone() {}, onSnap() {}, fighting: false, G };   // ui.js fills these in
-  const LOOKS = ["skin", "style", "border", "fx", "bg", "cursor", "music"];   // the store's slots
+  const LOOKS = ["skin", "style", "border", "fx", "bg", "cursor", "banner", "music"];   // (chat GIFs are only owned, not equipped)   // the store's slots
   const num = v => typeof v === "number" && isFinite(v) && v >= 0 ? v : 0;
   let s, rate = {};
 
@@ -235,12 +235,13 @@ const Core = (() => {
   /* ---------- store (after Dawnos) ---------- */
   const owns = id => s.look.owned.includes(id);
   const priceOf = c => c.dust ? { n: c.dust, cur: "dust" } : { n: c.dawns || 0, cur: "dawns" };
-  const canBuyLook = id => { const c = COSMETICS.get(id); if (!c || owns(id) || !s.dawnos.won) return false; const p = priceOf(c); return (p.cur === "dust" ? s.product : s.points) >= p.n; };
+  const canBuyLook = id => { const c = COSMETICS.get(id); if (!c || owns(id) || !s.dawnos.won || !COSMETICS.inSeason(c)) return false; const p = priceOf(c); return (p.cur === "dust" ? s.product : s.points) >= p.n; };
   function buyLook(id) {
     if (!canBuyLook(id)) return false;
     const c = COSMETICS.get(id), p = priceOf(c);
     if (p.cur === "dust") s.product -= p.n; else s.points -= p.n;
-    s.look.owned.push(id); s.look.equip[c.kind] = id;   // put it on right away
+    s.look.owned.push(id);
+    if (LOOKS.includes(c.kind)) s.look.equip[c.kind] = id;   // put it on right away
     return true;
   }
   function equip(id) { const c = COSMETICS.get(id); if (!c || !owns(id)) return false; s.look.equip[c.kind] = id; return true; }

@@ -6,8 +6,12 @@
    - fx: what flies out when you click Dawn
    - bg: the background of Dawn's pane ("bg-..." classes in style.css)
    - cursor: the mouse pointer over the whole game (David Store ones leave a sparkly trail)
+   - banner: your row's background on the leaderboard (art on the right, fading across the whole row)
+   - gif: a GIF you can send in Global Chat (bought once, nothing to equip)
    - music: the soundtrack on the main screen (a song from songs.js)
-   "free" ones everyone has. Prices are easy to change here. */
+   "free" ones everyone has. Prices are easy to change here.
+   SEASONAL items have season: "christmas" etc. (see SEASONS at the bottom): they're only sold in the
+   Seasonal shop while that season or holiday is on (by the real date), but you keep them after. */
 "use strict";
 const COSMETICS = (() => {
   const L = [
@@ -24,6 +28,7 @@ const COSMETICS = (() => {
     { id: "skin-dawngod", kind: "skin", name: "Dawn God", dawns: 2e18, image: "images/dawnku-red.jpg", aura: "images/aura-pink.webp" },
     { id: "skin-superdawngod", kind: "skin", name: "Super Dawn God", dawns: 4e18, image: "images/dawnku-blue.jpg", aura: "images/aura-blue.webp" },
     { id: "skin-ultra", kind: "skin", name: "Ultra Dawn", dawns: 1e19, image: "images/dawnku-galaxy.jpg", aura: "images/aura-galaxy.webp" },
+    { id: "skin-67", kind: "skin", name: "67 Dawn", dawns: 6.7e17, image: "images/dawn-67.jpg" },
 
     // ---- color styles ----
     { id: "style-none", kind: "style", name: "No style", free: true },
@@ -64,6 +69,26 @@ const COSMETICS = (() => {
     { id: "bg-synthwave", kind: "bg", name: "Synthwave", dawns: 3e17 },
     { id: "bg-galaxy", kind: "bg", name: "Galaxy", dawns: 8e17 },
 
+    // ---- leaderboard banners: bg = the art (on the right), emoji = a pattern, img = a picture on the right ----
+    { id: "banner-none", kind: "banner", name: "Plain", free: true },
+    { id: "banner-sunset", kind: "banner", name: "Sunset", dawns: 2e16, bg: "linear-gradient(90deg, #2b1055, #d53a9d 60%, #ffb347)" },
+    { id: "banner-ocean", kind: "banner", name: "Ocean", dawns: 4e16, bg: "linear-gradient(90deg, #031529, #0a4f8a 55%, #3fc5ff)", emoji: "🌊" },
+    { id: "banner-neon", kind: "banner", name: "Neon Grid", dawns: 8e16, bg: "repeating-linear-gradient(90deg, #ff2bd655 0 2px, transparent 2px 22px), repeating-linear-gradient(0deg, #3ad1ff44 0 2px, transparent 2px 22px), linear-gradient(90deg, #120024, #3b0a5c)" },
+    { id: "banner-gold", kind: "banner", name: "Gold Bars", dawns: 2e17, bg: "repeating-linear-gradient(115deg, #a87a12 0 14px, #f5c542 14px 30px, #fff3b0 30px 34px)" },
+    { id: "banner-dawn", kind: "banner", name: "Dawn Fan", dawns: 4e17, bg: "linear-gradient(90deg, #1b2133, #f2a65a)", img: "images/dawn-normal.jpg" },
+    { id: "banner-dawnbob", kind: "banner", name: "Bikini Bottom", dawns: 6e17, bg: "linear-gradient(90deg, #0a4f8a, #7fd0f2)", img: "images/dawnbob.jpg" },
+
+    // ---- Global Chat GIFs (the free ones are listed in chat.js) ----
+    { id: "gif-doom-dawn", kind: "gif", name: "Doom Dawn", gif: "doom-dawn", dawns: 1e16 },
+    { id: "gif-bearded-dawn", kind: "gif", name: "Bearded Dawn", gif: "bearded-dawn", dawns: 1e16 },
+    { id: "gif-cool-dawn", kind: "gif", name: "Cool Dawn", gif: "cool-dawn", dawns: 2e16 },
+    { id: "gif-hero-dawn", kind: "gif", name: "Hero Dawn", gif: "hero-dawn", dawns: 3e16 },
+    { id: "gif-professor-dawn", kind: "gif", name: "Professor Dawn", gif: "professor-dawn", dawns: 3e16 },
+    { id: "gif-business-dawn", kind: "gif", name: "Business Dawn", gif: "business-dawn", dawns: 4e16 },
+    { id: "gif-sparkle-dawn", kind: "gif", name: "Sparkle Dawn", gif: "sparkle-dawn", dawns: 5e16 },
+    { id: "gif-ultimate-dawn", kind: "gif", name: "Ultimate Dawn", gif: "ultimate-dawn", dawns: 1e17 },
+    { id: "gif-67-dawn", kind: "gif", name: "67 Dawn", gif: "67-dawn", dawns: 6.7e16 },
+
     // ---- soundtracks (songs from songs.js) ----
     { id: "music-none", kind: "music", name: "Dawn's own theme", free: true },
     { id: "music-normal", kind: "music", name: "Normal Dawn", song: "Normal Dawn", dawns: 1e16 },
@@ -96,10 +121,78 @@ const COSMETICS = (() => {
       svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\"><path d=\"M15 1 L4 18 L12 18 L8 31 L26 11 L17 11 L22 1 Z\" fill=\"#ffe14d\" stroke=\"#7a4b00\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M16 3 L8 16\" stroke=\"#fff\" stroke-width=\"1.4\" stroke-linecap=\"round\" opacity=\".8\"/></svg>" },
     { id: "cursor-dragon", kind: "cursor", name: "Cosmic Orb", dust: 1e9, david: true, hot: [3,2], trail: ["#ff4fd8","#9b6bff","#ffffff","#3ad1ff"],
       svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\"><defs><radialGradient id=\"d\" cx=\".4\" cy=\".35\"><stop offset=\"0\" stop-color=\"#ffe7f6\"/><stop offset=\".4\" stop-color=\"#ff4fd8\"/><stop offset=\"1\" stop-color=\"#5a0b8a\"/></radialGradient></defs><path d=\"M3 2 L3 24 L9 18.5 L13 28 L17 26.3 L13.2 17 L21 17 Z\" fill=\"#1a0b2e\" stroke=\"#ff9cf0\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><circle cx=\"24\" cy=\"24\" r=\"6.5\" fill=\"url(#d)\" stroke=\"#fff\" stroke-width=\"1\"/><path d=\"M24 20.5l1 2.4 2.5.2-1.9 1.6.6 2.5-2.2-1.4-2.2 1.4.6-2.5-1.9-1.6 2.5-.2z\" fill=\"#fff\"/></svg>" },
+    { id: "banner-galaxy", kind: "banner", name: "Galaxy", dust: 6e7, david: true, anim: "drift", bg: "radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 60% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 80% 40%, #fff, transparent), linear-gradient(90deg, #07031a, #6d28d9 55%, #db2777)" },
+    { id: "banner-inferno", kind: "banner", name: "Inferno", dust: 1.5e8, david: true, anim: "flicker", bg: "radial-gradient(ellipse at 85% 120%, #ffe14d, #ff7a00 30%, #d62800 55%, #3a0010 80%)", emoji: "🔥" },
+    { id: "banner-storm", kind: "banner", name: "Thunderstorm", dust: 3e8, david: true, anim: "zap", bg: "linear-gradient(90deg, #0b1b4d, #1d3b8a 60%, #7fd8ff)", emoji: "⚡" },
+    { id: "banner-david", kind: "banner", name: "David's Gold", dust: 1e9, david: true, anim: "shine", bg: "linear-gradient(110deg, #6b4a00, #f5c542 50%, #fff6c8 60%, #f5c542 70%, #b8860b)", img: "images/david.png" },
+    { id: "gif-dawnslayer", kind: "gif", name: "DawnSlayer", gif: "dawnslayer", dust: 8e7, david: true },
+    { id: "gif-royal-dawn", kind: "gif", name: "Royal Dawn", gif: "royal-dawn", dust: 1.5e8, david: true },
+    { id: "gif-dawnbob-party", kind: "gif", name: "Dawnbob Party", gif: "dawnbob-party", dust: 2.5e8, david: true },
     { id: "music-davidtheme", kind: "music", name: "David's Theme", song: "David's Theme", dust: 1e8, david: true },
     { id: "music-groove", kind: "music", name: "Multiverse Groove", song: "Multiverse Groove", dust: 3e8, david: true },
     { id: "music-duststorm", kind: "music", name: "Dust Storm", song: "Dust Storm", dust: 8e8, david: true },
+
+    // ---- THE SEASONAL SHOP: only sold while its season or holiday is on (see SEASONS) ----
+    // Christmas
+    { id: "skin-santa", kind: "skin", name: "Santa Dawn", dawns: 2.5e16, season: "christmas", image: "images/dawn-santa.jpg" },
+    { id: "border-lights", kind: "border", name: "Christmas Lights", dawns: 1.5e16, season: "christmas" },
+    { id: "fx-presents", kind: "fx", name: "Presents", dawns: 1e16, season: "christmas", glyphs: ["🎁", "🎄", "⭐"], colors: ["#fff"] },
+    { id: "cursor-candycane", kind: "cursor", name: "Candy Cane", dawns: 1e16, season: "christmas", hot: [4, 3], svg: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="M9 30 L9 10 a7 7 0 0 1 14 0 v3" fill="none" stroke="#5a0000" stroke-width="7" stroke-linecap="round"/><path d="M9 30 L9 10 a7 7 0 0 1 14 0 v3" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M9 30 L9 10 a7 7 0 0 1 14 0 v3" fill="none" stroke="#e01b2c" stroke-width="5" stroke-linecap="round" stroke-dasharray="3 3"/></svg>' },
+    { id: "bg-snow", kind: "bg", name: "Snowy Night", dawns: 3e16, season: "christmas" },
+    { id: "banner-christmas", kind: "banner", name: "Candy Cane Lane", dawns: 2e16, season: "christmas", bg: "repeating-linear-gradient(135deg, #e01b2c 0 14px, #fff 14px 28px)", emoji: "🎄" },
+    { id: "gif-santa-dawn", kind: "gif", name: "Santa Dawn", gif: "santa-dawn", dawns: 1.5e16, season: "christmas" },
+    // Winter
+    { id: "banner-frost", kind: "banner", name: "Frost", dawns: 1.5e16, season: "winter", bg: "linear-gradient(90deg, #0d2238, #6fb6e8 60%, #e8f8ff)", emoji: "❄️" },
+    { id: "fx-snowflakes", kind: "fx", name: "Snowflakes", dawns: 1e16, season: "winter", glyphs: ["❄", "❅", "❆"], colors: ["#e8f8ff", "#bfe9ff", "#ffffff"] },
+    // New Year
+    { id: "banner-newyear", kind: "banner", name: "Midnight Fireworks", dawns: 2e16, season: "newyear", bg: "radial-gradient(circle at 80% 40%, #ffd23a55, transparent 30%), linear-gradient(90deg, #05031a, #1d1650)", emoji: "🎆" },
+    { id: "fx-fireworks", kind: "fx", name: "Fireworks", dawns: 1e16, season: "newyear", glyphs: ["🎆", "🎇", "✨"], colors: ["#fff"] },
+    // Valentine's Day
+    { id: "banner-valentine", kind: "banner", name: "Sweethearts", dawns: 2e16, season: "valentine", bg: "linear-gradient(90deg, #3a0018, #ff4f8b 60%, #ffc2d6)", emoji: "💘" },
+    { id: "fx-love", kind: "fx", name: "Love Letters", dawns: 1e16, season: "valentine", glyphs: ["💌", "💖", "💘"], colors: ["#fff"] },
+    // St. Patrick's Day
+    { id: "banner-shamrock", kind: "banner", name: "Lucky Clovers", dawns: 2e16, season: "stpatrick", bg: "linear-gradient(90deg, #062e14, #1f9d55 60%, #a8f0b8)", emoji: "☘️" },
+    { id: "fx-clovers", kind: "fx", name: "Four-Leaf Clovers", dawns: 1e16, season: "stpatrick", glyphs: ["🍀", "☘️", "🪙"], colors: ["#fff"] },
+    // Spring
+    { id: "banner-blossom", kind: "banner", name: "Cherry Blossoms", dawns: 1.5e16, season: "spring", bg: "linear-gradient(90deg, #2a1730, #f7a8c8 60%, #fff0f6)", emoji: "🌸" },
+    { id: "fx-flowers", kind: "fx", name: "Flowers", dawns: 1e16, season: "spring", glyphs: ["🌸", "🌷", "🌼"], colors: ["#fff"] },
+    // Fourth of July
+    { id: "banner-usa", kind: "banner", name: "Stars and Stripes", dawns: 2e16, season: "july4", bg: "repeating-linear-gradient(0deg, #b22234 0 9px, #fff 9px 18px)", emoji: "⭐" },
+    { id: "fx-sparklers", kind: "fx", name: "Sparklers", dawns: 1e16, season: "july4", glyphs: ["🎆", "⭐", "🎇"], colors: ["#fff"] },
+    // Summer
+    { id: "banner-beach", kind: "banner", name: "Beach Day", dawns: 1.5e16, season: "summer", bg: "linear-gradient(180deg, #7fd0f2 0 55%, #2a9df4 55% 70%, #f2d49b 70%)", emoji: "🌴" },
+    { id: "fx-sun", kind: "fx", name: "Sunshine", dawns: 1e16, season: "summer", glyphs: ["☀️", "😎", "🍉"], colors: ["#fff"] },
+    // Halloween
+    { id: "banner-spooky", kind: "banner", name: "Haunted Night", dawns: 2e16, season: "halloween", bg: "radial-gradient(circle at 82% 35%, #ffe680 0 9%, transparent 10%), linear-gradient(90deg, #0d0518, #3b1060 60%, #ff7a00)", emoji: "🦇" },
+    { id: "fx-spooky", kind: "fx", name: "Spooky", dawns: 1e16, season: "halloween", glyphs: ["🎃", "👻", "🦇"], colors: ["#fff"] },
+    // Fall
+    { id: "banner-autumn", kind: "banner", name: "Autumn Leaves", dawns: 1.5e16, season: "fall", bg: "linear-gradient(90deg, #2a1200, #c2410c 60%, #f59e0b)", emoji: "🍂" },
+    { id: "fx-leaves", kind: "fx", name: "Falling Leaves", dawns: 1e16, season: "fall", glyphs: ["🍂", "🍁", "🍃"], colors: ["#fff"] },
+    // Thanksgiving
+    { id: "banner-harvest", kind: "banner", name: "Harvest", dawns: 2e16, season: "thanksgiving", bg: "linear-gradient(90deg, #2a1200, #92400e 55%, #fbbf24)", emoji: "🦃" },
+    { id: "fx-feast", kind: "fx", name: "Feast", dawns: 1e16, season: "thanksgiving", glyphs: ["🦃", "🥧", "🌽"], colors: ["#fff"] },
   ];
+  /* SEASONS and holidays in the United States, by date: from / to = [month, day] (both days included).
+     Holidays are listed first. Several can be on at once (like Christmas and Winter). */
+  const SEASONS = [
+    { id: "newyear", name: "New Year", from: [12, 27], to: [1, 7] },
+    { id: "valentine", name: "Valentine's Day", from: [2, 1], to: [2, 15] },
+    { id: "stpatrick", name: "St. Patrick's Day", from: [3, 10], to: [3, 18] },
+    { id: "july4", name: "Fourth of July", from: [6, 27], to: [7, 6] },
+    { id: "halloween", name: "Halloween", from: [10, 1], to: [10, 31] },
+    { id: "thanksgiving", name: "Thanksgiving", from: [11, 15], to: [11, 30] },
+    { id: "christmas", name: "Christmas", from: [12, 1], to: [12, 26] },
+    { id: "winter", name: "Winter", from: [12, 21], to: [3, 19] },
+    { id: "spring", name: "Spring", from: [3, 20], to: [6, 20] },
+    { id: "summer", name: "Summer", from: [6, 21], to: [9, 21] },
+    { id: "fall", name: "Fall", from: [9, 22], to: [12, 20] },
+  ];
+  const md = d => (d.getMonth() + 1) * 100 + d.getDate();
+  function seasonsNow(date = new Date()) {
+    const t = md(date);
+    return SEASONS.filter(s => { const a = s.from[0] * 100 + s.from[1], b = s.to[0] * 100 + s.to[1]; return a <= b ? t >= a && t <= b : t >= a || t <= b; });
+  }
   const by = Object.fromEntries(L.map(c => [c.id, c]));
-  return { list: L, get: id => by[id], kinds: { skin: "Skins", border: "Borders", style: "Color Styles", fx: "Click Effects", bg: "Backgrounds", cursor: "Cursors", music: "Soundtracks" } };
+  return { list: L, get: id => by[id], seasons: SEASONS, seasonsNow, inSeason: c => !c.season || seasonsNow().some(s => s.id === c.season),
+    kinds: { skin: "Skins", border: "Borders", style: "Color Styles", fx: "Click Effects", bg: "Backgrounds", cursor: "Cursors", banner: "Leaderboard Banners", gif: "Chat GIFs", music: "Soundtracks" } };
 })();

@@ -13,7 +13,10 @@
     ["dawnku-power-up", "Power Up"], ["dawn-through-the-ages", "Through the Ages"], ["dawnbob-wobble", "Dawnbob Wobble"],
     ["cps-click", "CPS Click"], ["dawnos-snap", "Dawnos Snap"], ["david-approves", "David Approves"],
   ];
-  const gifName = Object.fromEntries(GIFS);
+  // GIFs bought in the Store (Shop, David Store and Seasonal) show up in the picker too
+  const shopGifs = COSMETICS.list.filter(c => c.kind === "gif");
+  const gifName = Object.fromEntries([...GIFS, ...shopGifs.map(c => [c.gif, c.name])]);
+  const mine = () => [...GIFS, ...shopGifs.filter(c => Core.s.look.owned.includes(c.id)).map(c => [c.gif, c.name])];
   const col = $("chat"), btn = $("chatBtn"), badge = btn.querySelector(".cbadge");
   const tab = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");   // counts you as online
   const wide = matchMedia("(min-width: 1200px)");
@@ -33,16 +36,20 @@
   picBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2v8.6l4-4 3 3 3.5-3.5L19 14.6V7zm4.5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>`;
   const file = h("input", { type: "file", accept: "image/*", hidden: true });
   const sendBtn = h("button", { class: "csend", type: "submit" }, "Send");
-  const gifs = h("div", { class: "cgifs", role: "listbox", "aria-label": "Dawn GIFs", hidden: true },
-    GIFS.map(([id, label]) => h("button", { type: "button", role: "option", title: label, "aria-label": label, onclick: () => { showGifs(false); send({ gif: id }); } },
-      h("img", { src: `images/gifs/${id}.gif`, alt: "", loading: "lazy" }))));
+  const gifs = h("div", { class: "cgifs", role: "listbox", "aria-label": "Dawn GIFs", hidden: true });
+  function fillGifs() {
+    const have = mine();
+    gifs.replaceChildren(...have.map(([id, label]) => h("button", { type: "button", role: "option", title: label, "aria-label": label, onclick: () => { showGifs(false); send({ gif: id }); } },
+      h("img", { src: `images/gifs/${id}.gif`, alt: "", loading: "lazy" }))),
+      have.length < GIFS.length + shopGifs.length ? h("p", { class: "cmore" }, plain(Core.s.dawnos.won ? "More GIFs in the Store" : "More GIFs in the Store, after Dawnos")) : "");
+  }
   const form = h("form", { class: "cform", onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (t) send({ text: t }); } }, gifBtn, picBtn, input, sendBtn, file);
   const foot = h("div", { class: "cfoot" });
   col.replaceChildren(head, h("div", { class: "cbody" }, list, empty), gifs, err, foot);
   gifBtn.onclick = () => showGifs(gifs.hidden);
   picBtn.onclick = () => file.click();
   file.onchange = () => { const f = file.files[0]; file.value = ""; if (f) sendPicture(f); };
-  function showGifs(show) { gifs.hidden = !show; gifBtn.setAttribute("aria-expanded", show); }
+  function showGifs(show) { if (show) fillGifs(); gifs.hidden = !show; gifBtn.setAttribute("aria-expanded", show); }
 
   // your name: the chat uses your leaderboard name, so you pick one here if you don't have one yet
   function drawFoot() {

@@ -709,8 +709,8 @@ body.gemsout #dawnosBox .gems span.out { visibility: hidden; }
   72% { filter: saturate(3) contrast(1.4); transform: translate(-2px, 0); }
   73% { filter: none; transform: none; } }
 /* click effects */
-.cfx { position: absolute; z-index: 5; pointer-events: none; font-size: 22px; font-weight: 700; line-height: 1; text-shadow: 0 0 8px currentColor;
-  animation: cfx .9s cubic-bezier(.15, .7, .3, 1) forwards; }
+.cfx { position: absolute; z-index: 5; pointer-events: none; font-size: 22px; font-weight: 700; line-height: 1; will-change: transform, opacity; contain: layout style;
+  animation: cfx .8s cubic-bezier(.15, .7, .3, 1) forwards; }
 @keyframes cfx { from { transform: translate(-50%, -50%) scale(var(--s)); opacity: 1; }
   to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(var(--s)) rotate(var(--r)); opacity: 0; } }
 /* site backgrounds */
@@ -760,8 +760,8 @@ html.bg-galaxy .scene { background: radial-gradient(1.5px 1.5px at 20% 30%, #fff
 
 /* ---------- cursors ---------- */
 html.cursored, html.cursored * { cursor: var(--cur) !important; }
-.spark { position: fixed; z-index: 9999; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; pointer-events: none;
-  box-shadow: 0 0 8px currentColor, 0 0 4px #fff; animation: spark .7s ease-out forwards; }
+.spark { position: fixed; z-index: 9999; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; pointer-events: none; will-change: transform, opacity;
+  animation: spark .6s ease-out forwards; }
 @keyframes spark { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
 .rart.curart { background: linear-gradient(135deg, #2a3550, #151a28); }
 .rart.curart img { width: 56px; height: 56px; image-rendering: auto; }
@@ -797,17 +797,27 @@ html.cursored, html.cursored * { cursor: var(--cur) !important; }
 /* a store background replaces the sky, sun and hills of Dawn's pane */
 html[class*="bg-"] .scene .sun, html[class*="bg-"] .scene .hills { display: none; }
 /* David Store backgrounds: animated */
-html.bg-aurora .scene { background: linear-gradient(120deg, #052e2b, #0b3d6b, #3b0a5c, #052e2b); background-size: 300% 300%; animation: drift 18s ease-in-out infinite; }
-html.bg-starfield .scene { background: radial-gradient(1.5px 1.5px at 10% 20%, #fff, transparent), radial-gradient(1px 1px at 60% 70%, #fff, transparent), radial-gradient(2px 2px at 85% 30%, #cfe8ff, transparent),
-  radial-gradient(1px 1px at 35% 85%, #fff, transparent), radial-gradient(1.5px 1.5px at 75% 10%, #fff, transparent), #02030d; background-size: 300px 300px; animation: stars 40s linear infinite; }
-html.bg-lava .scene { background: radial-gradient(circle at 20% 30%, #ff7a00 0, transparent 30%), radial-gradient(circle at 80% 70%, #ff2e63 0, transparent 30%), radial-gradient(circle at 50% 90%, #ffd23a 0, transparent 25%), #3a0010;
-  background-size: 200% 200%; animation: lava 14s ease-in-out infinite alternate; }
-html.bg-matrix .scene { background: repeating-linear-gradient(90deg, transparent 0 18px, #00ff6a14 18px 20px), linear-gradient(180deg, #00ff6a22, transparent 40%), #010b05; background-size: 20px 100%, 100% 300%, auto; animation: code 6s linear infinite; }
-html.bg-realm .scene { background: repeating-conic-gradient(from var(--spin, 0deg) at 50% 40%, #f5c54233 0 10deg, transparent 10deg 20deg), radial-gradient(circle at 50% 40%, #fff3b0, #b8860b 40%, #2a1600 80%); animation: spin 30s linear infinite; }
-@keyframes drift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
-@keyframes stars { to { background-position: 0 300px, 0 300px, 0 300px, 0 300px, 0 300px, 0 0; } }
-@keyframes lava { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
-@keyframes code { to { background-position: 0 0, 0 300%, 0 0; } }
+/* (animated with transform on a layer, not by repainting the background, so clicking stays smooth) */
+html.bg-aurora .scene, html.bg-starfield .scene, html.bg-lava .scene, html.bg-matrix .scene, html.bg-realm .scene { isolation: isolate; }
+html.bg-aurora .scene::before, html.bg-starfield .scene::before, html.bg-lava .scene::before, html.bg-matrix .scene::before, html.bg-realm .scene::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; will-change: transform; }
+html.bg-aurora .scene { background: #0b3d6b; }
+html.bg-aurora .scene::before { inset: -50% -150%; background: linear-gradient(120deg, #052e2b, #0b3d6b, #3b0a5c, #052e2b, #0b3d6b, #3b0a5c); animation: drift 18s ease-in-out infinite; }
+html.bg-starfield .scene { background: #02030d; }
+html.bg-starfield .scene::before { inset: -300px 0 0; background: radial-gradient(1.5px 1.5px at 10% 20%, #fff, transparent), radial-gradient(1px 1px at 60% 70%, #fff, transparent), radial-gradient(2px 2px at 85% 30%, #cfe8ff, transparent),
+  radial-gradient(1px 1px at 35% 85%, #fff, transparent), radial-gradient(1.5px 1.5px at 75% 10%, #fff, transparent); background-size: 300px 300px; animation: stars 40s linear infinite; }
+html.bg-lava .scene { background: #3a0010; }
+html.bg-lava .scene::before { inset: -50%; background: radial-gradient(circle at 30% 35%, #ff7a00 0, transparent 22%), radial-gradient(circle at 70% 65%, #ff2e63 0, transparent 22%), radial-gradient(circle at 50% 85%, #ffd23a 0, transparent 18%);
+  animation: lava 14s ease-in-out infinite alternate; }
+html.bg-matrix .scene { background: linear-gradient(180deg, #00ff6a22, transparent 40%), #010b05; }
+html.bg-matrix .scene::before { inset: -100% 0 0; background: repeating-linear-gradient(90deg, transparent 0 18px, #00ff6a14 18px 20px), repeating-linear-gradient(180deg, transparent 0 40px, #00ff6a10 40px 42px); animation: code 6s linear infinite; }
+html.bg-realm .scene { background: radial-gradient(circle at 50% 40%, #fff3b0, #b8860b 40%, #2a1600 80%); }
+html.bg-realm .scene::before { left: 50%; top: 40%; width: 300vmax; height: 300vmax; margin: -150vmax 0 0 -150vmax; background: repeating-conic-gradient(#f5c54233 0 10deg, transparent 10deg 20deg); animation: turn 30s linear infinite; }
+@keyframes drift { 0%, 100% { transform: translateX(-20%); } 50% { transform: translateX(20%); } }
+@keyframes stars { to { transform: translateY(300px); } }
+@keyframes lava { from { transform: translate(-12%, -10%) rotate(0deg); } to { transform: translate(12%, 10%) rotate(40deg); } }
+@keyframes code { to { transform: translateY(50%); } }
+@keyframes turn { to { transform: rotate(360deg); } }
 .rart.bgart[data-bg="bg-aurora"] { background: linear-gradient(120deg, #052e2b, #0b3d6b, #3b0a5c); }
 .rart.bgart[data-bg="bg-starfield"] { background: radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 60%, #fff, transparent), radial-gradient(1.5px 1.5px at 40% 80%, #fff, transparent), #02030d; }
 .rart.bgart[data-bg="bg-lava"] { background: radial-gradient(circle at 30% 30%, #ff7a00, transparent 45%), radial-gradient(circle at 70% 70%, #ff2e63, transparent 45%), #3a0010; }
@@ -908,3 +918,67 @@ html.bg-realm .scene { background: repeating-conic-gradient(from var(--spin, 0de
   .chatcol.in { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .game, .chatcol { transition: none !important; } }
+
+/* ---------- leaderboard banners and the big faded level ---------- */
+.rank { position: relative; isolation: isolate; overflow: hidden; min-height: 58px; }
+.banner { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.banner.on::before, .banner.on::after { content: ""; position: absolute; inset: 0;
+  -webkit-mask: linear-gradient(90deg, transparent 0%, #0006 28%, #000 62%); mask: linear-gradient(90deg, transparent 0%, #0006 28%, #000 62%); }
+.banner.on::before { background: var(--bn, transparent); }
+.banner.on::after { background-image: var(--bnemoji, none), var(--bnimg, none); background-repeat: repeat, no-repeat; background-size: 46px 40px, auto 100%; background-position: right 0 top 6px, right center;
+  -webkit-mask: linear-gradient(90deg, transparent 35%, #000 80%); mask: linear-gradient(90deg, transparent 35%, #000 80%); opacity: .95; }
+.rank.has-bn .amt b, .rank.has-bn .amt small { color: #fff; text-shadow: 0 1px 3px #000c, 0 0 8px #0008; }
+/* the level sits under the name */
+.rank .who { min-width: 0; }
+.rank .lvl { align-self: flex-start; display: inline-flex; align-items: baseline; gap: 4px; margin-top: 1px; font-size: 13px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+.rank .lvl small { font-size: 9px; letter-spacing: .2em; font-weight: 800; }
+.rank .who .lvl { text-shadow: none; }
+/* on a banner: white on a dark backing, so it reads on any banner */
+.rank.has-bn .lvl { color: #fff; padding: 1px 12px 1px 6px; border-radius: 6px; text-shadow: 0 1px 2px #000; background: linear-gradient(90deg, #000000a8 60%, #0000); }
+.rank.has-bn .lvl small { color: #ffffffd0; }
+.rank .place { position: relative; text-shadow: 0 1px 2px var(--card); }
+.rank .who b { position: relative; text-shadow: 0 1px 3px var(--card), 0 0 6px var(--card); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* animated David Store banners (the art layer moves; cheap to draw) */
+.banner.bn-drift::before { inset: 0 -40% 0 0; animation: bndrift 10s ease-in-out infinite alternate; }
+.banner.bn-flicker::before { animation: bnflicker .5s steps(2) infinite alternate; }
+.banner.bn-zap::before { animation: bnzap 2.2s steps(1) infinite; }
+.banner.bn-shine::before { background-size: 250% 100%; animation: bnshine 3s linear infinite; }
+@keyframes bndrift { to { transform: translateX(-28%); } }
+@keyframes bnflicker { to { filter: brightness(1.25) saturate(1.3); } }
+@keyframes bnzap { 0%, 100% { filter: none; } 6% { filter: brightness(2); } 8% { filter: none; } 50% { filter: brightness(1.8); } 52% { filter: none; } }
+@keyframes bnshine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .banner::before { animation: none !important; } }
+/* the banner dropdown in the leaderboard window */
+.bnrow { flex-basis: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 600; font-size: 14px; }
+.bnpick { min-height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; }
+.bnrow small { color: var(--muted); font-weight: 500; }
+
+/* ---------- store: banners, GIFs, the Seasonal tab ---------- */
+.storepick.three { grid-template-columns: repeat(3, 1fr); }
+.storepick button[data-side="seasonal"][aria-selected="true"] { background: linear-gradient(135deg, #e01b2c, #1f9d55); color: #fff; }
+.sitem.wide { grid-column: span 2; }
+.rart.bnart { width: 100%; height: 84px; display: block; background: var(--soft); isolation: isolate; }
+.rart.bnart .banner { border-radius: 14px; }
+.rart.bnart .lvl { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 40px; font-weight: 900; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--ink) 34%, transparent), transparent); }
+.rart.gifart img { width: 100%; height: 100%; object-fit: cover; }
+.sitem.seasonal { border-color: color-mix(in srgb, #e01b2c 40%, var(--line)); }
+.sitem .done.gone { color: var(--muted); font-weight: 600; }
+.season .shead { display: flex; align-items: baseline; gap: 10px; }
+.season .shead small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.cmore { grid-column: 1 / -1; margin: 2px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
+
+/* Christmas: lights around Dawn, and a snowy night behind her */
+.border-lights::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; padding: 9px; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  background: radial-gradient(circle, #ff3b3b 0 4px, transparent 5px) 0 0 / 24px 24px, radial-gradient(circle, #3ddc84 0 4px, transparent 5px) 12px 12px / 24px 24px, #1a3d1f;
+  animation: blink 1s steps(1) infinite; }
+.rart.border-lights::after { padding: 7px; }
+@keyframes blink { 50% { background: radial-gradient(circle, #ffd23a 0 4px, transparent 5px) 0 0 / 24px 24px, radial-gradient(circle, #3ad1ff 0 4px, transparent 5px) 12px 12px / 24px 24px, #1a3d1f; } }
+html.bg-snow .scene { background: linear-gradient(180deg, #0b1630, #1d3557 70%, #e8f1ff 70.5%); isolation: isolate; }
+html.bg-snow .scene::before { content: ""; position: absolute; inset: -260px 0 0; z-index: -1; pointer-events: none; will-change: transform;
+  background: radial-gradient(2px 2px at 10% 20%, #fff, transparent), radial-gradient(1.5px 1.5px at 40% 60%, #fff, transparent), radial-gradient(2.5px 2.5px at 70% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 90% 80%, #fff, transparent);
+  background-size: 160px 130px; animation: snowfall 9s linear infinite; }
+@keyframes snowfall { to { transform: translateY(260px); } }
+.rart.bgart[data-bg="bg-snow"] { background: linear-gradient(180deg, #0b1630, #1d3557 70%, #e8f1ff 70.5%); }

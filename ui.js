@@ -125,7 +125,7 @@ function startDawnClicker() {
       for (const [k, v] of [["--a", M.sky[0]], ["--b", M.sky[1]], ["--land", M.land]]) $("scene").style.setProperty(k, v);
       $("scene").style.setProperty("--glow", "transparent"); $("scene").classList.remove("powered");
     }
-    set($("stageName"), skin.id === "skin-dawnbob" ? M.name : `${M.name} (${skin.name} skin)`);
+    set($("stageName"), skin.id === "skin-dawnbob" ? M.name : skin.name);   // the look you picked, by its own name
     set($("stageOf"), "The multiverse");
     dressUp();
     set($("nextLabel"), "Discover Dawns from other universes");
@@ -151,26 +151,34 @@ function startDawnClicker() {
     trail = cur?.trail || null;
   }
   // David Store cursors leave a sparkly trail behind the mouse
+  // (kept light: a few sparks at a time, so it never gets in the way of clicking)
   let trail = null, lastSpark = 0;
+  const trailBits = [];
   addEventListener("pointermove", ev => {
     if (!trail || ev.pointerType !== "mouse" || calmMotion.matches || !C.s.dawnos.won) return;
-    const t = performance.now(); if (t - lastSpark < 28) return; lastSpark = t;
-    const p = h("i", { class: "spark", "aria-hidden": "true" });
-    Object.assign(p.style, { left: ev.clientX + "px", top: ev.clientY + "px", background: trail[Math.floor(Math.random() * trail.length)] });
+    const t = performance.now(); if (t - lastSpark < 45) return; lastSpark = t;
+    const p = trailBits.length >= 14 ? trailBits.shift() : h("i", { class: "spark", "aria-hidden": "true" });   // reuse old sparks
+    p.getAnimations().forEach(a => a.cancel());
+    const c = trail[Math.floor(Math.random() * trail.length)];
+    Object.assign(p.style, { left: ev.clientX + "px", top: ev.clientY + "px", background: `radial-gradient(circle, #fff 0 20%, ${c} 35%, transparent 72%)` });
     p.style.setProperty("--dx", (Math.random() * 24 - 12) + "px"); p.style.setProperty("--dy", (Math.random() * 18 + 6) + "px");
-    document.body.append(p); setTimeout(() => p.remove(), 700);
+    if (!p.isConnected) document.body.append(p);
+    p.style.animation = "none"; void p.offsetWidth; p.style.animation = "";
+    trailBits.push(p);
   }, { passive: true });
   // what flies out of Dawn when you click her (the equipped click effect)
   function clickFx(x, y) {
     const fx = C.s.dawnos.won && COSMETICS.get(C.s.look.equip.fx);
     if (!fx?.glyphs || calmMotion.matches) return;
-    for (let i = 0; i < 7; i++) {
+    const pad = $("pad"), alive = pad.querySelectorAll(".cfx");
+    for (let i = 0; i < alive.length - 24; i++) alive[i].remove();   // fast clicking: never more than about 30 pieces at once
+    for (let i = 0; i < 5; i++) {
       const p = h("span", { class: "cfx", "aria-hidden": "true" }, fx.glyphs[i % fx.glyphs.length]);
       const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 60;
       Object.assign(p.style, { left: x + "px", top: y + "px", color: fx.colors[i % fx.colors.length] });
       p.style.setProperty("--dx", Math.cos(a) * d + "px"); p.style.setProperty("--dy", Math.sin(a) * d - 30 + "px");
       p.style.setProperty("--r", (Math.random() * 360 - 180) + "deg"); p.style.setProperty("--s", .7 + Math.random() * .8);
-      $("pad").append(p); setTimeout(() => p.remove(), 900);
+      pad.append(p); setTimeout(() => p.remove(), 800);
     }
   }
   function drawKu() {
@@ -266,6 +274,8 @@ function startDawnClicker() {
     const el = h("span", { class: "pop", "aria-hidden": "true" }, "+" + fmt(n));
     el.style.left = (real ? e.clientX - box.left : box.width / 2) + "px";
     el.style.top = (real ? e.clientY - box.top - 20 : box.height / 2) + "px";
+    const pops = $("pad").querySelectorAll(".pop");
+    for (let i = 0; i < pops.length - 12; i++) pops[i].remove();
     $("pad").append(el);
     clickFx(real ? e.clientX - box.left : box.width / 2, real ? e.clientY - box.top : box.height / 2);
     setTimeout(() => el.remove(), 800);
@@ -431,24 +441,38 @@ function startDawnClicker() {
     else if (c.kind === "border") { box.classList.add("borderart", c.id); box.append(photo({ image: G.multiverse.image, name: "" })); }
     else if (c.kind === "fx") box.append(h("b", { class: "fxart", style: `color:${c.colors?.[0] || "#fff"}` }, c.glyphs ? c.glyphs.join("") : "+1"));
     else if (c.kind === "bg") { box.classList.add("bgart"); box.dataset.bg = c.id; }
+    else if (c.kind === "banner") { box.classList.add("bnart"); box.append(banner(c.id, h("b", { class: "lvl" }, "99"))); }
+    else if (c.kind === "gif") { box.classList.add("gifart"); box.append(h("img", { src: `images/gifs/${c.gif}.gif`, alt: "", loading: "lazy" })); }
     else if (c.kind === "cursor") { box.classList.add("curart"); box.append(c.svg ? h("img", { src: "data:image/svg+xml," + encodeURIComponent(c.svg), alt: "" }) : h("b", null, "↖")); }
     else if (c.kind === "music") { box.classList.add("musicart"); box.append(h("b", null, "♫")); }
     return box;
   }
+  // A leaderboard banner: the art on the right, fading across the whole row (used in the store and on the leaderboard)
+  function banner(id, ...kids) {
+    const c = COSMETICS.get(id);
+    const el = h("span", { class: "banner" + (c?.anim ? " bn-" + c.anim : "") + (c && c.id !== "banner-none" ? " on" : ""), "aria-hidden": "true" });
+    if (c?.bg) el.style.setProperty("--bn", c.bg);
+    if (c?.emoji) el.style.setProperty("--bnemoji", `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='46' height='40'><text x='4' y='28' font-size='22'>${c.emoji}</text></svg>`)}")`);
+    if (c?.img) el.style.setProperty("--bnimg", `url("${c.img}")`);
+    el.append(...kids);
+    return el;
+  }
   function storeView() {
-    const S = G.store, pick = h("div", { class: "storepick", role: "tablist" }), body = h("div", { class: "storebody" });
+    const S = G.store, pick = h("div", { class: "storepick three", role: "tablist" }), body = h("div", { class: "storebody" });
     let side = "shop", key = "", preview = null;
-    const sides = [["shop", S.shop, G.currency], ["david", S.david, D.dust.name]];
+    const sides = [["shop", S.shop], ["david", S.david], ["seasonal", S.seasonal]];
     for (const [id, label] of sides) pick.append(h("button", { role: "tab", "data-side": id, onclick: () => { side = id; key = ""; } }, label));
     function card(c) {
       const owned = C.owns(c.id), on = C.s.look.equip[c.kind] === c.id, p = C.priceOf(c), can = C.canBuyLook(c.id);
-      const btn = on ? h("span", { class: "done" }, "Equipped")
+      const btn = c.kind === "gif" && (owned || c.free) ? h("span", { class: "done" }, "In Your Chat")
+        : !owned && !COSMETICS.inSeason(c) ? h("span", { class: "done gone" }, "Out of Season")
+        : on ? h("span", { class: "done" }, "Equipped")
         : owned ? h("button", { onclick: () => { C.equip(c.id); save(); draw(); } }, "Equip")
         : h("button", { class: can ? "main" : "", "aria-disabled": !can, onclick: () => {
             if (!C.buyLook(c.id)) return C.say(`Not enough ${p.cur === "dust" ? D.dust.name : G.currency}`);
             Music.sfx("slot", 3); C.say(`You got ${c.name}!`); save(); draw();
           } }, c.free ? "Free" : `${fmt(p.n)} ${p.cur === "dust" ? D.dust.name : G.currency}`);
-      const el = h("div", { class: "sitem" + (on ? " on" : "") + (c.david ? " david" : "") }, itemArt(c), h("b", null, c.name), btn);
+      const el = h("div", { class: "sitem" + (on ? " on" : "") + (c.david ? " david" : "") + (c.season ? " seasonal" : "") + (c.kind === "banner" ? " wide" : "") }, itemArt(c), h("b", null, c.name), btn);
       if (c.kind === "music") el.querySelector(".rart").onclick = () => listen(c);
       return el;
     }
@@ -463,12 +487,21 @@ function startDawnClicker() {
       if (k === key) return;
       key = k;
       for (const b of pick.children) b.setAttribute("aria-selected", b.dataset.side === side);
-      const david = side === "david";
-      const intro = david ? `Exclusive animated items, paid in ${D.dust.name}. You have ${fmt(C.s.product)}.` : `Change Dawn's look, the frame around her, the background of her pane and the music, paid in ${G.currency}. You have ${fmt(C.s.points)}.`;
-      body.replaceChildren(h("p", { class: "storeintro" }, plain(intro)), ...Object.entries(COSMETICS.kinds).map(([kind, label]) => {
-        const items = COSMETICS.list.filter(c => c.kind === kind && !!c.david === david && (david || true));
-        return items.length ? h("section", null, h("h3", null, label), h("div", { class: "lgrid" }, ...items.map(card))) : null;
-      }).filter(Boolean));
+      const david = side === "david", seasonal = side === "seasonal";
+      const grid = (label, items) => items.length ? h("section", null, h("h3", null, label), h("div", { class: "lgrid" }, ...items.map(card))) : null;
+      const byKind = list => Object.entries(COSMETICS.kinds).map(([kind, label]) => grid(label, list.filter(c => c.kind === kind))).filter(Boolean);
+      if (seasonal) {
+        // what's on right now (by today's date), then anything you bought in an earlier season
+        const now = COSMETICS.seasonsNow();
+        const until = s => new Date(2000, s.to[0] - 1, s.to[1]).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+        const past = COSMETICS.list.filter(c => c.season && C.owns(c.id) && !now.some(s => s.id === c.season));
+        body.replaceChildren(h("p", { class: "storeintro" }, plain(`Items for the season and holidays, paid in ${G.currency}. They're only sold while it's that time of year, but you keep them. You have ${fmt(C.s.points)}.`)),
+          ...now.map(s => { const items = COSMETICS.list.filter(c => c.season === s.id); return items.length ? h("section", { class: "season" }, h("h3", { class: "shead" }, s.name, h("small", null, plain(`Until ${until(s)}`))), h("div", { class: "lgrid" }, ...items.map(card))) : null; }).filter(Boolean),
+          grid("From Past Seasons", past) || "");
+        return;
+      }
+      const intro = david ? `Exclusive animated items, paid in ${D.dust.name}. You have ${fmt(C.s.product)}.` : `Change Dawn's look, the frame around her, the background of her pane, your leaderboard banner, chat GIFs and the music, paid in ${G.currency}. You have ${fmt(C.s.points)}.`;
+      body.replaceChildren(h("p", { class: "storeintro" }, plain(intro)), ...byKind(COSMETICS.list.filter(c => !c.season && !!c.david === david)));
     }];
   }
 
@@ -958,7 +991,7 @@ function startDawnClicker() {
   async function sendScore(name = me.name, force = false) {
     if (stopped) return;   // this tab stepped aside
     if (!lbOn || !name) return {};
-    const body = { token: me.token, name, level: C.s.level, dawns: Math.floor(C.s.points) }, key = JSON.stringify(body);
+    const body = { token: me.token, name, level: C.s.level, dawns: Math.floor(C.s.points), banner: myBanner() }, key = JSON.stringify(body);
     if (!force && key === lastSent) return {};
     try {
       // Sent as plain text so the browser doesn't need to ask the server first.
@@ -978,11 +1011,25 @@ function startDawnClicker() {
   }
   const drawBoardBtn = () => set($("boardBtn"), myRank && me.name ? `Leaderboard #${myRank}` : "Leaderboard");
 
+  const myBanner = () => C.s.dawnos.won && COSMETICS.get(C.s.look.equip.banner) ? C.s.look.equip.banner : "banner-none";
+  // Each row: the player's banner behind it, with their level big and faded on the left
   function row(p, mine) {
-    return h("li", { class: `rank${mine ? " me" : ""}${p.rank <= 3 ? " top" + p.rank : ""}` },
+    const lvl = Number(p.level).toLocaleString("en-US"), bn = COSMETICS.get(p.banner)?.kind === "banner" ? p.banner : "banner-none";
+    return h("li", { class: `rank${mine ? " me" : ""}${p.rank <= 3 ? " top" + p.rank : ""}${bn !== "banner-none" ? " has-bn" : ""}` },
+      banner(bn),
       h("span", { class: "place" }, `#${p.rank}`),
-      h("span", { class: "who" }, h("b", null, raw(p.name)), h("small", null, `Level ${Number(p.level).toLocaleString("en-US")}`)),
+      h("span", { class: "who" }, h("b", null, raw(p.name)),
+        h("b", { class: "lvl", "aria-label": `Level ${lvl}` }, h("small", null, "LVL"), lvl)),
       h("span", { class: "amt" }, h("b", null, fmt(p.dawns)), h("small", null, G.currency)));
+  }
+  // the banner dropdown in the leaderboard window: the banners you own
+  function bannerPick() {
+    const owned = COSMETICS.list.filter(c => c.kind === "banner" && (c.free || C.owns(c.id)));
+    const sel = h("select", { class: "bnpick", "aria-label": "Your leaderboard banner", onchange: async () => {
+      C.equip(sel.value); save(); drawBoard(); await sendScore(me.name, true); loadBoard();
+    } }, owned.map(c => { const o = h("option", { value: c.id }, plain(c.name)); if (c.id === myBanner()) o.selected = true; return o; }));
+    return h("label", { class: "bnrow" }, h("span", null, "Banner"), sel,
+      owned.length < 2 ? h("small", null, plain(C.s.dawnos.won ? "Buy more in the Store" : "Banners are in the Store, after Dawnos")) : "");
   }
   function drawBoard() {
     const el = $("board");
@@ -1008,11 +1055,12 @@ function startDawnClicker() {
     } else {
       you = h("div", { class: "you" },
         h("span", null, "Playing as ", h("b", null, raw(me.name)), myRank ? ` · #${myRank}` : ""),
-        h("button", { class: "link", type: "button", onclick: () => { editing = true; drawBoard(); } }, "Change Name"));
+        h("button", { class: "link", type: "button", onclick: () => { editing = true; drawBoard(); } }, "Change Name"),
+        bannerPick());
     }
     const list = board.players.map(p => row(p, me.name && p.name.toLowerCase() === me.name.toLowerCase()));
     if (me.name && myRank > board.players.length && board.players.length)
-      list.push(h("li", { class: "gap", "aria-hidden": "true" }, "⋯"), row({ rank: myRank, name: me.name, level: C.s.level, dawns: Math.floor(C.s.points) }, true));
+      list.push(h("li", { class: "gap", "aria-hidden": "true" }, "⋯"), row({ rank: myRank, name: me.name, level: C.s.level, dawns: Math.floor(C.s.points), banner: myBanner() }, true));
     const note = lbState === "offline" ? "The leaderboard is offline right now. Your game still saves."
       : lbState === "loading" ? "Loading…" : !board.players.length ? "No one is on the leaderboard yet. Be the first!"
       : `${board.total} player${board.total === 1 ? "" : "s"}`;
