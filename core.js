@@ -2,7 +2,7 @@
 "use strict";
 const Core = (() => {
   const G = GAME, D = G.dawnku, X = G.dawnos, B = G.balls, M = G.multiverse, C = { say() {}, onForm() {}, onTakeover() {}, onAura() {}, onDawnos() {}, onStone() {}, onSnap() {}, fighting: false, G };   // ui.js fills these in
-  const LOOKS = ["skin", "style", "border", "fx", "bg", "music"];   // the store's slots
+  const LOOKS = ["skin", "style", "border", "fx", "bg", "cursor", "music"];   // the store's slots
   const num = v => typeof v === "number" && isFinite(v) && v >= 0 ? v : 0;
   let s, rate = {};
 

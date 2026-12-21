@@ -52,7 +52,7 @@ small { font-size: 13px; }
 .trophy::before, .shopbtn::before { flex-shrink: 0; }
 /* small phones: the Store and Leaderboard buttons show just their icons */
 @media (max-width: 380px) { .brand { gap: 8px; font-size: 15px !important; } .brand .mark { width: 24px !important; height: 24px !important; } }
-@media (max-width: 520px) { .top .btns { gap: 6px; } .top { gap: 8px !important; } .top .trophy { width: 42px; padding: 0 !important; justify-content: center; font-size: 0; gap: 0; } .top .trophy::before { width: 20px; height: 20px; } .shopbtn { width: 42px; padding: 0 !important; justify-content: center; } .shopbtn span { display: none; } .shopbtn::before { width: 20px; height: 20px; } }
+@media (max-width: 520px) { .top .btns { gap: 5px; } .top { gap: 8px !important; } .top .trophy { width: 42px; padding: 0 !important; justify-content: center; font-size: 0; gap: 0; } .top .trophy::before { width: 20px; height: 20px; } .shopbtn { width: 42px; padding: 0 !important; justify-content: center; } .shopbtn span { display: none; } .shopbtn::before { width: 20px; height: 20px; } }
 .shopbtn[aria-pressed="true"] { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, var(--card)); }
 
 /* ---------- the top bar ---------- */
@@ -758,6 +758,17 @@ html.bg-galaxy .scene { background: radial-gradient(1.5px 1.5px at 20% 30%, #fff
 .sitem.david .rart.musicart { background: linear-gradient(135deg, #f5c84a, #b35c00); }
 .rart.borderart > .photo { position: absolute; inset: 9px; border-radius: 9px; }
 
+/* ---------- cursors ---------- */
+html.cursored, html.cursored * { cursor: var(--cur) !important; }
+.spark { position: fixed; z-index: 9999; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 8px currentColor, 0 0 4px #fff; animation: spark .7s ease-out forwards; }
+@keyframes spark { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+.rart.curart { background: linear-gradient(135deg, #2a3550, #151a28); }
+.rart.curart img { width: 56px; height: 56px; image-rendering: auto; }
+.rart.curart b { font-size: 38px; color: #fff; }
+.sitem.david .rart.curart { background: linear-gradient(135deg, #3b2a08, #151a28); }
+.sitem .rart.curart:hover { cursor: inherit; }
+
 /* ---------- borders around Dawn's picture ---------- */
 .clicker[class*="border-"] { box-shadow: none; }
 .border-silver { box-shadow: 0 0 0 6px #d9dde3, 0 0 0 8px #8f96a3 !important; }
@@ -826,3 +837,46 @@ html.bg-realm .scene { background: repeating-conic-gradient(from var(--spin, 0de
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 .game.jelly { animation: jelly .8s ease-in-out 4; }
 @keyframes jelly { 0%, 100% { transform: none; } 25% { transform: scale(1.03, .97) skewX(1.5deg); } 50% { transform: scale(.97, 1.03) skewX(-1.5deg); } 75% { transform: scale(1.02, .98); } }
+
+/* ---------- voice chat ---------- */
+.voicebtn { position: relative; }
+.voicebtn .vdot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 2px var(--card); display: none; }
+.voicebtn.live { border-color: #3ddc84; color: #3ddc84; }
+.voicebtn.live .vdot { display: block; }
+.voicebtn.live.muted { border-color: #ff5d5d; color: #ff5d5d; }
+.voicebtn.live.muted .vdot { background: #ff5d5d; }
+.voicebtn.talk { box-shadow: 0 0 0 3px #3ddc8466; }
+.voice { width: min(420px, calc(100vw - 24px)); display: grid; gap: 12px; }
+.voice[open] { display: grid; }
+.voice .vhead { display: flex; align-items: center; justify-content: space-between; }
+.voice .vhead h2 { margin: 0; display: flex; align-items: center; gap: 10px; }
+.voice .vhead h2::before { content: ""; width: 24px; height: 24px; background: #3ddc84;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a8 8 0 0 0-8 8v6a3 3 0 0 0 3 3h1v-7H6v-2a6 6 0 0 1 12 0v2h-2v7h1a3 3 0 0 0 3-3v-6a8 8 0 0 0-8-8z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a8 8 0 0 0-8 8v6a3 3 0 0 0 3 3h1v-7H6v-2a6 6 0 0 1 12 0v2h-2v7h1a3 3 0 0 0 3-3v-6a8 8 0 0 0-8-8z'/%3E%3C/svg%3E") center/contain no-repeat; }
+.voice .x { width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--soft); font-size: 22px; line-height: 1; color: var(--muted); }
+.voice input { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font: inherit; font-size: 16px; box-sizing: border-box; }
+.voice .vlabel { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: -6px; }
+.voice .vrow button, .voice .vjoin button { min-height: 44px; border-radius: 12px; font-weight: 700; width: 100%; }
+.voice .vjoin { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.voice .vjoin input { text-transform: uppercase; letter-spacing: .3em; font-weight: 800; text-align: center; }
+.voice .vjoin button { width: auto; padding: 0 22px; }
+.voice .vor { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+.voice .vor::before, .voice .vor::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.voice .verr { color: #ff7a7a; font-weight: 600; }
+.voice .vnote { font-size: 13px; }
+.voice .vcode { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 14px 16px; border-radius: 16px; background: var(--soft); }
+.voice .vcode small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.voice .vcode b { font-size: 34px; letter-spacing: .25em; font-weight: 800; }
+.voice .vcopy { min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-weight: 600; }
+.voice .vlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 260px; overflow: auto; }
+.voice .vlist li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--soft); }
+.voice .vlist li b { flex: 1; }
+.voice .vlist small { color: var(--muted); font-size: 12px; }
+.voice .vlist li.wait { opacity: .6; }
+.voice .vring { width: 14px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 25%, transparent); transition: background .1s, box-shadow .1s; }
+.voice li.talk .vring { background: #3ddc84; box-shadow: 0 0 0 4px #3ddc8444; }
+.voice li.off .vring { background: #ff5d5d; }
+.voice .row { margin-top: 4px; display: flex; gap: 8px; }
+.voice .danger { color: #ff7a7a; }
+/* small phones: with five buttons in the top bar, show just the logo (the name is still read out) */
+@media (max-width: 430px) { .brand #title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }

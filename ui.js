@@ -145,7 +145,21 @@ function startDawnClicker() {
     if (e.style !== "style-none") clicker.classList.add(e.style);
     if (e.border !== "border-none") clicker.classList.add(e.border);
     if (e.bg !== "bg-none") root.classList.add(e.bg);
+    const cur = COSMETICS.get(e.cursor);
+    root.classList.toggle("cursored", !!cur?.svg);
+    if (cur?.svg) root.style.setProperty("--cur", `url("data:image/svg+xml,${encodeURIComponent(cur.svg)}") ${cur.hot[0]} ${cur.hot[1]}, auto`);
+    trail = cur?.trail || null;
   }
+  // David Store cursors leave a sparkly trail behind the mouse
+  let trail = null, lastSpark = 0;
+  addEventListener("pointermove", ev => {
+    if (!trail || ev.pointerType !== "mouse" || calmMotion.matches || !C.s.dawnos.won) return;
+    const t = performance.now(); if (t - lastSpark < 28) return; lastSpark = t;
+    const p = h("i", { class: "spark", "aria-hidden": "true" });
+    Object.assign(p.style, { left: ev.clientX + "px", top: ev.clientY + "px", background: trail[Math.floor(Math.random() * trail.length)] });
+    p.style.setProperty("--dx", (Math.random() * 24 - 12) + "px"); p.style.setProperty("--dy", (Math.random() * 18 + 6) + "px");
+    document.body.append(p); setTimeout(() => p.remove(), 700);
+  }, { passive: true });
   // what flies out of Dawn when you click her (the equipped click effect)
   function clickFx(x, y) {
     const fx = C.s.dawnos.won && COSMETICS.get(C.s.look.equip.fx);
@@ -417,6 +431,7 @@ function startDawnClicker() {
     else if (c.kind === "border") { box.classList.add("borderart", c.id); box.append(photo({ image: G.multiverse.image, name: "" })); }
     else if (c.kind === "fx") box.append(h("b", { class: "fxart", style: `color:${c.colors?.[0] || "#fff"}` }, c.glyphs ? c.glyphs.join("") : "+1"));
     else if (c.kind === "bg") { box.classList.add("bgart"); box.dataset.bg = c.id; }
+    else if (c.kind === "cursor") { box.classList.add("curart"); box.append(c.svg ? h("img", { src: "data:image/svg+xml," + encodeURIComponent(c.svg), alt: "" }) : h("b", null, "↖")); }
     else if (c.kind === "music") { box.classList.add("musicart"); box.append(h("b", null, "♫")); }
     return box;
   }
