@@ -528,15 +528,22 @@ function startDawnClicker() {
     const top = h("div", { class: "storetop" }), body = h("div", { class: "storebody" });
     let kind = "all", key = "";
     const slots = KINDS.filter(([k]) => k !== "gif");
+    // the same picture tiles as the Store: tap to put it on, tap again to take it off
     function card(c) {
-      const on = C.s.look.equip[c.kind] === c.id, plainOne = c.id === C.plainLook(c.kind);
-      const btn = c.kind === "gif" ? h("span", { class: "owned" }, "In Your Chat")
-        : on && plainOne ? h("span", { class: "owned on" }, "Equipped")
-        : on ? h("button", { class: "unequip", title: "Take it off", onclick: () => { C.unequip(c.kind); lookChanged(c); } }, h("span", null, "Equipped"), h("b", null, "Unequip"))
-        : h("button", { class: "main", onclick: () => { C.equip(c.id); lookChanged(c); } }, "Equip");
-      const el = h("div", { class: "sitem" + (on ? " on" : "") + (c.david ? " david" : "") + (c.season ? " seasonal" : "") + (c.kind === "banner" ? " wide" : "") }, itemArt(c), h("b", null, c.name), btn);
-      if (c.kind === "music") el.querySelector(".rart").onclick = () => listen(c);
-      return el;
+      const gif = c.kind === "gif", on = !gif && C.s.look.equip[c.kind] === c.id, plainOne = c.id === C.plainLook(c.kind);
+      const state = gif ? h("span", { class: "lstate" }, "In Your Chat")
+        : on ? h("span", { class: "lstate on" }, h("span", null, "✓ Equipped"), plainOne ? "" : h("b", null, "Unequip"))
+        : h("span", { class: "lstate off" }, "Equip");
+      const tile = h("button", { type: "button", class: "tile lk" + (on ? " on" : "") + (on && !plainOne ? " canoff" : "") + (c.kind === "banner" ? " wide" : "") + (gif ? " gifonly" : ""),
+        "aria-pressed": gif ? null : on, "aria-label": `${c.name}${gif ? ", in your chat" : on ? ", equipped" : ""}`,
+        title: gif ? "Send it from the chat" : on ? (plainOne ? "Equipped" : "Tap to take it off") : "Tap to put it on",
+        onclick: () => {
+          if (gif || (on && plainOne)) return;
+          if (on) C.unequip(c.kind); else C.equip(c.id);
+          lookChanged(c);
+        } }, itemArt(c), on ? h("i", { class: "lcheck", "aria-hidden": "true" }, "✓") : "", h("span", { class: "strip" }, h("b", null, c.name), state));
+      if (c.kind !== "music") return tile;
+      return h("div", { class: "tilewrap" }, tile, h("button", { type: "button", class: "tplay", "aria-label": `Play ${c.name}`, title: "Hear it", onclick: () => listen(c) }, "▶"));
     }
     return [[top, body], () => {
       const k = [kind, C.s.look.owned.length, JSON.stringify(C.s.look.equip)].join("|");
@@ -553,12 +560,12 @@ function startDawnClicker() {
       const bought = C.s.look.owned.filter(id => !COSMETICS.get(id)?.free).length;
       top.replaceChildren(
         h("div", { class: "shophead" }, h("h2", null, "Locker"), h("small", { class: "lcount" }, plain(`${bought} item${bought === 1 ? "" : "s"} bought`))),
-        h("p", { class: "storeintro" }, plain("Put on what you own. You can wear one of each kind at a time.")),
-        h("h3", { class: "wtitle" }, "Wearing Now"), wearing,
+        h("div", { class: "wearbox" }, h("h3", { class: "wtitle" }, "Wearing Now", h("small", null, plain("one of each kind"))), wearing),
         chips(new Set(mine.map(c => c.kind)), kind, k2 => { kind = k2; key = ""; draw(); }));
       const shown = mine.filter(c => kind === "all" || c.kind === kind);
       body.replaceChildren(...KINDS.map(([k2, label]) => section(label, shown.filter(c => c.kind === k2), card)).filter(Boolean),
         bought ? "" : h("p", { class: "storeintro" }, plain("You haven't bought anything yet. Find things to wear in the Store.")));
+      for (const g of body.querySelectorAll(".lgrid")) g.classList.add("tiles");
     }];
   }
 

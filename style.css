@@ -1100,3 +1100,36 @@ html.bg-snow .scene::before { content: ""; position: absolute; inset: -260px 0 0
 .tile:focus-visible, .tplay:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 520px) { .lgrid.tiles { grid-template-columns: repeat(2, 1fr); } }
 .tile .owned { color: #3ddc84; font-weight: 800; } .tile .owned::before { content: "✓ "; } .tile .owned.gone::before { content: ""; }
+
+/* ---------- Locker ---------- */
+.wearbox { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: var(--soft); border: 1px solid var(--line); }
+.wtitle { display: flex; align-items: baseline; gap: 8px; }
+.wtitle small { font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--muted); opacity: .8; }
+.wearing { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.wslot { background: var(--card); padding: 7px 4px 6px; gap: 2px; }
+.wslot .rart, .wslot .rart.bnart { width: 100%; height: auto; aspect-ratio: 1.6; border-radius: 10px; }
+.wslot .rart > .photo, .wslot .rart > img { border-radius: 10px; }
+.wslot .rart.borderart > .photo { inset: 6px; border-radius: 8px; }
+.wslot .rart .fxart { font-size: 20px; } .wslot .rart.musicart b { font-size: 22px; } .wslot .rart > svg, .wslot .rart img.icon { width: 50%; height: 50%; }
+.wslot .rart.curart img { width: 44%; height: 70%; object-fit: contain; }
+.wslot .rart.bnart .banner { border-radius: 10px; }
+.wslot small { font-size: 9px; }
+.wslot b { font-size: 11px; }
+.tile.lk { border-color: var(--line); }
+.tile.lk.on { border-color: #3ddc84; box-shadow: 0 0 0 1px #3ddc8466; }
+.tile.lk:not(.on) > .rart { filter: brightness(.85); }
+.tile.lk .lcheck { position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #3ddc84; color: #06240f; font-style: normal; font-weight: 900; font-size: 13px; box-shadow: 0 2px 6px #0006; }
+.tile .lstate { display: grid; font-size: 13px; font-weight: 800; color: #ffffffd8; }
+.tile .lstate > * { grid-area: 1 / 1; transition: opacity .15s; }
+.tile .lstate.on { color: #3ddc84; }
+.tile .lstate.on b { opacity: 0; color: #ff8a8a; }
+.tile .lstate.off { color: var(--accent); }
+@media (hover: hover) {
+  .tile.lk:not(.on):not(.gifonly):hover { transform: translateY(-3px); border-color: var(--accent); }
+  .tile.lk:not(.on):hover > .rart { filter: none; }
+  .tile.lk.canoff:hover { border-color: #ff8a8a; box-shadow: none; }
+  .tile.lk.canoff:hover .lstate.on span { opacity: 0; } .tile.lk.canoff:hover .lstate.on b { opacity: 1; }
+}
+.tile.lk.gifonly { cursor: default; }
+@media (max-width: 520px) { .wslot b { font-size: 10px; } .wslot small { font-size: 8px; } .wearbox { padding: 8px; } }
+.wslot .rart.borderart { transform: scale(.84); } .wslot .rart.border-rainbow { transform: scale(.74); } .wslot { overflow: hidden; }
