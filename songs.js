@@ -173,6 +173,19 @@ GAME.songs = {
     drums: ["kkshkksh", "kkshkkss"],
   },
 
+  "Soldier Dawn": {
+    tempo: 184, lead: "sawtooth", bass: "square",
+    notes: [
+      "E5 . E5 G5 . E5 B5 .", "A5 G5 F#5 . E5 . D5 E5", "E5 . E5 G5 . A5 B5 .", "C6 . B5 A5 B5 - - .",
+      "G5 . G5 A5 . G5 F#5 .", "E5 . D5 E5 F#5 . B4 .", "E5 G5 B5 E6 D6 B5 A5 F#5", "E5 - - - E4 . B4 .",
+    ],
+    bassNotes: [
+      "E2 E2 E3 E2 E2 E3 E2 E3", "D2 D2 D3 D2 D2 D3 D2 D3", "C2 C2 C3 C2 C2 C3 C2 C3", "B1 B1 B2 B1 B1 B2 B1 B2",
+      "E2 E2 E3 E2 E2 E3 E2 E3", "C2 C2 C3 C2 D2 D2 D3 D2", "C2 C2 C3 C2 B1 B1 B2 B1", "E2 E2 E3 E2 E2 E3 E2 E3",
+    ],
+    drums: ["kkskkhsk", "kkskksss"],
+  },
+
   "Temu Dawn": {
     tempo: 168, lead: "square", bass: "sawtooth",
     notes: [

@@ -27,7 +27,7 @@ const Dust = (() => {
     const whole = el === document.body ? { x: scrollX, y: scrollY, width: innerWidth, height: innerHeight } : {};
     return shoot(el, {
       scale: 1, ...whole, backgroundColor: bg === "rgba(0, 0, 0, 0)" ? "#07030b" : bg,
-      logging: false, useCORS: true, ignoreElements: el => el.id === "dustfx" || el.id === "toasts" || el.id === "stonefx" || el.id === "gauntletfx",
+      logging: false, useCORS: true, ignoreElements: el => el.id === "dustfx" || el.id === "versefx" || el.id === "toasts" || el.id === "stonefx" || el.id === "gauntletfx",
     });
   }
 

@@ -740,7 +740,11 @@ html.bg-galaxy .scene { background: radial-gradient(1.5px 1.5px at 20% 30%, #fff
 /* ---------- Store tab ---------- */
 .storepick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: var(--soft); }
 .storepick button { min-height: 44px; border: 0; background: none; font-weight: 700; }
-.storepick button[aria-selected="true"] { background: var(--card); box-shadow: 0 2px 8px #0003; }
+.storepick button { position: relative; border-radius: 10px; color: var(--muted); transition: background .2s, color .2s, box-shadow .2s; }
+.storepick button:hover { color: var(--ink); }
+/* the shop you're in: filled in, with a bar under it */
+.storepick button[aria-selected="true"] { background: var(--accent); color: var(--on-accent, #15171c); box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent); }
+.storepick button[aria-selected="true"]::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: -6px; height: 3px; border-radius: 3px; background: currentColor; opacity: 0; }
 .storepick button[data-side="david"][aria-selected="true"] { background: linear-gradient(135deg, #f5c84a, #e07b1a); color: #2a1600; }
 .storeintro { margin: 4px 0 0; color: var(--muted); }
 .storebody section { margin-top: 12px; }
@@ -1008,7 +1012,7 @@ html.bg-snow .scene::before { content: ""; position: absolute; inset: -260px 0 0
   .tgroup .shopbtn { width: 38px !important; } .tsep { display: none; } .tgroup { padding: 2px; gap: 2px; } }
 
 /* ---------- Store and Locker pages ---------- */
-.storetop { display: grid; gap: 12px; padding-bottom: 10px; position: sticky; top: 0; z-index: 2; background: var(--card); }
+.storetop { display: grid; gap: 12px; padding-bottom: 10px; }   /* scrolls with everything else in the pane */
 .shophead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .shophead h2 { margin: 0; font-size: 22px; }
 .wallet { display: flex; gap: 8px; }
@@ -1038,7 +1042,6 @@ html.bg-snow .scene::before { content: ""; position: absolute; inset: -260px 0 0
 .wslot small { font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 .wslot b { font-size: 12px; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chips { -webkit-mask: linear-gradient(90deg, #000 88%, transparent); mask: linear-gradient(90deg, #000 88%, transparent); padding-right: 30px; }
-@media (max-width: 760px) { .storetop { position: static; } }
 
 /* buy buttons: one clean line, a coin and the price (the coin says which money: Dawns gold, David Dust orange) */
 .sitem button.buy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 34px; padding: 0 8px; border-radius: 999px; overflow: hidden;
@@ -1133,3 +1136,352 @@ html.bg-snow .scene::before { content: ""; position: absolute; inset: -260px 0 0
 .tile.lk.gifonly { cursor: default; }
 @media (max-width: 520px) { .wslot b { font-size: 10px; } .wslot small { font-size: 8px; } .wearbox { padding: 8px; } }
 .wslot .rart.borderart { transform: scale(.84); } .wslot .rart.border-rainbow { transform: scale(.74); } .wslot { overflow: hidden; }
+/* Store and Locker: the whole pane scrolls as one (tabs, header and items), so nothing slides under the buttons */
+.panel.whole { overflow-y: auto; overscroll-behavior: contain; }
+.panel.whole > .view { flex: none; overflow: visible; min-height: auto; }
+
+/* ====================== THE DAWNVERSE ====================== */
+/* Compound D: a blue serum drop */
+.cdicon { width: 18px; height: 22px; flex: none; display: inline-block; background: radial-gradient(circle at 40% 65%, #c8f4ff 0 12%, #3ad1ff 35%, #0b6fd6 80%);
+  clip-path: path("M9 0 C9 0 0 10 0 15 A9 9 0 0 0 18 15 C18 10 9 0 9 0 Z"); filter: drop-shadow(0 0 4px #3ad1ff88); }
+.cdicon.small { width: 13px; height: 16px; clip-path: path("M6.5 0 C6.5 0 0 7.3 0 10.9 A6.5 6.5 0 0 0 13 10.9 C13 7.3 6.5 0 6.5 0 Z"); }
+.product.cdline { margin-top: 8px; padding-top: 8px; }
+.product.cdline b { color: #6fe0ff; }
+/* the Stage Up button in the "next" box */
+.stageup { margin-top: 8px; width: 100%; min-height: 34px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--line); background: transparent; color: var(--muted); font-weight: 700; font-size: 12px; line-height: 1.2; }
+.stageup.ready { border-color: var(--accent); background: var(--accent); color: var(--on-accent, #15171c); box-shadow: 0 0 0 0 var(--accent); animation: stagepulse 1.6s ease-out infinite; }
+.stageup[hidden] { display: none; }
+@keyframes stagepulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+
+/* My Dawns: picture tiles with a level, ability, XP bar and buttons */
+.mydawns { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important; }
+.tile.mine { aspect-ratio: .78; cursor: default; }
+.tile.mine > .rart { bottom: 34%; height: auto; }
+.tile.mine .strip { padding-top: 34px; gap: 4px; background: linear-gradient(180deg, transparent 0%, #000000c0 22%, #000000ee 100%); }
+.tile.mine.on { border-color: #3ddc84; box-shadow: 0 0 0 1px #3ddc8466; }
+.tile.mine.locked { opacity: .55; } .tile.mine.locked > .rart { bottom: 0; display: grid; place-items: center; } .tile.mine.locked > .rart svg { width: 40%; height: 40%; color: var(--muted); }
+.mlv { position: absolute; top: 8px; right: 8px; padding: 3px 9px; border-radius: 999px; background: #000b; color: #fff; font-weight: 800; font-size: 12px; }
+.mab { font-size: 11.5px; font-weight: 700; color: #ffe27a; line-height: 1.25; }
+.mxp { font-size: 10.5px; color: #ffffffa8; font-variant-numeric: tabular-nums; }
+.mbar { display: block; height: 5px; border-radius: 3px; background: #ffffff26; overflow: hidden; }
+.mbar i { display: block; height: 100%; background: linear-gradient(90deg, #3ad1ff, #3ddc84); border-radius: 3px; }
+.mbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 2px; }
+.mbtns button { min-height: 30px; padding: 0 4px; border-radius: 8px; border: 1px solid #ffffff40; background: #ffffff14; color: #fff; font-size: 12px; font-weight: 700; }
+.mbtns button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #15171c); }
+.mbtns button.onbtn { background: #3ddc8422; border-color: #3ddc84; color: #3ddc84; }
+.mbtns button[aria-disabled="true"] { opacity: .6; }
+
+/* the syringe (Compound D tab) */
+.syringe { position: relative; display: flex; align-items: center; height: 92px; margin: 14px 4px 4px; filter: drop-shadow(0 8px 18px #0006); }
+.syringe .plunger { width: 26px; height: 70px; flex: none; border-radius: 6px; background: linear-gradient(90deg, #8a93a6, #d9dfea 40%, #7d8598); position: relative; }
+.syringe .plunger::after { content: ""; position: absolute; left: 100%; top: 50%; width: 22px; height: 12px; transform: translateY(-50%); background: #aab3c4; }
+.syringe .barrel { position: relative; flex: 1; height: 64px; margin-left: 22px; border-radius: 10px; border: 3px solid #cfe7ff; background: #ffffff10; overflow: hidden; box-shadow: inset 0 0 18px #ffffff1a; }
+.syringe .serum { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: linear-gradient(180deg, #8ff0ff, #2fb8ff 45%, #0b6fd6); transition: width .6s ease;
+  box-shadow: 0 0 22px #3ad1ff, inset 0 6px 10px #ffffff55; }
+.syringe .serum::after { content: ""; position: absolute; inset: 0; background: radial-gradient(3px 3px at 20% 70%, #ffffffc0, transparent), radial-gradient(2px 2px at 55% 40%, #ffffffa0, transparent), radial-gradient(4px 4px at 80% 65%, #ffffff90, transparent);
+  background-size: 90px 60px; animation: bubbles 3s linear infinite; }
+@keyframes bubbles { to { background-position: 0 -60px; } }
+.syringe .ticks { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #ffffff55 calc(10% - 2px) 10%); -webkit-mask: linear-gradient(#000 0 30%, transparent 30%); mask: linear-gradient(#000 0 30%, transparent 30%); }
+.syringe .tip { width: 26px; height: 26px; flex: none; background: #cfe7ff; clip-path: polygon(0 0, 100% 35%, 100% 65%, 0 100%); }
+.syringe .needle { width: 70px; height: 4px; flex: none; background: linear-gradient(90deg, #dfe5ee, #9aa3b2); border-radius: 0 2px 2px 0; }
+.syringe.full .barrel { border-color: #3ad1ff; animation: syrglow 1.4s ease-in-out infinite alternate; }
+@keyframes syrglow { to { box-shadow: 0 0 26px #3ad1ff, inset 0 0 18px #ffffff1a; } }
+.syrinfo { margin: 6px 4px 0 !important; color: var(--ink) !important; font-weight: 600; }
+.injhead { grid-column: 1 / -1; margin: 10px 0 0; font-size: 17px; }
+.cdcount { color: #6fe0ff !important; }
+.coinicon.dustc { display: inline-block; width: 12px; height: 12px; margin-right: 5px; vertical-align: -1px; border-radius: 2px; background: linear-gradient(135deg, #ffd29a, #ff9a2e 50%, #c45a00); clip-path: polygon(50% 0, 100% 100%, 0 100%); box-shadow: none; }
+/* David Store: Click & Helper Power */
+.ssec.dups { display: grid; gap: 8px; }
+.ssec.dups .item { width: 100%; }
+
+/* ---------- the injection, the chest-laser and Soldier Dawn ---------- */
+.versefx { position: fixed; inset: 0; z-index: 9000; background: radial-gradient(circle at 50% 45%, #0b2a4acc, #02060ef2 70%); overflow: hidden; pointer-events: all; }
+.versefx.dark { background: #050302; }
+.vdawn { position: absolute; z-index: 2; left: 50%; top: 45%; width: min(46vmin, 340px); aspect-ratio: 1; margin: calc(min(46vmin, 340px) / -2) 0 0 calc(min(46vmin, 340px) / -2); border-radius: 50%; overflow: hidden;
+  border: 4px solid #3ad1ff; box-shadow: 0 0 60px #3ad1ff66; }
+.vdawn img { width: 100%; height: 100%; object-fit: cover; }
+.vdawn.charged { animation: vcharged .9s ease-in-out infinite alternate; }
+@keyframes vcharged { from { box-shadow: 0 0 40px #3ad1ff88; } to { box-shadow: 0 0 120px #3ad1ff, 0 0 30px #ffffff; } }
+.vname { position: absolute; left: 0; right: 0; top: calc(45% + min(23vmin, 170px) + 24px); text-align: center; color: #bff2ff; font-weight: 800; font-size: clamp(18px, 3vw, 26px); letter-spacing: .04em; text-shadow: 0 0 14px #3ad1ff; }
+/* the syringe: it lies along a line tilted toward her, needle first, and only moves along that line */
+.vaxis { position: absolute; z-index: 1; left: 50%; top: 45%; width: 0; height: 0; transform: rotate(-28deg); }
+.vsyr { position: absolute; left: 0; top: -30px; height: 60px; display: flex; align-items: center; width: min(56vw, 500px);
+  --near: calc(min(23vmin, 170px) + 30px); --to: calc(min(23vmin, 170px) - 44px); transform: translateX(90vmax); filter: drop-shadow(0 10px 22px #000b); }
+.vsyr .needle { width: 64px; height: 3px; flex: none; background: linear-gradient(180deg, #f4f7fb, #9aa6b8); border-radius: 0 2px 2px 0; }
+.vsyr .tip { width: 18px; height: 20px; flex: none; background: linear-gradient(180deg, #e6f4ff, #a9c8e6); clip-path: polygon(100% 0, 0 38%, 0 62%, 100% 100%); }
+.vsyr .barrel { position: relative; flex: 1; height: 44px; }
+.vsyr .tube { position: absolute; inset: 0; border-radius: 8px; border: 3px solid #d6ecff; background: #ffffff12; overflow: hidden; box-shadow: inset 0 0 12px #ffffff22; }
+/* the serum sits against the needle end and gets shorter as the plunger pushes it out */
+.vsyr .serum { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(180deg, #a8f3ff, #2fb8ff 45%, #0b6fd6); box-shadow: 0 0 18px #3ad1ff; }
+.vsyr .serum::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 10px; background: linear-gradient(90deg, transparent, #d9fbff); opacity: .8; }
+.vsyr .shine { position: absolute; left: 6px; right: 6px; top: 5px; height: 6px; border-radius: 4px; background: #ffffff55; }
+.vsyr .push { position: absolute; top: -6px; bottom: -6px; left: 100%; width: 100%; pointer-events: none; }
+.vsyr .stopper { position: absolute; left: 0; top: 9px; bottom: 9px; width: 12px; border-radius: 3px; background: linear-gradient(90deg, #2a2f3a, #4a5262); }
+.vsyr .rod { position: absolute; left: 12px; right: 14px; top: 50%; height: 8px; margin-top: -4px; background: linear-gradient(180deg, #e4e9f1, #8d97a8); }
+.vsyr .thumb { position: absolute; right: 0; top: 0; bottom: 0; width: 14px; border-radius: 5px; background: linear-gradient(90deg, #8a93a6, #e4e9f1 40%, #7d8598); }
+.vcore { position: absolute; z-index: 3; left: 50%; top: calc(45% + min(10vmin, 74px)); width: 160px; height: 160px; border-radius: 50%; transform: translate(-50%,-50%);
+  background: radial-gradient(circle, #ffffff 0 18%, #ffd27a 30%, #ff6a1a 55%, #ff2a0088 72%, transparent 76%); box-shadow: 0 0 80px 30px #ff5a1a99; }
+.vbeam { position: absolute; z-index: 3; left: 50%; top: calc(45% + min(10vmin, 74px)); width: 60vmax; height: 40vmax; border-radius: 50%; transform: translate(-50%,-50%) scale(.1,.02);
+  background: radial-gradient(ellipse, #ffffff 0 20%, #ffe2a0 32%, #ff7a1a 52%, #ff2a00cc 68%, transparent 74%); mix-blend-mode: screen; }
+.vflare { position: absolute; z-index: 4; inset: 0; background: radial-gradient(circle at 50% calc(45% + min(10vmin, 74px)), #fff 0 30%, #ffd27a 55%, #ff5a1a); opacity: 0; }
+.vblast { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vsmoke { position: absolute; inset: -10%; background: radial-gradient(ellipse at 50% 80%, #3a1a0a 0, transparent 60%), radial-gradient(ellipse at 30% 60%, #2a2a2a88, transparent 50%), radial-gradient(ellipse at 70% 55%, #3a2a2a88, transparent 55%);
+  animation: vsmoke 6s ease-in-out infinite alternate; opacity: 0; }
+@keyframes vsmoke { to { transform: translate(-3%, -2%) scale(1.06); } }
+.vsoldier { position: absolute; left: 50%; top: 46%; width: min(62vmin, 460px); aspect-ratio: 1; transform: translate(-50%,-50%); border-radius: 24px; overflow: hidden;
+  box-shadow: 0 0 0 3px #ff7a1a, 0 0 70px #ff5a1a88, 0 30px 80px #000; opacity: 0; }
+.vsoldier img { width: 100%; height: 100%; object-fit: cover; }
+.vtitle { position: absolute; left: 0; right: 0; top: calc(46% + min(31vmin, 230px) + 22px); margin: 0; text-align: center; color: #fff; font-size: clamp(18px, 3.8vw, 46px); white-space: nowrap; font-weight: 900; text-transform: uppercase;
+  letter-spacing: .18em; text-shadow: 0 0 24px #ff5a1a, 0 4px 0 #7a1f00; opacity: 0; }
+
+/* ---------- David Dust in the top bar (after Dawnos) ---------- */
+.dustchip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); white-space: nowrap; }
+.dustchip[hidden] { display: none; }
+.dustchip b { color: #ff9a2e; font-size: 15px; font-variant-numeric: tabular-nums; }
+.dustchip small { color: var(--muted); font-weight: 600; font-size: 12px; }
+.dustchip .coinicon.dustc { width: 13px; height: 13px; margin: 0; }
+@media (max-width: 900px) { .dustchip small { display: none; } }
+@media (max-width: 430px) { .dustchip { padding: 0 8px; gap: 4px; } .dustchip b { font-size: 13px; } }
+
+/* ---------- the Dawn Force after Dawnos: every Dawn's level, ability and Equip ---------- */
+.field.small { min-height: 84px; padding: 12px 12px 14px; }
+.clickas { display: grid; grid-template-columns: 58px 1fr; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 16px; border: 1.5px solid #3ddc84; background: color-mix(in srgb, #3ddc84 8%, var(--card)); }
+.clickas .shot { width: 58px; height: 58px; border-radius: 12px; overflow: hidden; }
+.clickas .shot .photo { width: 100%; height: 100%; }
+.clickas small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #3ddc84; }
+.clickas b { font-size: 17px; }
+.clickas p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.fsec { margin: 10px 4px 0; font-size: 16px; }
+.vforce li.fdawn { grid-template-columns: 64px minmax(0, 1fr) minmax(150px, auto); align-items: start; }
+.vforce li.fdawn.on { border-color: #3ddc84; box-shadow: 0 0 0 1px #3ddc8455; }
+.fhead { display: flex !important; align-items: center; flex-wrap: wrap; gap: 6px 8px; color: var(--ink) !important; }
+.flv { padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent, #15171c); font-weight: 800; font-size: 11.5px; }
+.fcount { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.fab { color: #e8b923 !important; font-weight: 700; }
+.dark .fab { color: #ffd65a !important; }
+.fxp { display: flex !important; align-items: center; gap: 8px; margin: 3px 0 2px; }
+.fxp .mbar { flex: 1; max-width: 220px; height: 6px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.fxp small { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fearn { font-size: 12.5px !important; }
+.vforce .acts { display: grid; gap: 6px; align-content: start; }
+.vforce .acts button { min-height: 36px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.vforce .acts button.equip { border: 1.5px solid #3ddc84; background: transparent; color: #3ddc84; font-weight: 700; }
+.vforce .acts button.equipped { border: 1.5px solid #3ddc84; background: #3ddc84; color: #06240f; font-weight: 800; }
+@media (max-width: 600px) {
+  .vforce li.fdawn { grid-template-columns: 52px minmax(0, 1fr); }
+  .vforce li.fdawn .shot { height: 52px; }
+  .vforce .acts { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+}
+/* David's Power in the Click and Helpers tabs */
+.dhead { display: flex; align-items: baseline; gap: 10px; margin: 2px 4px 0; font-size: 16px; }
+.dhead small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.item.david { border-color: color-mix(in srgb, #ff9a2e 45%, var(--line)); }
+.item.david .pic { color: #ff9a2e; }
+/* David's Power is leveled with Dawns, so its price looks like any other upgrade's */
+.gotit { color: #3ddc84; font-weight: 800; }
+.item.dup.done { opacity: .85; }
+
+/* ====================== the top bar, polished ======================
+   [David Dust]  [ Store | Locker | Chat | Leaderboard ]  [ sound | reset ] */
+.top .btns { gap: 10px; align-items: center; }
+.top .tgroup { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 14px; background: var(--soft); border: 1px solid var(--line); box-shadow: inset 0 1px 0 #ffffff0a; }
+.top .tgroup .small { min-height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: 11px; background: transparent; color: var(--ink); font-weight: 650; font-size: 14px;
+  box-shadow: none; transition: background .15s, color .15s, border-color .15s; }
+.top .tgroup .small:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.top .tgroup .small[aria-pressed="true"], .top .tgroup .chatbtn.on { background: var(--card); border-color: var(--line); box-shadow: 0 2px 8px #0000002e; }
+.top .tgroup .small[aria-pressed="true"]::after, .top .tgroup .chatbtn.on::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 3px; height: 2px; border-radius: 2px; background: var(--accent); }
+.top .tgroup .small { position: relative; }
+.tsub { display: contents; } .tsub[hidden] { display: none; }
+/* the divider between Store/Locker and Chat/Leaderboard */
+.tsub:not([hidden]) + .chatbtn::before { box-shadow: none; }
+.tsub:not([hidden]) ~ .chatbtn { margin-left: 7px; }
+.tsub:not([hidden]) ~ .chatbtn::after { content: none; }
+.mainnav { position: relative; }
+.mainnav .tsub:not([hidden]) ~ .chatbtn { box-shadow: -5px 0 0 -4px var(--line); }
+.top .tools .small.square { width: 38px; min-height: 36px; padding: 0; color: var(--muted); }
+.top .tools .small.square:hover { color: var(--ink); }
+.top .tools .small.square svg { width: 18px; height: 18px; }
+.tsep { display: none !important; }
+/* icons all the same size, each with its own colour */
+.top .tgroup .small::before { width: 17px; height: 17px; }
+/* David Dust: a wallet pill */
+.dustchip { min-height: 42px; padding: 0 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, #ff9a2e 35%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, #ff9a2e 10%, var(--soft)), var(--soft)); box-shadow: inset 0 1px 0 #ffffff0a; }
+.dustchip .coinicon.dustc { width: 14px; height: 14px; }
+@media (max-width: 900px) { .top .tgroup .small:not(.square) { padding: 0 11px; } }
+@media (max-width: 760px) {
+  .top .tgroup .small span, .top .tgroup .trophy { font-size: 0; }
+  .top .tgroup .small:not(.square) { width: 40px; padding: 0 !important; justify-content: center; gap: 0; }
+  .top .tgroup .small span { display: none; }
+  .top .tgroup .small::before { width: 19px; height: 19px; }
+}
+@media (max-width: 430px) {
+  .top .btns { gap: 5px; }
+  .top .tgroup { padding: 2px; border-radius: 12px; }
+  .top .tgroup .small:not(.square), .top .tools .small.square { width: 34px; min-height: 34px; }
+  .top .tgroup .small::before { width: 17px; height: 17px; }
+  .dustchip { min-height: 38px; padding: 0 8px; border-radius: 12px; }
+  .mainnav .tsub:not([hidden]) ~ .chatbtn { margin-left: 4px; }
+}
+
+/* ====================== SOLDIER DAWN'S FIGHT (soldier.js) ====================== */
+.sdfight { position: fixed; inset: 0; z-index: 9001; overflow: hidden; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; font-family: inherit;
+  background: radial-gradient(120% 80% at 50% 0%, #3a1410 0%, #140808 55%, #060304 100%); }
+.sdfight[data-phase="1"] { background: radial-gradient(120% 80% at 50% 0%, #5a1d08 0%, #1d0805 55%, #080303 100%); }
+.sdfight[data-phase="2"] { background: radial-gradient(120% 80% at 50% 0%, #6e0c0c 0%, #240505 55%, #0a0202 100%); }
+.sdfight.on { cursor: none; }
+.sdfight.on button, .sdfight .sdask, .sdfight.over { cursor: default; }
+.sdfight.ow::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 4; box-shadow: inset 0 0 120px #ff1d1dcc; animation: sdow .45s ease-out forwards; }
+@keyframes sdow { to { opacity: 0; } }
+/* the intro */
+.sdfight.sdintro { display: grid; place-items: center; align-content: center; gap: 18px; padding: 20px; text-align: center; }
+.sdarrive { width: min(52vw, 38vh); aspect-ratio: 1; border-radius: 9%; overflow: hidden; box-shadow: 0 0 0 4px #ff6a3d, 0 0 60px #ff3b1f; animation: sdin 1.2s cubic-bezier(.2,.8,.2,1) both; }
+.sdarrive img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@keyframes sdin { from { opacity: 0; transform: scale(1.3); filter: brightness(0) blur(6px); } }
+.sdarrived { margin: 0; font-size: clamp(26px, 6vw, 64px); font-weight: 900; letter-spacing: .06em; line-height: 1.05; }
+.sdarrived span { display: inline-block; text-shadow: 0 0 20px #ff6a3d, 0 0 40px #ff3b1f, 0 4px 0 #4a0d04; animation: sdletter .5s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(.9s + var(--i) * .045s); }
+@keyframes sdletter { from { opacity: 0; transform: translateY(-40px) scale(1.6); } }
+.sdhow, .sdfight.sdintro .sdgofight { opacity: 0; transition: opacity .5s; }
+.sdfight.ready .sdhow, .sdfight.ready .sdgofight { opacity: 1; }
+.sdhow { max-width: 560px; margin: 0; color: #ffd9cc; font-size: 15px; line-height: 1.5; }
+.sdgofight { min-width: 200px; min-height: 52px; border: 0; border-radius: 14px; font: 800 20px/1 inherit; letter-spacing: .08em; color: #fff; cursor: pointer;
+  background: linear-gradient(180deg, #e2401f, #a5230e); box-shadow: 0 8px 30px #e2401f66; }
+@media (prefers-reduced-motion: reduce) { .sdarrive, .sdarrived span { animation: none; } }
+/* the battle */
+.sdcanvas { position: absolute; inset: 0; }
+.sdhud { position: absolute; left: 50%; transform: translateX(-50%); width: min(760px, calc(100vw - 24px)); z-index: 3; display: grid; grid-template-columns: auto auto 1fr auto auto; align-items: center; gap: 10px;
+  padding: 8px 12px; border-radius: 14px; background: #000000a0; border: 1px solid #ffffff1f; backdrop-filter: blur(4px); }
+.sdhud.top { top: 10px; } .sdhud.bottom { bottom: 10px; grid-template-columns: auto 1fr auto auto; }
+.sdname { font-weight: 800; font-size: 14px; letter-spacing: .04em; }
+.sdhud.top .sdname { color: #ffb199; text-transform: uppercase; } .sdhud.bottom .sdname { color: #9fe6ff; }
+.sdphase { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: #ffffff14; border: 1px solid #ffffff26; white-space: nowrap; }
+.sdhud b { font-variant-numeric: tabular-nums; font-size: 13px; }
+.sdhp { position: relative; height: 14px; border-radius: 99px; background: #ffffff1a; overflow: hidden; }
+.sdhp i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; transition: width .15s; }
+.sdhp.her i { background: linear-gradient(90deg, #ff3b1f, #ff8a3d); box-shadow: 0 0 12px #ff4a1f; }
+.sdhp.you i { background: linear-gradient(90deg, #2fa8ff, #6ee7ff); }
+.sdhp.you.low i { background: linear-gradient(90deg, #ff3355, #ff7a8c); }
+.sdquit { min-height: 30px; padding: 0 12px; border-radius: 9px; border: 1px solid #ffffff33; background: #ffffff1a; color: #fff; font: 600 13px inherit; cursor: pointer; }
+.sdsurge { position: relative; overflow: hidden; min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #ffffff33; background: #ffffff12; color: #fff; font: 800 13px inherit; letter-spacing: .03em; cursor: pointer; }
+.sdsurge i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(0deg, #1268c9, #6ee7ff); transition: height .15s; }
+.sdsurge span { position: relative; }
+.sdsurge.full { border-color: #fff; box-shadow: 0 0 0 2px #6ee7ff, 0 0 24px #2fa8ff; animation: sdready .8s ease-in-out infinite alternate; }
+@keyframes sdready { to { box-shadow: 0 0 0 2px #6ee7ff, 0 0 40px #6ee7ff; } }
+.sdfeed { position: absolute; right: 16px; bottom: 74px; z-index: 3; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; pointer-events: none; }
+.sdfeed div { padding: 5px 11px; border-radius: 10px; background: #000a; font-weight: 700; font-size: 13px; }
+.sdfeed .bad { color: #ff9aa6; }
+.sdplayer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; pointer-events: none; }
+.sdplayer img { position: absolute; width: 56px; height: 56px; left: -28px; top: -28px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px #6ee7ff, 0 0 18px #2fa8ff; }
+.sdplayer.blink { animation: sdblink .14s steps(1) infinite; }
+@keyframes sdblink { 50% { opacity: .25; } }
+.sdbanner { position: absolute; left: 50%; top: 45%; transform: translate(-50%,-50%); z-index: 5; text-align: center; pointer-events: none; }
+.sdbanner b { display: block; font-size: clamp(34px, 7vw, 64px); font-weight: 900; letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 0 30px #ff4a1f, 0 4px 0 #000; }
+.sdbanner small { font-size: 18px; font-weight: 700; color: #ffb199; }
+.sdask { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: #050203cc; padding: 16px; }
+.sdask > div { max-width: 380px; background: #1a0e0c; border: 1px solid #5a2a20; border-radius: 18px; padding: 24px; text-align: center; box-shadow: 0 20px 60px #000a; }
+.sdask h2 { margin: 0 0 8px; font-size: 24px; } .sdask p { margin: 0 0 16px; color: #ffd9cc; }
+.sdask .row { display: flex; gap: 10px; justify-content: center; }
+.sdask button { min-height: 42px; padding: 0 18px; border-radius: 12px; border: 1px solid #ffffff33; background: #ffffff14; color: #fff; font: 700 15px inherit; cursor: pointer; }
+.sdask button.main { background: #e2401f; border-color: #e2401f; }
+.sdfight.over .sdplayer, .sdfight.over .sdfeed { display: none; }
+.sdend { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; text-align: center; gap: 10px; }
+.sdend h2 { font-size: clamp(32px, 6vw, 64px); font-weight: 900; margin: 0; } .sdend p { margin: 0 0 8px; font-size: 18px; }
+.win .sdend { background: radial-gradient(circle, #fde68a88, #000b 70%); } .win .sdend h2 { text-shadow: 0 0 30px #fbbf24; }
+.lose .sdend { background: radial-gradient(circle, #7f1d1d99, #000d 70%); } .lose .sdend h2 { text-shadow: 0 0 30px #ef4444; }
+@media (max-width: 600px) {
+  .sdhud { grid-template-columns: auto 1fr auto auto; gap: 8px; padding: 6px 10px; } .sdhud.top .sdname, .sdhud.bottom .sdname { display: none; }
+  .sdhud.bottom { grid-template-columns: 1fr auto auto; } .sdphase { font-size: 11px; }
+}
+.sdgo { display: block; margin: 12px auto; background: linear-gradient(180deg, #e2401f, #a5230e) !important; color: #fff !important; border-color: #ff7a52 !important; }
+
+/* tabs: each one as wide as its name; if they run out of room they go onto a second row */
+nav { display: flex; flex-wrap: wrap; }
+nav::-webkit-scrollbar { display: none; }
+nav button { flex: 1 0 auto; white-space: nowrap; padding: 4px 10px; }
+@media (max-width: 1300px) { nav button { font-size: 13px; padding: 4px 8px; } }
+
+/* Soldier Dawn's fight: your Dawn's level and strength */
+.sdstats { margin: 0; font-weight: 800; color: #9fe6ff; opacity: 0; transition: opacity .5s; } .sdfight.ready .sdstats { opacity: 1; }
+.injects .flvl { font-size: 11px; font-weight: 700; color: #9fe6ff; }
+
+/* Compound D: tap a Dawn's picture (with its price) to inject her; the popup asks to confirm */
+.injects .tile.can:hover .tprice::after { content: none; }
+.injects .tile.can { cursor: pointer; }
+.injects .tile.can:hover { transform: translateY(-2px); box-shadow: 0 0 0 2px #3ad1ff, 0 10px 24px #0008; }
+
+/* the injection: the serum spreads through her from where the needle went in, then the laser cracks out of her chest */
+.vdawn .vfill, .vdawn .vcracks { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+/* the serum: a blue tint that spreads from the needle, with a bright edge where it's flowing */
+.vdawn .vfill { clip-path: circle(0% at 83% 32%);
+  background: radial-gradient(circle at 83% 32%, #7fe8ffcc 0%, #1ea7ff99 18%, #0a7ae088 45%, #0a5fd066 75%); mix-blend-mode: hard-light; }
+.vdawn .vfront { position: absolute; left: 83%; top: 32%; width: 100%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; transform: translate(-50%,-50%) scale(0);
+  border: 3px solid #c9f8ff; box-shadow: 0 0 16px #6ee7ff, inset 0 0 22px #3ad1ffaa; }
+.vdawn .vcracks { top: 30%; left: 15%; right: 15%; bottom: 0; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(circle at 50% 40%, #fff 0 4%, #ffd27a 8%, transparent 22%),
+    repeating-conic-gradient(from 0deg at 50% 40%, transparent 0 14deg, #ffb14ecc 14deg 16deg, transparent 16deg 31deg); }
+
+/* Soldier Dawn's intro after the injection: "is pissed off!" at the top, she flies in, an impact, then "has arrived!" */
+.sdpissed { position: absolute; top: 7%; left: 0; right: 0; margin: 0; text-align: center; font-size: clamp(22px, 4.4vw, 48px); font-weight: 900; letter-spacing: .06em; white-space: nowrap; }
+.sdpissed span { display: inline-block; color: #ffe2d6; text-shadow: 0 0 18px #ff3b1f, 0 0 40px #b3160a, 0 4px 0 #3a0703; animation: sdslam .45s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(.15s + var(--i) * .035s); }
+@keyframes sdslam { from { opacity: 0; transform: translateY(26px) scale(1.8); filter: blur(4px); } }
+.sdfight.pissed .sdarrive { opacity: 0; animation: none; }
+.sdfight.pissed, .sdfight.still { padding-top: calc(7% + 64px); }
+.sdfight.pissed .sdarrive, .sdfight.still .sdarrive { width: min(46vw, 31vh); }
+.sdfight.pissed .sdarrived span { animation-play-state: paused; opacity: 0; animation-delay: calc(.15s + var(--i) * .04s); }
+.sdfight.pissed.landed .sdarrived span { animation-play-state: running; opacity: 1; }
+.sdwave { position: absolute; left: 50%; top: 40%; width: 46vmin; height: 46vmin; border-radius: 50%; border: 6px solid #ffb14e; box-shadow: 0 0 40px #ff5a1a, inset 0 0 40px #ff5a1a; pointer-events: none; z-index: 1; }
+.sdflash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #fff3d6, #ff8a3d88 40%, transparent 75%); pointer-events: none; z-index: 1; }
+.sdfight.still .sdarrive, .sdfight.still .sdarrived span, .sdfight.still .sdpissed span { animation: none; opacity: 1; }
+
+/* the chest-laser: energy rays, rings closing in, sparks, and the shockwave when it fires (all centered on her chest) */
+.vrays, .vring, .vshock { position: absolute; z-index: 3; left: 50%; top: calc(45% + min(10vmin, 74px)); border-radius: 50%; pointer-events: none; }
+.vrays { width: 140vmax; height: 140vmax; opacity: 0; mix-blend-mode: screen;
+  background: repeating-conic-gradient(from 0deg, transparent 0 5deg, #ffd27a66 6deg 7deg, transparent 8deg 15deg, #ff8a3d44 16deg 17.5deg, transparent 18.5deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 0 6%, #000a 22%, transparent 55%); mask: radial-gradient(circle, #000 0 6%, #000a 22%, transparent 55%); }
+.vring { width: min(40vmin, 300px); aspect-ratio: 1; border: 3px solid #ffd27a; box-shadow: 0 0 24px #ff8a3d, inset 0 0 24px #ff8a3d; opacity: 0; }
+.vshock { width: min(30vmin, 220px); aspect-ratio: 1; border: 8px solid #fff3d6; box-shadow: 0 0 60px #ffb14e, inset 0 0 60px #ffb14e; opacity: 0; }
+.vsparks { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; }
+.vcore { z-index: 4 !important; }
+
+/* ====================== THE DAWNLANDER FIGHT (dawnlander.js): a small card ====================== */
+.dlback { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 16px; background: #050308cc; backdrop-filter: blur(3px); user-select: none; -webkit-user-select: none; }
+.dlcard { position: relative; width: min(440px, 100%); border-radius: 20px; padding: 14px; overflow: hidden; color: #fff;
+  background: linear-gradient(180deg, #16203d, #0d1426); border: 1px solid #e0b23c55; box-shadow: 0 0 0 1px #000, 0 24px 70px #000c, 0 0 40px #e0b23c22; }
+.dlhead { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin-bottom: 10px; }
+.dlname { font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: #f2d06b; font-size: 14px; }
+.dlhp { height: 12px; border-radius: 99px; background: #ffffff1a; overflow: hidden; }
+.dlhp i { display: block; height: 100%; background: linear-gradient(90deg, #e0b23c, #ff6a3d); transition: width .15s; }
+.dlclock { font-variant-numeric: tabular-nums; font-size: 14px; padding: 2px 8px; border-radius: 8px; background: #ffffff14; }
+.dlclock.low { color: #ff8a8a; background: #ff3b3b22; }
+.dlface { position: relative; width: 62%; margin: 0 auto; aspect-ratio: 1; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 3px #e0b23c, 0 10px 30px #000a; }
+.dlface img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.dleyes { position: absolute; left: 31%; right: 31%; top: 25.5%; height: 6%; border-radius: 99px; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle at 25% 50%, #fff 0 18%, #ff3b1f 40%, transparent 60%), radial-gradient(circle at 75% 50%, #fff 0 18%, #ff3b1f 40%, transparent 60%); filter: drop-shadow(0 0 8px #ff3b1f); transition: opacity .15s; }
+.dleyes.on { opacity: 1; animation: dleyes .18s ease-in-out infinite alternate; }
+@keyframes dleyes { to { filter: drop-shadow(0 0 16px #ff3b1f) brightness(1.4); } }
+.dlstar { position: absolute; width: 46px; height: 46px; transform: translate(-50%,-50%); border: 0; padding: 0; cursor: pointer; background: none; animation: dlstar .25s cubic-bezier(.3,1.6,.5,1); }
+.dlstar::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, #fff6c8, #f2c94c 55%, #d4931a); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); filter: drop-shadow(0 0 6px #ffd76b); }
+@keyframes dlstar { from { transform: translate(-50%,-50%) scale(0) rotate(-60deg); } }
+.dlpop { position: absolute; font-weight: 900; color: #ffe27a; text-shadow: 0 2px 4px #000; pointer-events: none; }
+.dllanes { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; height: 120px; margin-top: 12px; }
+.dllane { border: 1px dashed #ffffff22; border-radius: 12px; background: #ffffff08; cursor: pointer; transition: background .15s; }
+.dllane:hover { background: #ffffff12; }
+.dllane.warn { background: repeating-linear-gradient(180deg, #ff3b1f33 0 10px, transparent 10px 20px); border-color: #ff3b1f; animation: dlwarn .2s steps(2) infinite; }
+@keyframes dlwarn { 50% { opacity: .55; } }
+.dllane.fire { background: linear-gradient(90deg, transparent, #ff3b1fdd 25%, #fff4dc 50%, #ff3b1fdd 75%, transparent); box-shadow: 0 0 30px #ff3b1f; border-color: #fff4dc; }
+.dlme { position: absolute; bottom: 10px; width: 54px; height: 54px; transform: translateX(-50%); transition: left .12s ease-out; pointer-events: none; }
+.dlme img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px #6ee7ff, 0 0 14px #2fa8ff; }
+.dlme.ow { animation: dlow .45s steps(2) 2; } @keyframes dlow { 50% { opacity: .3; } }
+.dlfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.dlhearts { display: flex; gap: 4px; }
+.dlhearts i { width: 16px; height: 15px; background: #ffffff22; clip-path: path("M8 15 L1.5 8.5 A4 4 0 0 1 8 2.8 A4 4 0 0 1 14.5 8.5 Z"); }
+.dlhearts i.on { background: #ff4d6d; }
+.dltip { font-size: 12px; color: #c9d3e6; text-align: right; }
+.dlintro { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; background: #0b1020ee; }
+.dlintro h2 { margin: 0; font-size: 26px; color: #f2d06b; } .dlintro p { margin: 0 0 6px; color: #d7deec; line-height: 1.45; }
+.dlintro.won h2 { color: #7dffb0; } .dlintro.lost h2 { color: #ff8a8a; }
+.dlgo { min-width: 160px; min-height: 46px; border: 0; border-radius: 12px; font: 800 17px inherit; color: #1b1405; cursor: pointer; background: linear-gradient(180deg, #f2d06b, #d4a020); }
+
+/* the GIF picker: "More GIFs in the Store" gets its own full-width row under the GIFs (it used to sit on top of the last one) */
+.cgifs { grid-auto-rows: max-content; align-content: start; }   /* rows keep their full size and the picker scrolls instead of squeezing them */
+.cgifs .cmore { grid-column: 1 / -1; margin: 2px 0 0; text-align: center; font-size: 12px; color: var(--muted); }

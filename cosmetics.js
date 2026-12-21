@@ -96,6 +96,13 @@ const COSMETICS = (() => {
     { id: "gif-sparkle-dawn", kind: "gif", name: "Sparkle Dawn", gif: "sparkle-dawn", dawns: 5e16 },
     { id: "gif-ultimate-dawn", kind: "gif", name: "Ultimate Dawn", gif: "ultimate-dawn", dawns: 1e17 },
     { id: "gif-67-dawn", kind: "gif", name: "67 Dawn", gif: "67-dawn", dawns: 6.7e16 },
+    { id: "gif-dewghie", kind: "gif", name: "Uh... Dewghie", gif: "dewghie", dawns: 5e17, clears: 0 },
+    { id: "gif-dawnchi", kind: "gif", name: "Oui Oui Dawnchi", gif: "dawnchi", dawns: 2e18, clears: 2 },
+    { id: "gif-dawniko", kind: "gif", name: "Kiai Dawniko", gif: "dawniko", dawns: 5e18, clears: 3 },
+    { id: "gif-dawnlight", kind: "gif", name: "Shine On", gif: "dawnlight", dawns: 1e19, clears: 4 },
+    { id: "gif-the-deawn", kind: "gif", name: "Blub Blub", gif: "the-deawn", dawns: 3e19, clears: 6 },
+    { id: "gif-queen-mawn", kind: "gif", name: "Queen Slash", gif: "queen-mawn", dawns: 8e19, clears: 7 },
+    { id: "gif-sister-dawn", kind: "gif", name: "Big Brain", gif: "sister-dawn", dawns: 2e20, clears: 8 },
 
     // ---- soundtracks (songs from songs.js) ----
     { id: "music-none", kind: "music", name: "Dawn's own theme", free: true },
@@ -136,6 +143,16 @@ const COSMETICS = (() => {
     { id: "gif-dawnslayer", kind: "gif", name: "DawnSlayer", gif: "dawnslayer", dust: 8e7, david: true },
     { id: "gif-royal-dawn", kind: "gif", name: "Royal Dawn", gif: "royal-dawn", dust: 1.5e8, david: true },
     { id: "gif-dawnbob-party", kind: "gif", name: "Dawnbob Party", gif: "dawnbob-party", dust: 2.5e8, david: true },
+    // GIFs of the Dawns after Dawnos: each one can only be bought once Dawn has moved on from every Dawn in it
+    // ("clears" = the stage of the latest Dawn in it, 0 = Dewghie; "after": "soldier" = once Soldier Dawn is beaten)
+    { id: "gif-dawns-milk", kind: "gif", name: "Milk Time", gif: "dawns-milk", dust: 2e8, david: true, clears: 1 },
+    { id: "gif-donnie-butcher", kind: "gif", name: "Oi! Butcher", gif: "donnie-butcher", dust: 3e8, david: true, clears: 5 },
+    { id: "gif-oi-dewghie", kind: "gif", name: "Oi Dewghie", gif: "oi-dewghie", dust: 3.5e8, david: true, clears: 5 },
+    { id: "gif-dawn-train", kind: "gif", name: "Zoom Train", gif: "dawn-train", dust: 4.5e8, david: true, clears: 9 },
+    { id: "gif-dawnfront", kind: "gif", name: "Stormfront", gif: "dawnfront", dust: 6e8, david: true, clears: 10 },
+    { id: "gif-dawn-noir", kind: "gif", name: "Silent Noir", gif: "dawn-noir", dust: 8e8, david: true, clears: 11 },
+    { id: "gif-dawnlander", kind: "gif", name: "Laser Eyes", gif: "dawnlander", dust: 1e9, david: true, after: "soldier" },   // Dawnlander is the last stage, so Dawn has moved on from her once Soldier Dawn is beaten
+    { id: "gif-soldier-dawn", kind: "gif", name: "Soldier Boom", gif: "soldier-dawn", dust: 2e9, david: true, after: "soldier" },
     { id: "music-davidtheme", kind: "music", name: "David's Theme", song: "David's Theme", dust: 1e8, david: true },
     { id: "music-groove", kind: "music", name: "Multiverse Groove", song: "Multiverse Groove", dust: 3e8, david: true },
     { id: "music-duststorm", kind: "music", name: "Dust Storm", song: "Dust Storm", dust: 8e8, david: true },

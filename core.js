@@ -1,7 +1,7 @@
 /* The rules of the game: no drawing in here. Names and numbers are in config.js. */
 "use strict";
 const Core = (() => {
-  const G = GAME, D = G.dawnku, X = G.dawnos, B = G.balls, M = G.multiverse, C = { say() {}, onForm() {}, onTakeover() {}, onAura() {}, onDawnos() {}, onStone() {}, onSnap() {}, fighting: false, G };   // ui.js fills these in
+  const G = GAME, D = G.dawnku, X = G.dawnos, B = G.balls, M = G.multiverse, V = G.dawnverse, CD = G.compound, MD = G.mydawns, SD = G.soldier, C = { say() {}, onAngry() {}, onForm() {}, onTakeover() {}, onAura() {}, onDawnos() {}, onStone() {}, onSnap() {}, fighting: false, G };   // ui.js fills these in
   const LOOKS = ["skin", "style", "border", "fx", "bg", "cursor", "banner", "music"];   // (chat GIFs are only owned, not equipped)   // the store's slots
   const num = v => typeof v === "number" && isFinite(v) && v >= 0 ? v : 0;
   let s, rate = {};
@@ -47,9 +47,19 @@ const Core = (() => {
     });
     n.rebuild = n.temu ? 0 : Math.min(n.best, Math.floor(num(d.rebuild)));   // the level she was at when the market fell
     n.xp = n.level >= top ? 0 : Math.min(num(d.xp), xpFor(n.level, n.rebuild) * .999);
-    for (const u of [...G.click, ...G.helpers, ...G.boosts, ...G.army.servants]) n.levels[u.id] = Math.floor(num((d.levels || {})[u.id]));
+    for (const u of [...G.click, ...G.helpers, ...G.boosts, ...G.army.servants, ...G.davidUps]) n.levels[u.id] = Math.floor(num((d.levels || {})[u.id]));
+    // THE DAWNVERSE (after Dawnos): the stage, Compound D, the syringe and the injection
+    const vd = d.verse && typeof d.verse === "object" ? d.verse : {};
+    n.verse = { stage: Math.min(V.stages.length - 1, Math.floor(num(vd.stage))), cd: num(vd.cd), syr: Math.min(CD.syringe, num(vd.syr)), angry: vd.angry === true,
+      injected: V.stages.some(x => x.name === vd.injected) ? vd.injected : "", beaten: vd.beaten === true, fight: vd.fight === true, gate: vd.gate === true, early: vd.early === true, cap: Number.isInteger(vd.cap) ? vd.cap : -1, intro: vd.intro === true };
+    // MY DAWNS: each Dawn's level and XP, and the one that's equipped ("" = follow Dawn's stage)
+    const md = d.mine && typeof d.mine === "object" ? d.mine : {};
+    n.mine = { lv: {}, xp: {}, on: MD.dawns.some(x => x.id === md.on) ? md.on : "" };
+    for (const x of MD.dawns) { n.mine.lv[x.id] = Math.floor(num((md.lv || {})[x.id])); n.mine.xp[x.id] = num((md.xp || {})[x.id]); }
+    n.dunlocked = (Array.isArray(d.dunlocked) ? d.dunlocked : []).filter(id => G.davidUps.some(u => u.id === id) || G.davidBoosts.some(u => u.id === id));   // David Store upgrades you've unlocked
     for (const a of G.army.servants) if (n.best < clearedAt(a.form, n)) n.levels[a.id] = 0;
     for (const a of G.army.servants) n.distributors[a.id] = a.distributor ? Math.min(n.levels[a.id], Math.floor(num((d.distributors || {})[a.id]))) : 0;
+    if (n.dawnos.won) { n.balls = n.built = n.building = 0; n.wish = ""; n.search = { who: "", n: 0, progress: 0, t: 0, find: 0 }; }   // no David Balls in the Dawnverse
     if (!n.search.who || n.search.n < 1) n.search = { who: "", n: 0, progress: n.search.progress, t: 0, find: 0 };
     else n.search.n = Math.min(n.search.n, n.distributors[n.search.who]);
     // ONE-TIME FIX (Dec 2026): everyone past Dawnos goes back to level 199, right before her last stone,
@@ -88,6 +98,66 @@ const Core = (() => {
   const away = a => s.search && s.search.who === a.id ? s.search.n : 0;
 
   /* ---------- what you earn ---------- */
+  /* ---------- My Dawns and the David Store upgrades (after Dawnos) ---------- */
+  const verse = () => s.dawnos.won;
+  const beaten = () => verse() && s.verse.beaten;   // Soldier Dawn is beaten
+  const formLevel = name => G.forms.find(f => f.name === name)?.level;
+  function mineHas(x, st = s) {
+    if (x.stage !== undefined) return st.dawnos.won && st.verse.stage >= x.stage;
+    if (x.id === "temu") return st.temu === "beaten" || st.evolved;
+    if (x.id === "dawnku") return st.evolved;
+    const au = D.auras.find(a => a.name === x.name);
+    if (au) return st.evolved && st.best >= au.level;
+    const l = formLevel(x.name);
+    return l !== undefined && st.best >= l;
+  }
+  const mineLv = id => s.mine?.lv[id] || 0;
+  // all the levels of Dawns with this ability, added up (1 = nothing yet)
+  function ab(type) {
+    if (!verse()) return 1;
+    let k = 0;
+    for (const x of MD.dawns) if (x.ability === type && mineHas(x)) k += x.per * mineLv(x.id);
+    return 1 + k;
+  }
+  const mineNeed = id => Math.ceil(MD.xp * MD.xpGrowth ** mineLv(id));
+  const canLevelMine = id => { const x = MD.dawns.find(y => y.id === id); return verse() && !!x && mineHas(x) && s.mine.xp[id] >= mineNeed(id); };
+  function levelMine(id) {
+    if (!canLevelMine(id)) return false;
+    s.mine.xp[id] -= mineNeed(id); s.mine.lv[id]++; calc();
+    return true;
+  }
+  // XP levels a Dawn up by herself
+  function mineXp(id, n) {
+    if (!verse() || !id || !(id in s.mine.xp)) return;
+    const x = MD.dawns.find(y => y.id === id);
+    if (!mineHas(x)) return;
+    s.mine.xp[id] += n;
+    let up = 0;
+    while (s.mine.xp[id] >= mineNeed(id)) { s.mine.xp[id] -= mineNeed(id); s.mine.lv[id]++; up++; }
+    if (up) { calc(); C.say(`${x.name} reached level ${s.mine.lv[id]}!`); }
+  }
+  // what one kind of Dawn in the Dawn Force earns for you each second (Dawns and Compound D): her own contribution
+  function kindEarns(a) {
+    const n = lv(a.id) - away(a), d = dist(a) - away(a);
+    const dawns = (n + d * (G.distributors.times - 1)) * a.perSecond * farmBoost(a) * (verse() ? V.forceTimes * ab("force") * dbTimes("force") : 1) * (rate.all || 1);
+    return { dawns, cd: d * (a.dust || 0) * farmBoost(a) * ab("cd") };
+  }
+  // the Dawn you click: the one you equipped, or Dawn's stage
+  const stageDawn = () => MD.dawns.find(x => x.stage === s.verse.stage);
+  const shownDawn = () => { const x = MD.dawns.find(y => y.id === s.mine.on); return x && mineHas(x) ? x : stageDawn(); };
+  function equipDawn(id) { const x = MD.dawns.find(y => y.id === id); if (!verse() || !x || !mineHas(x)) return false; s.mine.on = x.stage === s.verse.stage && !s.mine.on ? "" : id; return true; }
+  const mineOf = name => MD.dawns.find(x => x.name === name);
+  const davidTimes = type => verse() ? G.davidUps.reduce((t, u) => t * (u.type === type ? u.times ** lv(u.id) : 1), 1) : 1;
+  const davidCost = u => Math.ceil(u.cost * u.growth ** lv(u.id));
+  const unlocked = u => s.dunlocked.includes(u.id);
+  const canUnlock = u => verse() && !unlocked(u) && s.product >= (u.unlock ?? u.cost);   // David Store upgrades and David's Boosts
+  function unlockDavid(u) { if (!canUnlock(u)) return false; s.product -= u.unlock ?? u.cost; s.dunlocked.push(u.id); calc(); return true; }
+  // David's Boosts: bought once in the David Store, then they're on for good
+  const dbTimes = type => verse() ? G.davidBoosts.reduce((t, u) => t * (u.type === type && unlocked(u) ? u.amount : 1), 1) : 1;
+  const dbShare = () => verse() ? G.davidBoosts.reduce((t, u) => t + (u.type === "share" && unlocked(u) ? u.amount : 0), 0) : 0;
+  const canBuyDavid = u => verse() && unlocked(u) && s.points >= davidCost(u);   // leveled up with Dawns
+  function buyDavid(u) { if (!canBuyDavid(u)) return false; s.points -= davidCost(u); s.levels[u.id] = lv(u.id) + 1; calc(); return true; }
+
   function calc() {
     let all = 1, click = 1, share = 0;
     const each = {};
@@ -97,8 +167,11 @@ const Core = (() => {
       if (b.type === "share") share += b.amount;
       if (b.type === "helper") each[b.target] = (each[b.target] || 1) * b.amount;
     }
-    const army = G.army.servants.reduce((t, a) => t + (lv(a.id) - away(a) + (dist(a) - away(a)) * (G.distributors.times - 1)) * a.perSecond * farmBoost(a), 0);
-    const base = G.helpers.reduce((t, h) => t + lv(h.id) * h.perSecond * (each[h.id] || 1), 0) + army;
+    // after Dawnos: My Dawns' abilities and the David Store upgrades; the Dawn Force earns less on its own
+    all *= ab("all") * dbTimes("all") * (beaten() ? SD.winTimes : 1); click *= ab("click") * davidTimes("click") * dbTimes("click"); share += dbShare();
+    const helpTimes = ab("helpers") * davidTimes("helpers") * dbTimes("helpers"), forceTimes = verse() ? V.forceTimes * ab("force") * dbTimes("force") : 1;
+    const army = G.army.servants.reduce((t, a) => t + (lv(a.id) - away(a) + (dist(a) - away(a)) * (G.distributors.times - 1)) * a.perSecond * farmBoost(a), 0) * forceTimes;
+    const base = G.helpers.reduce((t, h) => t + lv(h.id) * h.perSecond * (each[h.id] || 1), 0) * helpTimes + army;
     rate = {
       all, each, army: army * all, sec: base * all * boonTimes("sec"),
       click: ((1 + G.click.reduce((t, u) => t + lv(u.id) * u.adds, 0)) * click + base * share) * all * boonTimes("click"),
@@ -145,7 +218,9 @@ const Core = (() => {
   /* ---------- the Dawn Army ---------- */
   // A form can join once Dawn has moved on to the one after it. The last form
   // can join once she has evolved into Dawnku.
-  const clearedAt = (name, st = s) => name === D.name ? (st.dawnos?.won ? 0 : Infinity)   // Dawnku: once Dawnos is beaten
+  const verseAt = name => V.stages.findIndex(x => x.name === name);
+  const clearedAt = (name, st = s) => verseAt(name) >= 0 ? (st.dawnos?.won && st.verse?.stage > verseAt(name) ? 0 : Infinity)   // Dawnverse: once Dawn moves on from that stage
+    : name === D.name ? (st.dawnos?.won ? 0 : Infinity)   // Dawnku: once Dawnos is beaten
     : G.forms[G.forms.findIndex(f => f.name === name) + 1]?.level ?? (st.evolved ? G.temu.level : Infinity);
   const canServe = a => s.best >= clearedAt(a.form);
   const armySize = () => G.army.servants.reduce((t, a) => t + lv(a.id), 0);
@@ -153,15 +228,19 @@ const Core = (() => {
   /* ---------- Product and distributors ---------- */
   const productAt = G.forms.find(f => f.name === G.product.form).level;
   const making = () => s.level >= productAt;
-  const xpTimes = () => (!making() || s.building ? 1 : s.evolved ? Math.min(D.dust.most, 1 + s.product / D.dust.boost) : Math.min(G.product.most, 1 + s.product / G.product.boost)) * boonTimes("xp");
-  const dustRate = () => s.evolved ? G.army.servants.reduce((t, a) => t + (dist(a) - away(a)) * (a.dust || 0) * farmBoost(a), 0) : 0;
+  const xpTimes = () => verse() ? (beaten() ? 1 : Math.min(CD.most, 1 + s.verse.cd / CD.boost)) * ab("xp") * boonTimes("xp")   // the Dawnverse: Compound D multiplies XP
+    : (!making() || s.building ? 1 : s.evolved ? Math.min(D.dust.most, 1 + s.product / D.dust.boost) : Math.min(G.product.most, 1 + s.product / G.product.boost)) * boonTimes("xp");
+  const collected = () => G.army.servants.reduce((t, a) => t + (dist(a) - away(a)) * (a.dust || 0) * farmBoost(a), 0);
+  // before Dawnos collectors make David Dust; after, they search for Compound D and bring back a little David Dust
+  const dustRate = () => !s.evolved ? 0 : verse() ? collected() * CD.dustShare * ab("dust") : collected();
+  const cdRate = () => verse() ? collected() * ab("cd") : 0;
 
   /* ---------- Dawnos and the David Balls ---------- */
   // Dawnos has a new stone every 8 levels from 160, and all five at 200.
   const stonesAt = level => level < X.start ? 0 : level >= X.level ? X.stones.length : Math.floor((level - X.start) * X.stones.length / (X.level - X.start));
   const stones = () => s.evolved ? stonesAt(s.level) : 0;
   // balls can be found during Dawnos's hunt, and any time once she's beaten
-  const hunting = () => s.dawnos.won ? s.evolved : s.evolved && s.level >= X.start && s.level < X.level && !s.wish;
+  const hunting = () => s.dawnos.won ? false : s.evolved && s.level >= X.start && s.level < X.level && !s.wish;
   const searchPower = () => { const a = G.army.servants.find(x => x.id === s.search.who); return a ? s.search.n * a.dust : 0; };
   const canSearch = (a, n) => hunting() && s.balls < B.count && a.dust > 0 && n >= 1 && n <= dist(a) && !s.search.who;
   function sendSearch(a, n) {
@@ -235,7 +314,9 @@ const Core = (() => {
   /* ---------- store (after Dawnos) ---------- */
   const owns = id => s.look.owned.includes(id);
   const priceOf = c => { const k = G.store.priceTimes || 1; return c.dust ? { n: c.dust * k, cur: "dust" } : { n: (c.dawns || 0) * k, cur: "dawns" }; };
-  const canBuyLook = id => { const c = COSMETICS.get(id); if (!c || owns(id) || !s.dawnos.won || !COSMETICS.inSeason(c)) return false; const p = priceOf(c); return (p.cur === "dust" ? s.product : s.points) >= p.n; };
+  // some items only show up later: the new Dawns' GIFs, once Dawn has moved on from that Dawn's stage (or won that fight)
+  const lookOpen = c => !c || (c.clears == null && !c.after) || (verse() && (c.after === "gate" ? s.verse.gate || s.verse.stage > V.gate.at : c.after === "soldier" ? s.verse.beaten : s.verse.stage > c.clears));
+  const canBuyLook = id => { const c = COSMETICS.get(id); if (!c || owns(id) || !s.dawnos.won || !COSMETICS.inSeason(c) || !lookOpen(c)) return false; const p = priceOf(c); return (p.cur === "dust" ? s.product : s.points) >= p.n; };
   function buyLook(id) {
     if (!canBuyLook(id)) return false;
     const c = COSMETICS.get(id), p = priceOf(c);
@@ -251,7 +332,10 @@ const Core = (() => {
 
   // CPS Dawn's boost (30 seconds)
   const LK = G.lucky;
-  const luckyTimes = id => s.lucky?.left && s.lucky.id === id ? LK.boosts.find(b => b.id === id).times : 1;
+  // after Soldier Dawn is beaten, Compound D also makes CPS Dawn's boosts stronger
+  const luckyTimes = id => s.lucky?.left && s.lucky.id === id ? LK.boosts.find(b => b.id === id).times * ab("luckyPower") * (beaten() ? 1 + Math.log10(1 + s.verse.cd) / SD.luckyPower : 1) : 1;
+  // how much more often CPS Dawn shows up: more with more Compound D (and Dawns with the "lucky" ability)
+  const luckyOften = () => verse() ? 1 + Math.log10(1 + s.verse.cd) / (beaten() ? SD.luckyEvery : 8) + (ab("lucky") - 1) : 1;
   function catchLucky() {
     const b = LK.boosts[Math.floor(Math.random() * LK.boosts.length)];
     s.lucky = { id: b.id, left: LK.seconds }; calc(); 
@@ -306,10 +390,10 @@ const Core = (() => {
 
   /* ---------- the Aura Farm ---------- */
   const farmSlot = a => s.farm ? s.farm.findIndex(f => f.who === a.id && f.left > 0) : -1;   // the aura this Dawn is in, or -1
-  const farmBoost = a => { const i = farmSlot(a); return i < 0 ? 1 : D.auras[i].boost; };
+  const farmBoost = a => { const i = farmSlot(a); return i < 0 ? 1 : D.auras[i].boost * ab("farm"); };
   const farmOpenAt = i => D.auras[i + 1]?.level ?? D.auras[i].level;      // once Dawn moves past it (Ultra Dawn: when she reaches it)
   const farmOpen = i => s.evolved && s.best >= farmOpenAt(i);
-  const farmCost = (i, a) => a.perSecond * D.farm.cost * D.auras[i].price;
+  const farmCost = (i, a) => a.perSecond * D.farm.cost * D.auras[i].price * (1 - Math.min(.75, ab("farmCost") - 1));
   const farmState = i => { const f = s.farm[i]; return !farmOpen(i) ? "locked" : f.left > 0 ? "farming" : f.rest > 0 ? "resting" : "ready"; };
   const canFarm = (i, a) => farmState(i) === "ready" && lv(a.id) > 0 && farmSlot(a) < 0 && farmCost(i, a) <= s.points;
   function farm(i, a) {
@@ -335,6 +419,79 @@ const Core = (() => {
     });
   }
   const productRate = () => making() ? G.product.perSecond + dustRate() : 0;
+
+  /* ---------- the Dawnverse: stage-ups, the syringe and the injection ---------- */
+  const lastStage = V.stages.length - 1;
+  const stageCost = () => { const k = s.verse.stage, off = ab("stage"); return { dawns: V.stageUp.dawns * V.stageUp.dawnsGrowth ** k / off, cd: V.stageUp.cd * V.stageUp.cdGrowth ** k / off }; };
+  // THE DAWNLANDER FIGHT: Dawn can't move on from the gate stage (Donnie Butcher) until she beats Dawnlander
+  const atGate = () => verse() && s.verse.stage === V.gate.at && !s.verse.gate;
+  // your strength in that fight: the Dawn you're clicking as, and her level
+  const gateStats = () => {
+    const d = shownDawn(), l = d ? mineLv(d.id) : 0, GT = V.gate;
+    return { dawn: d, level: l, hearts: Math.min(GT.mostHearts, GT.hearts + Math.floor(l / GT.levelsPerHeart)), dmg: 1 + GT.dmgPerLevel * l };
+  };
+  function gateOver(won) { if (!atGate()) return false; if (won) s.verse.gate = true; return true; }
+  const canStageUp = () => { if (!verse() || s.verse.stage >= lastStage || atGate()) return false; const c = stageCost(); return s.points >= c.dawns && s.verse.cd >= c.cd; };
+  function stageUp() {
+    if (!canStageUp()) return false;
+    const c = stageCost(), was = V.stages[s.verse.stage].name;
+    s.points -= c.dawns; s.verse.cd -= c.cd; s.verse.stage++;
+    const now = V.stages[s.verse.stage].name;
+    calc();
+    C.say(`Dawn moved on from ${was}, so ${was}s can join the ${D.armyName} and the ${D.farm.name}!`);
+    return now;
+  }
+  const syringeFull = () => s.verse.syr >= CD.syringe;
+  const injectCost = i => CD.inject * CD.injectGrowth ** i;
+  // you can inject once the syringe is full: any Dawnverse Dawn you've reached (after an early injection, only up to where you were)
+  const canInject = i => verse() && syringeFull() && !s.verse.injected && i <= s.verse.stage && (s.verse.cap < 0 || i <= s.verse.cap) && s.verse.cd >= injectCost(i);
+  const injectEarly = () => s.verse.stage < lastStage;
+  function inject(i) {
+    if (!canInject(i)) return false;
+    s.verse.cd -= injectCost(i); s.verse.injected = V.stages[i].name; s.verse.early = injectEarly();
+    if (s.verse.early) s.verse.cap = s.verse.stage;   // Dawns reached after this can't be injected after the fight
+    s.verse.syr = 0;
+    calc();
+    return true;
+  }
+  // SOLDIER DAWN'S FIGHT: you can fight her once a Dawn is injected
+  const canFight = () => verse() && !!s.verse.injected && !s.verse.beaten;
+  // damage per click: your Dawns' levels and the injected Dawn's stage make it stronger
+  // your strength in the fight comes from the level of the Dawn you inject (stage i)
+  const stageLv = i => mineLv(MD.dawns.find(x => x.stage === i)?.id);
+  const soldierStats = (i = V.stages.findIndex(x => x.name === s.verse.injected)) => {
+    const l = stageLv(i);
+    return { level: l, hp: SD.playerHp + SD.hpPerLevel * l, hit: SD.hit * (1 + SD.hitPerLevel * l) * (1 + SD.stageBonus * Math.max(0, i)) };
+  };
+  const soldierHit = () => soldierStats().hit;
+  function soldierOver(won) {
+    if (!canFight()) return false;
+    s.verse.fight = false;
+    if (won) { s.verse.beaten = true; s.verse.angry = false; s.verse.syr = 0; }
+    else {   // lose all your Compound D and half your collectors, then refill and fight again
+      s.verse.cd = 0; s.verse.syr = 0; s.verse.angry = false; s.verse.injected = "";
+      for (const a of G.army.servants) if (s.distributors[a.id]) s.distributors[a.id] = Math.floor(s.distributors[a.id] / 2);
+      if (s.search.who) s.search.n = Math.min(s.search.n, s.distributors[s.search.who] || 0);
+    }
+    calc();
+    return true;
+  }
+  function verseTick(dt) {
+    if (!verse()) return;
+    const n = cdRate() * dt;
+    s.verse.cd += n;
+    if (!s.verse.injected && !s.verse.beaten && s.verse.syr < CD.syringe) {
+      s.verse.syr = Math.min(CD.syringe, s.verse.syr + n * (1 + CD.stageBonus * s.verse.stage) * ab("syringe"));
+      if (syringeFull() && !s.verse.angry) { s.verse.angry = true; C.onAngry(); }
+    }
+    // each kind in the Dawn Force earns XP from what it earns for you (more of them, or Aura Farming, means more XP)
+    for (const a of G.army.servants) {
+      if (!lv(a.id)) continue;
+      const e = kindEarns(a);
+      const slot = farmSlot(a);   // Aura Farming: her XP is multiplied by the aura's boost too
+      mineXp(mineOf(a.form)?.id, MD.earnXp * (Math.log10(1 + e.dawns) + Math.log10(1 + e.cd)) * (slot < 0 ? 1 : D.auras[slot].boost * ab("farm")) * dt);
+    }
+  }
 
   /* ---------- Dawnku and her auras ---------- */
   const auraAt = level => D.auras.reduce((at, a, i) => a.level <= level ? i : at, -1);   // -1 = no aura yet
@@ -386,11 +543,11 @@ const Core = (() => {
   }
 
   // Every click, Dawn earned and Product made is 1 XP.
-  function click() { s.points += rate.click; addXp(1 + rate.click);  return rate.click; }
+  function click() { s.points += rate.click; addXp(1 + rate.click); if (verse()) mineXp(shownDawn()?.id, 1); return rate.click; }
   function tick(dt) {
     const dawns = rate.sec * dt, product = productRate() * dt;
     s.points += dawns; s.product += product; addXp(dawns + product);
-    farmTick(dt); searchTick(dt); buildTick(dt); boonTick(dt); luckyTick(dt);
+    farmTick(dt); searchTick(dt); buildTick(dt); boonTick(dt); luckyTick(dt); verseTick(dt);
     if (s.temu === "on" && !C.fighting) temuTakes(G.temu.perMinute / 60 * dt);
   }
 
@@ -408,6 +565,7 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); calc(); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+  return Object.assign(C, { ab, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, davidTimes, davidCost, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
+    cdRate, luckyOften, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, atGate, gateStats, gateOver, stageCost, canStageUp, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;

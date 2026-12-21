@@ -281,6 +281,58 @@ const Music = (() => {
       hiss(c, d, t + .01, .35, .25, 4000, 1500, "bandpass");
       sweep(c, d, t + .55, 70, 22, 2, .9); hiss(c, d, t + .55, 2.4, .5, 1800, 90);
       [220, 207.7, 196, 174.6].forEach((f, k) => sweep(c, d, t + .8 + k * .4, f, f * .92, 1, .05, "triangle")); return 3.2; },
+    /* ---------- the injection and Soldier Dawn's entrance ---------- */
+    // the syringe glides in: an airy whoosh that rises and falls, with a soft glassy ring as it stops
+    whoosh(c, d, t) { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      n.buffer = noise(c); n.loop = true; f.type = "bandpass"; f.Q.value = 2.2;
+      f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2600, t + .45); f.frequency.exponentialRampToValueAtTime(700, t + .9);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.32, t + .4); g.gain.exponentialRampToValueAtTime(.001, t + .95);
+      n.connect(f); f.connect(g); g.connect(d); n.start(t); n.stop(t + 1);
+      for (const fr of [1760, 2637]) sweep(c, d, t + .85, fr, fr, 1, .025, "sine"); return 1.1; },
+    // the needle goes in: a tiny click and a soft, wet squelch
+    pierce(c, d, t) { hiss(c, d, t, .03, .35, 9000, 4000, "highpass"); sweep(c, d, t, 900, 140, .16, .3, "sine");
+      hiss(c, d, t + .02, .22, .3, 1400, 180, "lowpass"); sweep(c, d, t + .02, 120, 70, .3, .25); return .4; },
+    // the serum flows in: a low liquid gurgle with bubbles, rising in pitch as the syringe empties
+    inject(c, d, t, len = 1.9) {
+      const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), wob = c.createGain();
+      n.buffer = noise(c); n.loop = true; f.type = "bandpass"; f.Q.value = 6;
+      f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(900, t + len);
+      lfo.frequency.value = 9; wob.gain.value = 120; lfo.connect(wob); wob.connect(f.frequency);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5, t + .25); g.gain.setValueAtTime(.5, t + len - .3); g.gain.linearRampToValueAtTime(0, t + len);
+      n.connect(f); f.connect(g); g.connect(d); n.start(t); lfo.start(t); n.stop(t + len + .05); lfo.stop(t + len + .05);
+      swell(c, d, t, 110, 330, len, .07, "triangle");
+      for (let k = 0; k < 16; k++) { const s = t + .1 + Math.random() * (len - .25), fr = 300 + Math.random() * 500 + (s - t) / len * 500; sweep(c, d, s, fr, fr * 1.9, .07, .06, "sine"); }
+      return len + .1; },
+    // she's charged up: a bright rising shimmer over a warm swell and a soft thump
+    surge(c, d, t) { sweep(c, d, t, 80, 50, .5, .45); for (const [k, f] of [[0, 523.3], [1, 659.3], [2, 784], [3, 1046.5]]) sweep(c, d, t + .05 + k * .07, f, f * 1.01, 1.3, .045, "triangle");
+      swell(c, d, t, 220, 440, .9, .05, "sawtooth"); hiss(c, d, t + .1, 1, .08, 9000, 4000, "highpass"); return 1.4; },
+    // the laser charges in her chest: a whine climbing higher and faster, with a rumble under it
+    lasercharge(c, d, t, len = 1.1) {
+      const o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), trem = c.createGain();
+      o.type = "sawtooth"; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(2400, t + len);
+      lfo.frequency.setValueAtTime(8, t); lfo.frequency.exponentialRampToValueAtTime(40, t + len); trem.gain.value = .05; lfo.connect(trem); trem.connect(g.gain);
+      const lp = c.createBiquadFilter(); lp.frequency.setValueAtTime(800, t); lp.frequency.exponentialRampToValueAtTime(7000, t + len);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + len); g.gain.linearRampToValueAtTime(0, t + len + .03);
+      o.connect(lp); lp.connect(g); g.connect(d); o.start(t); lfo.start(t); o.stop(t + len + .05); lfo.stop(t + len + .05);
+      rush(c, d, t, len, .22); swell(c, d, t, 40, 70, len, .25, "sine"); return len; },
+    // the laser bursts out: a sharp crack, a huge low boom, a roaring blast and a long tail
+    laserblast(c, d, t) { hiss(c, d, t, .06, .9, 10000, 3000, "highpass"); sweep(c, d, t, 1800, 120, .25, .25, "square");
+      sweep(c, d, t, 70, 22, 2.6, 1); hiss(c, d, t, 2.4, .8, 4000, 90); braam(c, d, t + .02, 41.2, 2.2, .35);
+      hiss(c, d, t + .3, 2.2, .18, 1200, 200, "bandpass"); return 2.4; },
+    // the game shatters: crackling, tumbling debris over a rolling rumble
+    shatter(c, d, t) { sweep(c, d, t, 60, 28, 2.6, .5); hiss(c, d, t, 2.6, .35, 2400, 120);
+      for (let k = 0; k < 26; k++) { const s = t + Math.pow(Math.random(), 1.6) * 2.1; hiss(c, d, s, .04 + Math.random() * .08, .12 + Math.random() * .22, 6000 + Math.random() * 4000, 1800, "highpass"); }
+      for (let k = 0; k < 7; k++) { const s = t + .2 + Math.random() * 1.6, f = 1400 + Math.random() * 2400; sweep(c, d, s, f, f * .8, .35, .02, "triangle"); }
+      return 2.6; },
+    // "Soldier Dawn is pissed off!": a dark growl swelling up with a heartbeat thump
+    rumble(c, d, t) { swell(c, d, t, 38, 52, 1.3, .3, "sawtooth"); hiss(c, d, t, 1.6, .25, 300, 900, "lowpass");
+      for (const s of [0, .45, .9]) { sweep(c, d, t + s, 70, 40, .35, .5); sweep(c, d, t + s + .16, 60, 36, .3, .32); }
+      choir(c, d, t + .1, 146.8, 2.2, .03); return 1.9; },
+    // she flies at the screen: a rising roar that peaks right as she lands
+    flyin(c, d, t, len = .9) { rush(c, d, t, len, .35); swell(c, d, t, 90, 360, len, .1, "sawtooth"); swell(c, d, t, 45, 80, len, .25, "sine"); return len; },
+    // she lands: a crack, a deep boom, a trailer horn and a drum
+    impact(c, d, t) { hiss(c, d, t, .07, .8, 9000, 3000, "highpass"); sweep(c, d, t, 66, 26, 2.2, 1);
+      hiss(c, d, t, 1.4, .45, 3000, 120); braam(c, d, t, 55, 2.4, .3); timpani(c, d, t, 73.4, .7); return 2.2; },
     lose(c, d, t) { sweep(c, d, t, 160, 25, 2.2, .8, "sawtooth"); hiss(c, d, t, 2, .5, 1500, 80);
       [220, 207.7, 196, 185].forEach((f, k) => sweep(c, d, t + k * .35, f, f * .9, .9, .06, "triangle")); return 2.6; },
   };
@@ -360,9 +412,9 @@ const Music = (() => {
     powerUp: effect,
     sfx,
     // Renders a sound effect without playing it (used for testing).
-    renderSfx(kind) {
+    renderSfx(kind, arg) {
       const c = new OfflineAudioContext(1, 44100 * 3.5, 44100), m = c.createGain();
-      m.gain.value = .5; m.connect(c.destination); SFX[kind](c, m, .05);
+      m.gain.value = .5; m.connect(c.destination); SFX[kind](c, m, .05, arg);
       return c.startRendering();
     },
     // Renders a power-up sound without playing it (used for testing).

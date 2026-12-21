@@ -71,6 +71,21 @@ const GAME = {
       { id: "a4", form: "Dawnsenberg", cost: 2e12, growth: 1.08, perSecond: 4e9, distributor: true, dust: 15 },
       // Dawnku joins once Dawnos is beaten (Dawn has moved on to the multiverse)
       { id: "a5", form: "Dawnku", cost: 2e15, growth: 1.08, perSecond: 2.5e12, distributor: true, dust: 50 },
+      // The Dawnverse (after Dawnos): each one joins once Dawn moves on from that stage
+      // the Dawns between Dawnos and the Dawnverse (they join once Dawn moves on from them)
+      { id: "a13", form: "Dewghie",        cost: 4e15,   growth: 1.09, perSecond: 5e12,   distributor: true, dust: 60 },
+      { id: "a14", form: "Dawns Milk",     cost: 8e15,   growth: 1.09, perSecond: 8e12,   distributor: true, dust: 70 },
+      { id: "a15", form: "Dawnchi",        cost: 1.5e16, growth: 1.09, perSecond: 1.2e13, distributor: true, dust: 80 },
+      { id: "a16", form: "Dawniko",        cost: 2.5e16, growth: 1.09, perSecond: 1.6e13, distributor: true, dust: 90 },
+      { id: "a17", form: "Dawnlight",      cost: 4e16,   growth: 1.09, perSecond: 2.1e13, distributor: true, dust: 100 },
+      { id: "a18", form: "Donnie Butcher", cost: 5e16,   growth: 1.09, perSecond: 2.6e13, distributor: true, dust: 110 },
+      { id: "a6",  form: "The Deawn",   cost: 6e16, growth: 1.09, perSecond: 3e13, distributor: true, dust: 120 },
+      { id: "a7",  form: "Queen Mawn",  cost: 2e18, growth: 1.09, perSecond: 4e14, distributor: true, dust: 300 },
+      { id: "a8",  form: "Sister Dawn", cost: 6e19, growth: 1.09, perSecond: 5e15, distributor: true, dust: 750 },
+      { id: "a9",  form: "Dawn Train",  cost: 2e21, growth: 1.09, perSecond: 6e16, distributor: true, dust: 1800 },
+      { id: "a10", form: "Dawnfront",   cost: 6e22, growth: 1.09, perSecond: 8e17, distributor: true, dust: 4500 },
+      { id: "a11", form: "Dawn Noir",   cost: 2e24, growth: 1.09, perSecond: 1e19, distributor: true, dust: 11000 },
+      { id: "a12", form: "Dawnlander",  cost: 6e25, growth: 1.09, perSecond: 1.3e20, distributor: true, dust: 27000 },
     ],
   },
 
@@ -177,6 +192,8 @@ const GAME = {
   ],
 
   tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm", balls: "David Balls", store: "Store" },
+  // after Dawnos these tabs take the place of Boosts and David Balls
+  dawnverseTabs: { balls: "Compound D" },   // (Boosts goes away: each Dawn's level and ability are in the Dawn Force)
 
   /* CPS DAWN: pops up somewhere on the clicker screen every so often ("every": between this many seconds)
      and leaves after "stay" seconds. Click her for a random boost that lasts "seconds". */
@@ -201,6 +218,147 @@ const GAME = {
       { id: "xp",    name: "Fast levels",   text: "XP x5 for 10 minutes.", times: 5, minutes: 10 },
     ],
   },
+  /* THE DAWNVERSE: after Dawnos. Dawn's stage no longer follows her level: Stage Up costs Dawns and
+     Compound D (each stage costs "growth" times more). The Dawn she leaves can join the Dawn Force
+     (and so the Aura Farm). The pictures and colours of each stage are below. */
+  dawnverse: {
+    name: "The Dawnverse",
+    title: "The Dawnverse takes over!",
+    message: "With Dawnos gone, the Dawnverse has taken over. Dawn's stage no longer follows her level: stage her up with Dawns and Compound D, the blue serum your collectors now search for. Level up every Dawn you've collected in My Dawns, and fill the syringe in the Compound D tab...",
+    stageUp: { dawns: 4e17, dawnsGrowth: 2.7, cd: 4e6, cdGrowth: 2 },
+    stages: [
+      { name: "Dewghie",        image: "images/dewghie.jpg",        accent: "#c98a4a", sky: ["#1a120a", "#6b4a2a"], land: "#2a1c10" },
+      { name: "Dawns Milk",     image: "images/dawns-milk.jpg",     accent: "#d4af37", sky: ["#120d08", "#5a3e1e"], land: "#1e1509" },
+      { name: "Dawnchi",        image: "images/dawnchi.jpg",        accent: "#8a9a5b", sky: ["#0e120a", "#4a5530"], land: "#1a2010" },
+      { name: "Dawniko",        image: "images/dawniko.jpg",        accent: "#b3473f", sky: ["#14090a", "#5e2422"], land: "#220e0e" },
+      { name: "Dawnlight",      image: "images/dawnlight.jpg",      accent: "#f2d06b", sky: ["#1a1a2e", "#c9a84a"], land: "#2a2440" },
+      { name: "Donnie Butcher", image: "images/donnie-butcher.jpg", accent: "#a33a2a", sky: ["#0d0a08", "#4a2418"], land: "#1a100c" },
+      { name: "The Deawn",   image: "images/the-deawn.jpg",   accent: "#1fb59c", sky: ["#0b4f5c", "#3fb8a8"], land: "#0f3d3a" },
+      { name: "Queen Mawn",  image: "images/queen-mawn.jpg",  accent: "#c9773a", sky: ["#3a1a10", "#b0562a"], land: "#4a2a18" },
+      { name: "Sister Dawn", image: "images/sister-dawn.jpg", accent: "#d9a520", sky: ["#2a1d08", "#a8781c"], land: "#3b2a10" },
+      { name: "Dawn Train",  image: "images/dawn-train.jpg",  accent: "#3a7bff", sky: ["#0a1a4a", "#2f6bff"], land: "#0d2266" },
+      { name: "Dawnfront",   image: "images/dawnfront.jpg",   accent: "#d33a3a", sky: ["#1a0a12", "#7a1f2c"], land: "#2a0d14" },
+      { name: "Dawn Noir",   image: "images/dawn-noir.jpg",   accent: "#9aa3b2", sky: ["#050608", "#2a2e36"], land: "#0b0c10" },
+      { name: "Dawnlander",  image: "images/dawnlander.jpg",  accent: "#e0b23c", sky: ["#0d1b3d", "#7a1f2c"], land: "#1a2340" },
+    ],
+    // THE DAWNLANDER FIGHT (dawnlander.js): before Dawn can move on from stage "at" (Donnie Butcher), she has to beat Dawnlander in a quick mini fight.
+    // Click the stars on her picture to hit her ("hp" hits at 1 damage each) and dodge her eye lasers, within "time" seconds.
+    // The Dawn you're clicking as decides your hearts ("hearts" + 1 for every "levelsPerHeart" of her levels, up to "mostHearts")
+    // and how hard each star hits (1 + "dmgPerLevel" for each of her levels). Losing costs nothing.
+    gate: { at: 5, name: "Dawnlander", image: "images/dawnlander.jpg", hp: 30, time: 30, hearts: 2, levelsPerHeart: 4, mostHearts: 8, dmgPerLevel: 0.08 },
+    // How much the Dawn Force earns after Dawnos (1 = full). Lower, so clicks, helpers and My Dawns matter too.
+    forceTimes: 0.35,
+  },
+
+  /* COMPOUND D (after Dawnos): the blue serum. Collectors search for it instead of making David Dust
+     (they still bring back "dustShare" of it as David Dust, which is only for the Store now).
+     It multiplies XP (+1 for every "boost", up to "most") and makes CPS Dawn show up more often.
+     THE SYRINGE fills as collectors bring it in ("need" to fill, "stageBonus" faster for every stage).
+     Once it's full, inject a Dawnverse Dawn: it costs "inject" Compound D, "injectGrowth" times more for each later stage. */
+  compound: {
+    name: "Compound D", boost: 3e6, most: 12, dustShare: 0.25,
+    syringe: 4e7, stageBonus: 0.17, inject: 1.5e7, injectGrowth: 1.6,
+    angry: "Soldier Dawn is pissed off!",
+    angryText: "The syringe is full of Compound D. Inject one of your Dawnverse Dawns from the Compound D tab when you're ready to face her. Later stages take more Compound D.",
+    early: "There are still stronger Dawns to be found!",
+    earlyText: "You haven't reached Dawnlander yet. You can inject now, but any Dawn you reach after this can't be injected after the Soldier Dawn fight.",
+  },
+  /* SOLDIER DAWN'S FIGHT (after the injection): it plays like the Dawnos battle (soldier.js has the details).
+     It all depends on the level of the Dawn you inject, so leveling her up pays off (a low-level Dawn barely stands a chance):
+     - your health = "playerHp" + "hpPerLevel" for each of her levels
+     - each click hits Soldier Dawn (who has "hp" health) for "hit" x (1 + "hitPerLevel" for each of her levels) x (1 + "stageBonus" per stage of that Dawn)
+     Your Dawn follows your cursor; click Soldier Dawn to hit her. Clicks charge the Compound Surge ("charge" clicks; it hits for "surge" clicks).
+     Her attacks cost you "shot", "punch", "laser" or "junk" health. Blocking a fist hits her for "block" clicks; blue orbs heal "heal" of the health you've lost.
+     Win: the whole game earns "winTimes" more, and Compound D becomes a boost to CPS Dawn (how often she shows, and how strong).
+     Lose (or give up, or leave the page mid-fight): you lose all your Compound D and half your collectors, and have to refill the syringe and fight again. */
+  soldier: {
+    name: "Soldier Dawn", image: "images/soldier-dawn.jpg",
+    hp: 2400, playerHp: 50, hpPerLevel: 10, hit: 2, hitPerLevel: 0.15, stageBonus: 0.075,
+    shot: 9, punch: 16, laser: 24, junk: 12, block: 6,
+    charge: 40, surge: 60, heal: 0.3,
+    winTimes: 2, luckyEvery: 6, luckyPower: 10,
+    phases: ["Soldier", "Overheat", "Meltdown"],
+    winTitle: "You beat Soldier Dawn!",
+    winText: "Congratulations! Soldier Dawn is down for good. Your whole game now earns x2, and Compound D now makes CPS Dawn show up more often and hit harder. Even more progression is coming soon!",
+    loseTitle: "Soldier Dawn won",
+    loseText: "You lost all your Compound D and half of your collectors. Refill the syringe and inject a Dawn to fight her again.",
+  },
+
+  /* YOUR DAWNS' LEVELS (after Dawnos, in the Dawn Force tab; Boosts goes away): every Dawn you've collected
+     has a level and an ability, and levels up by herself when she has enough XP ("xp" for level 1, "xpGrowth" more each level).
+     Each Dawn only earns XP for her OWN part in your progress:
+     - the Dawn you equip (the one you click) gets 1 XP per click
+     - each kind in the Dawn Force gets XP every second from what it earns for you: "earnXp" x (digits of its Dawns per second
+       + digits of its Compound D per second), so more of them and collectors level her faster;
+       while she's Aura Farming, that XP is multiplied by the aura's boost (x2 aura = twice as fast)
+     "per" = how much stronger the ability gets per level.
+     Ability types: click, helpers, force, xp, cd (Compound D), dust (David Dust), all, stage (cheaper stage-ups),
+     syringe (fills faster), lucky (CPS Dawn shows up more), luckyPower (her boosts are stronger), farm (stronger auras), farmCost (cheaper auras). */
+  mydawns: {
+    name: "Dawn Levels", xp: 60, xpGrowth: 1.4, earnXp: 0.05,
+    dawns: [
+      { id: "normal", name: "Normal Dawn", image: "images/dawn-normal.jpg", ability: "click", per: 0.10 },
+      { id: "kid", name: "Kid Dawn", image: "images/dawn-kid.jpg", ability: "helpers", per: 0.10 },
+      { id: "old", name: "Old Dawn", image: "images/dawn-old.jpg", ability: "xp", per: 0.06 },
+      { id: "man", name: "Man Dawn", image: "images/dawn-man.jpg", ability: "force", per: 0.08 },
+      { id: "dawnsenberg", name: "Dawnsenberg", image: "images/dawn-dawnsenberg.jpg", ability: "dust", per: 0.10 },
+      { id: "temu", name: "Temu Dawn", image: "images/temu-dawn-still.jpg", ability: "farmCost", per: 0.04 },
+      { id: "dawnku", name: "Dawnku", image: "images/dawnku.jpg", ability: "all", per: 0.05 },
+      { id: "super1", name: "Super Dawn", image: "images/dawnku.jpg", ability: "farm", per: 0.06 },
+      { id: "super2", name: "Super Dawn 2", image: "images/dawnku.jpg", ability: "luckyPower", per: 0.05 },
+      { id: "super3", name: "Super Dawn 3", image: "images/dawnku.jpg", ability: "lucky", per: 0.06 },
+      { id: "god", name: "Dawn God", image: "images/dawnku-red.jpg", ability: "click", per: 0.12 },
+      { id: "supergod", name: "Super Dawn God", image: "images/dawnku-blue.jpg", ability: "helpers", per: 0.12 },
+      { id: "ultra", name: "Ultra Dawn", image: "images/dawnku-galaxy.jpg", ability: "all", per: 0.06 },
+      { id: "dewghie", name: "Dewghie", image: "images/dewghie.jpg", ability: "xp", per: 0.08, stage: 0 },
+      { id: "milk", name: "Dawns Milk", image: "images/dawns-milk.jpg", ability: "dust", per: 0.10, stage: 1 },
+      { id: "dawnchi", name: "Dawnchi", image: "images/dawnchi.jpg", ability: "force", per: 0.12, stage: 2 },
+      { id: "dawniko", name: "Dawniko", image: "images/dawniko.jpg", ability: "farm", per: 0.08, stage: 3 },
+      { id: "dawnlight", name: "Dawnlight", image: "images/dawnlight.jpg", ability: "luckyPower", per: 0.10, stage: 4 },
+      { id: "butcher", name: "Donnie Butcher", image: "images/donnie-butcher.jpg", ability: "click", per: 0.12, stage: 5 },
+      { id: "deawn", name: "The Deawn", image: "images/the-deawn.jpg", ability: "cd", per: 0.10, stage: 6 },
+      { id: "mawn", name: "Queen Mawn", image: "images/queen-mawn.jpg", ability: "stage", per: 0.04, stage: 7 },
+      { id: "sister", name: "Sister Dawn", image: "images/sister-dawn.jpg", ability: "syringe", per: 0.10, stage: 8 },
+      { id: "train", name: "Dawn Train", image: "images/dawn-train.jpg", ability: "click", per: 0.15, stage: 9 },
+      { id: "front", name: "Dawnfront", image: "images/dawnfront.jpg", ability: "helpers", per: 0.15, stage: 10 },
+      { id: "noir", name: "Dawn Noir", image: "images/dawn-noir.jpg", ability: "lucky", per: 0.08, stage: 11 },
+      { id: "lander", name: "Dawnlander", image: "images/dawnlander.jpg", ability: "all", per: 0.10, stage: 12 },
+    ],
+  },
+
+  /* DAVID STORE UPGRADES (after Dawnos): bought with David Dust, again and again. Each level multiplies
+     clicks or helpers by "times", so clicking and helpers stay useful the whole game. */
+  davidUps: [
+    // "unlock" = the David Dust it costs in the David Store; then it shows up in the Click or Helpers tab,
+    // where you level it up with Dawns like any other upgrade: each level costs "cost" Dawns ("growth" times more each level)
+    { id: "d1",  name: "David's Fist",        icon: "hand",     type: "click",   times: 1.25, unlock: 1e6,  cost: 5e17,  growth: 1.6 },
+    { id: "d2",  name: "David's Grip",        icon: "glove",    type: "click",   times: 1.6,  unlock: 1e8,  cost: 5e19,  growth: 1.9 },
+    { id: "d3",  name: "David's Lightning",   icon: "bolt",     type: "click",   times: 2.2,  unlock: 5e9,  cost: 5e21, growth: 2.3 },
+    { id: "d7",  name: "David's Thunderclap", icon: "burst",    type: "click",   times: 3,    unlock: 2e11, cost: 5e23, growth: 2.6 },
+    { id: "d8",  name: "David's Infinity Hand", icon: "infinity", type: "click", times: 4.5,  unlock: 1e13, cost: 5e25, growth: 3 },
+    { id: "d4",  name: "David's Helpers",     icon: "people",   type: "helpers", times: 1.25, unlock: 1e6,  cost: 5e17,  growth: 1.6 },
+    { id: "d5",  name: "David's Workshop",    icon: "factory",  type: "helpers", times: 1.6,  unlock: 1e8,  cost: 5e19,  growth: 1.9 },
+    { id: "d6",  name: "David's City",        icon: "city",     type: "helpers", times: 2.2,  unlock: 5e9,  cost: 5e21, growth: 2.3 },
+    { id: "d9",  name: "David's Rocket Fleet", icon: "rocket",  type: "helpers", times: 3,    unlock: 2e11, cost: 5e23, growth: 2.6 },
+    { id: "d10", name: "David's Galaxy",      icon: "planet",   type: "helpers", times: 4.5,  unlock: 1e13, cost: 5e25, growth: 3 },
+  ],
+
+  /* DAVID'S BOOSTS (after Dawnos): bought once in the David Store with David Dust, then they show in the Boosts tab and stay on.
+     "type": "all" = everything earns more, "click" = Dawns per click, "helpers" = helpers earn more,
+     "force" = the Dawn Force earns more, "share" = each click also earns this share of your Dawns per second. */
+  davidBoosts: [
+    { id: "db1",  name: "David's Blessing",  icon: "sun",      type: "all",     amount: 1.5,  cost: 2e6 },
+    { id: "db2",  name: "David's Knuckles",  icon: "hand",     type: "click",   amount: 3,    cost: 8e6 },
+    { id: "db3",  name: "Dawn Force Drills", icon: "people",   type: "force",   amount: 2,    cost: 4e7 },
+    { id: "db4",  name: "David's Toolbelt",  icon: "hammer",   type: "helpers", amount: 2,    cost: 2e8 },
+    { id: "db5",  name: "David's Crown",     icon: "star",     type: "all",     amount: 2,    cost: 1e9 },
+    { id: "db6",  name: "David's Bond",      icon: "link",     type: "share",   amount: 0.05, cost: 6e9 },
+    { id: "db7",  name: "David's Army",      icon: "people",   type: "force",   amount: 3,    cost: 4e10 },
+    { id: "db8",  name: "David's Hammer",    icon: "burst",    type: "click",   amount: 5,    cost: 3e11 },
+    { id: "db9",  name: "David's Sunrise",   icon: "sun",      type: "all",     amount: 3,    cost: 2e12 },
+    { id: "db10", name: "Endless David",     icon: "infinity", type: "all",     amount: 5,    cost: 2e13 },
+  ],
+
   /* STORE (after beating Dawnos): the items and prices are in cosmetics.js.
      The Shop sells for Dawns; the David Store sells its own animated items for David Dust. */
   store: { name: "Store", shop: "Shop", david: "David Store", seasonal: "Seasonal",
