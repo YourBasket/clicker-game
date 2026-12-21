@@ -2,7 +2,7 @@
 "use strict";
 const Core = (() => {
   const G = GAME, D = G.dawnku, X = G.dawnos, B = G.balls, M = G.multiverse, C = { say() {}, onForm() {}, onTakeover() {}, onAura() {}, onDawnos() {}, onStone() {}, onSnap() {}, fighting: false, G };   // ui.js fills these in
-  const LOOKS = ["skin", "style", "border", "fx", "bg", "font", "music"];   // the store's slots
+  const LOOKS = ["skin", "style", "border", "fx", "bg", "music"];   // the store's slots
   const num = v => typeof v === "number" && isFinite(v) && v >= 0 ? v : 0;
   let s, rate = {};
 
@@ -24,7 +24,8 @@ const Core = (() => {
     // Dawnos: whether her warning was shown, whether she's been beaten, and the second-chance rematch.
     const dn = d.dawnos && typeof d.dawnos === "object" ? d.dawnos : {};
     n.dawnos = { warned: dn.warned === true, seen: dn.seen === true, won: dn.won && n.evolved ? true : false, rematch: dn.rematch === true };
-    const top = maxLevel(n);
+    // (after Dawnos, a level already past the cap is kept: the cap only stops new levels)
+    const top = n.dawnos.won ? Math.max(maxLevel(n), Math.floor(num(d.level)), Math.floor(num(d.best))) : maxLevel(n);
     n.level = Math.min(n.level, top);
     n.best = Math.min(top, Math.max(n.level, Math.floor(num(d.best))));   // the highest level ever reached
     n.peace = d.peace === true && n.dawnos.won;   // (old) the max-level message was shown
@@ -67,6 +68,7 @@ const Core = (() => {
       n.rollNote = true;   // tell them once
     } else n.rollNote = d.rollNote === true;
     n.fix1 = true;
+    n.fix2 = d.fix2 === true;   // the level-cap restore (done in ui.js) has run
     // store: what you own and what's equipped (a few were battle pass items in a test version: kept if still sold)
     const lo = d.look && typeof d.look === "object" ? d.look : d.pass && typeof d.pass === "object" ? d.pass : {};
     const owned = new Set((Array.isArray(lo.owned) ? lo.owned : []).filter(id => typeof id === "string" && COSMETICS.get(id)));
@@ -74,9 +76,6 @@ const Core = (() => {
     const eq = lo.equip && typeof lo.equip === "object" ? lo.equip : {}, equip = {};
     for (const slot of LOOKS) { const c = COSMETICS.get(eq[slot]); equip[slot] = c && owned.has(c.id) && c.kind === slot ? c.id : `${slot}-${slot === "skin" ? "dawnbob" : "none"}`; }
     n.look = { owned: [...owned], equip };
-    // account level XP (never goes down). Saves from before it existed get what their progress so far has earned.
-    if (d.account && typeof d.account === "object") n.account = { xp: num(d.account.xp), party: Math.floor(num(d.account.party)) };
-    else { let xp = n.xp; for (let l = 1; l < n.best; l++) xp += needXp(l); n.account = { xp, party: -1 }; }
     const lk = d.lucky && typeof d.lucky === "object" ? d.lucky : {};
     n.lucky = G.lucky.boosts.some(b => b.id === lk.id) ? { id: lk.id, left: Math.min(G.lucky.seconds, num(lk.left)) } : { id: "", left: 0 };
     return n;
@@ -85,7 +84,7 @@ const Core = (() => {
   const dist = a => s.distributors[a.id] || 0;
   // The level cap: 160 until Dawn evolves into Dawnku, then 200 (when Dawnos snaps).
   // after Dawnos: up to the multiverse cap (multiverse.cap in config.js)
-  const maxLevel = (st = s) => st.dawnos?.won ? M.cap : st.evolved ? G.levels.max : X.warnAt;
+  const maxLevel = (st = s) => st.dawnos?.won ? Math.max(M.cap, st.best || 0) : st.evolved ? G.levels.max : X.warnAt;
   // Collectors out searching for David Balls don't earn anything until they come back.
   const away = a => s.search && s.search.who === a.id ? s.search.n : 0;
 
@@ -126,7 +125,6 @@ const Core = (() => {
     return { i, now, next, part: (s.level - now.level + s.xp / needXp(s.level)) / (next.level - now.level) };
   }
   function addXp(n) {
-    s.account.xp += n * xpTimes();   // the account level gets every bit of XP, even at a level cap
     const first = s.level, best = s.best, max = maxLevel();
     if (first >= max) { s.xp = 0; return; }
     s.xp += n * xpTimes();
@@ -247,22 +245,6 @@ const Core = (() => {
     return true;
   }
   function equip(id) { const c = COSMETICS.get(id); if (!c || !owns(id)) return false; s.look.equip[c.kind] = id; return true; }
-
-  /* ---------- account level (never goes down) ---------- */
-  const A = G.account, accNeed = L => A.base * L ** A.power;
-  function account() {
-    let L = 1, xp = s.account.xp;
-    while (xp >= accNeed(L) && L < 1e6) xp -= accNeed(L++);
-    if (s.account.party < 0) s.account.party = Math.floor(L / A.party);   // (no parade for levels reached before this existed)
-    return { level: L, xp, need: accNeed(L) };
-  }
-  // the next Great Dawn Parade that's due (its account level), or 0
-  function partyDue() {
-    const L = account().level, p = Math.floor(L / A.party);
-    if (p <= s.account.party) return 0;
-    s.account.party = p;
-    return p * A.party;
-  }
 
   // CPS Dawn's boost (30 seconds)
   const LK = G.lucky;
@@ -423,6 +405,6 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); calc(); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { owns, priceOf, canBuyLook, buyLook, equip, account, partyDue, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+  return Object.assign(C, { owns, priceOf, canBuyLook, buyLook, equip, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;

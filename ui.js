@@ -26,12 +26,15 @@ function startDawnClicker() {
     const best = x => x && x.d && typeof x.d.best === "number" ? x.d.best : 0;
     if (main && !main.d) keep(SAVES.broken, main.raw);   // a save that won't even read is kept aside, untouched
     // use the main save, unless it's missing or broken, or it's far behind the backup (it was wiped somehow)
-    const order = main && best(main) + 10 >= best(backup) ? [main, backup, pre] : [backup, main, pre];
+    // ONE-TIME FIX (Dec 2026): the level-cap update lowered some saved levels (the backup still has them), so use the backup if it's further along
+    const lowered = main && main.d && main.d.fix2 !== true && best(backup) > best(main);
+    const order = main && !lowered && best(main) + 10 >= best(backup) ? [main, backup, pre] : [backup, main, pre];
     for (const got of order) {
       if (!got) continue;
       try { if (!got.d) throw 0; C.load(got.d); if (got !== main) restored = true; break; }
       catch { keep(SAVES.broken, got.raw); C.load(null); }
     }
+    C.s.fix2 = true;
     if (C.s.rollNote) keep(SAVES.backup, C.s);   // the one-time rollback replaces the backup too
     backupBest = best(read(SAVES.backup));
   }
@@ -129,7 +132,7 @@ function startDawnClicker() {
     set($("nextPct"), "");
     $("nextBar").style.width = "0%";
   }
-  // The store looks (after Dawnos): color style and border on her picture, and the site's background and font.
+  // The store looks (after Dawnos): color style and border on her picture, and the site's background.
   let dressed = "";
   function dressUp() {
     const e = C.s.look.equip, won = C.s.dawnos.won, key = won ? JSON.stringify(e) : "";
@@ -137,18 +140,11 @@ function startDawnClicker() {
     dressed = key;
     const clicker = $("clicker"), root = document.documentElement;
     for (const c of [...clicker.classList]) if (/^(style|border)-/.test(c)) clicker.classList.remove(c);
-    for (const c of [...root.classList]) if (/^(bg|font)-/.test(c)) root.classList.remove(c);
+    for (const c of [...root.classList]) if (/^(bg|font)-/.test(c)) root.classList.remove(c);   // (font-: from an older version)
     if (!won) return;
     if (e.style !== "style-none") clicker.classList.add(e.style);
     if (e.border !== "border-none") clicker.classList.add(e.border);
     if (e.bg !== "bg-none") root.classList.add(e.bg);
-    if (e.font !== "font-none") { const f = COSMETICS.get(e.font); loadFont(f); root.classList.add(e.font); }
-  }
-  const fontsLoaded = new Set();
-  function loadFont(f) {
-    if (!f.url || fontsLoaded.has(f.id)) return;
-    fontsLoaded.add(f.id);
-    document.head.append(h("link", { rel: "stylesheet", href: `https://fonts.googleapis.com/css2?family=${f.url}&display=swap` }));
   }
   // what flies out of Dawn when you click her (the equipped click effect)
   function clickFx(x, y) {
@@ -200,11 +196,6 @@ function startDawnClicker() {
     set($("levelNum"), fmt(C.s.level));
     $("levelBar").style.width = (maxed ? 1 : C.s.xp / C.needXp(C.s.level)) * 100 + "%";
     set($("levelXp"), maxed ? "MAX LEVEL" : `${fmt(C.s.xp)} of ${fmt(C.needXp(C.s.level))} XP`);
-    const a = C.account();   // the account level: never goes down, on its own XP curve
-    set($("acctNum"), a.level.toLocaleString("en-US"));
-    $("acctBar").style.width = a.xp / a.need * 100 + "%";
-    set($("acctXp"), `${fmt(a.xp)} of ${fmt(a.need)} XP`);
-    $("acct").setAttribute("aria-label", `Account level ${a.level}, ${Math.floor(a.xp / a.need * 100)}% to the next`);
   }
   // After beating Dawnos (back on the main screen), the multiverse message shows once.
   // Players who beat her before this update see it the next time they play.
@@ -426,7 +417,6 @@ function startDawnClicker() {
     else if (c.kind === "border") { box.classList.add("borderart", c.id); box.append(photo({ image: G.multiverse.image, name: "" })); }
     else if (c.kind === "fx") box.append(h("b", { class: "fxart", style: `color:${c.colors?.[0] || "#fff"}` }, c.glyphs ? c.glyphs.join("") : "+1"));
     else if (c.kind === "bg") { box.classList.add("bgart"); box.dataset.bg = c.id; }
-    else if (c.kind === "font") { loadFont(c); box.append(h("b", { class: "fontart", style: c.family ? `font-family:"${c.family}"` : "" }, "Aa")); }
     else if (c.kind === "music") { box.classList.add("musicart"); box.append(h("b", null, "♫")); }
     return box;
   }
@@ -459,7 +449,7 @@ function startDawnClicker() {
       key = k;
       for (const b of pick.children) b.setAttribute("aria-selected", b.dataset.side === side);
       const david = side === "david";
-      const intro = david ? `Exclusive animated items, paid in ${D.dust.name}. You have ${fmt(C.s.product)}.` : `Change Dawn's look, the frame around her, the whole site and the music, paid in ${G.currency}. You have ${fmt(C.s.points)}.`;
+      const intro = david ? `Exclusive animated items, paid in ${D.dust.name}. You have ${fmt(C.s.product)}.` : `Change Dawn's look, the frame around her, the background and the music, paid in ${G.currency}. You have ${fmt(C.s.points)}.`;
       body.replaceChildren(h("p", { class: "storeintro" }, plain(intro)), ...Object.entries(COSMETICS.kinds).map(([kind, label]) => {
         const items = COSMETICS.list.filter(c => c.kind === kind && !!c.david === david && (david || true));
         return items.length ? h("section", null, h("h3", null, label), h("div", { class: "lgrid" }, ...items.map(card))) : null;
@@ -948,7 +938,7 @@ function startDawnClicker() {
   async function sendScore(name = me.name, force = false) {
     if (stopped) return;   // this tab stepped aside
     if (!lbOn || !name) return {};
-    const body = { token: me.token, name, level: C.account().level, dawns: Math.floor(C.s.points) }, key = JSON.stringify(body);   // the account level
+    const body = { token: me.token, name, level: C.s.level, dawns: Math.floor(C.s.points) }, key = JSON.stringify(body);
     if (!force && key === lastSent) return {};
     try {
       // Sent as plain text so the browser doesn't need to ask the server first.
@@ -971,7 +961,7 @@ function startDawnClicker() {
   function row(p, mine) {
     return h("li", { class: `rank${mine ? " me" : ""}${p.rank <= 3 ? " top" + p.rank : ""}` },
       h("span", { class: "place" }, `#${p.rank}`),
-      h("span", { class: "who" }, h("b", null, raw(p.name)), h("small", null, `Account Level ${p.level}`)),
+      h("span", { class: "who" }, h("b", null, raw(p.name)), h("small", null, `Level ${p.level}`)),
       h("span", { class: "amt" }, h("b", null, fmt(p.dawns)), h("small", null, G.currency)));
   }
   function drawBoard() {
@@ -1002,7 +992,7 @@ function startDawnClicker() {
     }
     const list = board.players.map(p => row(p, me.name && p.name.toLowerCase() === me.name.toLowerCase()));
     if (me.name && myRank > board.players.length && board.players.length)
-      list.push(h("li", { class: "gap", "aria-hidden": "true" }, "⋯"), row({ rank: myRank, name: me.name, level: C.account().level, dawns: Math.floor(C.s.points) }, true));
+      list.push(h("li", { class: "gap", "aria-hidden": "true" }, "⋯"), row({ rank: myRank, name: me.name, level: C.s.level, dawns: Math.floor(C.s.points) }, true));
     const note = lbState === "offline" ? "The leaderboard is offline right now. Your game still saves."
       : lbState === "loading" ? "Loading…" : !board.players.length ? "No one is on the leaderboard yet. Be the first!"
       : `${board.total} player${board.total === 1 ? "" : "s"}`;
@@ -1093,42 +1083,13 @@ function startDawnClicker() {
     stage.append(el); lucky = el;
   }
 
-  /* ---------- the Great Dawn Parade (every 1,000 account levels) ---------- */
-  const HAT = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L80 92 H20 Z" fill="#ff5fa2" stroke="#b0306d" stroke-width="3" stroke-linejoin="round"/><path d="M50 6 L57 26 H43 Z M38 46 H62 L66 58 H34 Z M28 74 H72 L76 86 H24 Z" fill="#ffe14d"/><circle cx="50" cy="8" r="8" fill="#fff"/></svg>`;
-  function partyCheck() {
-    if (document.hidden || document.querySelector("dialog[open]") || !$("cine").hidden || !$("arena").hidden || C.fighting || snapping || Dust.active || $("gauntletfx") || $("parade")) return;
-    const n = C.partyDue();
-    if (n) { save(); parade(n); }
-  }
-  function parade(n) {
-    const A = G.account, joke = A.jokes[(n / A.party - 1) % A.jokes.length].replace("{n}", n.toLocaleString("en-US"));
-    const faces = [...new Set([...G.forms.map(f => f.image), G.dawnku.image, ...G.dawnku.auras.map(a => a.image), G.multiverse.image, G.lucky.image, G.temu.still])];
-    const box = h("div", { id: "parade", class: "parade", role: "status" },
-      h("div", { class: "banner" }, h("small", null, "The Great Dawn Parade"), h("b", null, `Account Level ${n.toLocaleString("en-US")}!`), h("p", null, plain(joke))));
-    const line = h("div", { class: "conga", "aria-hidden": "true" });
-    for (let i = 0; i < 16; i++) {
-      const d = h("span", { class: "dancer" }); d.style.setProperty("--i", i);
-      d.append(h("img", { src: faces[i % faces.length], alt: "" })); const hat = h("i"); hat.innerHTML = HAT; d.append(hat);
-      line.append(d);
-    }
-    for (let i = 0; i < 40; i++) {
-      const c = h("span", { class: "confetto", "aria-hidden": "true" }, ["▬", "■", "▲", "✦"][i % 4]);
-      Object.assign(c.style, { left: Math.random() * 100 + "%", color: ["#ff4f7a", "#3ad1ff", "#ffd23a", "#40c057", "#9b6bff"][i % 5], animationDelay: Math.random() * 3 + "s", animationDuration: 2.5 + Math.random() * 2 + "s" });
-      box.append(c);
-    }
-    box.append(line); document.body.append(box);
-    Music.sfx("kazoo");
-    if (!calmMotion.matches) { document.querySelector(".game")?.classList.add("jelly"); setTimeout(() => document.querySelector(".game")?.classList.remove("jelly"), 3200); }
-    setTimeout(() => { box.classList.add("bye"); setTimeout(() => box.remove(), 800); }, 9000);
-  }
-
   let before = Date.now(), sinceSave = 0;
   const loop = setInterval(() => {
     const t = Date.now(), dt = Math.min(60, Math.max(0, (t - before) / 1e3));   // no big payout after the computer sleeps
     before = t;
     C.tick(dt);
     if ((sinceSave += dt) > 10) { sinceSave = 0; save(); }
-    draw(); luckyCheck(); partyCheck();
+    draw(); luckyCheck();
   }, 100);
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });

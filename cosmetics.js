@@ -4,7 +4,7 @@
    - style: a color effect on her picture ("style-..." classes in style.css)
    - border: the frame around her picture ("border-..." classes in style.css)
    - fx: what flies out when you click Dawn
-   - bg / font: the look of the whole site ("bg-..." / "font-..." classes in style.css)
+   - bg: the background of the whole site ("bg-..." classes in style.css)
    - music: the soundtrack on the main screen (a song from songs.js)
    "free" ones everyone has. Prices are easy to change here. */
 "use strict";
@@ -48,20 +48,6 @@ const COSMETICS = (() => {
     { id: "bg-synthwave", kind: "bg", name: "Synthwave", dawns: 3e17 },
     { id: "bg-galaxy", kind: "bg", name: "Galaxy", dawns: 8e17 },
 
-    // ---- fonts (from Google Fonts) ----
-    { id: "font-none", kind: "font", name: "Inter", free: true },
-    { id: "font-bubbly", kind: "font", name: "Bubbly", dawns: 1e16, family: "Fredoka", url: "Fredoka:wght@400;600;700" },
-    { id: "font-comic", kind: "font", name: "Comic", dawns: 3e16, family: "Comic Neue", url: "Comic+Neue:wght@400;700" },
-    { id: "font-arcade", kind: "font", name: "Arcade", dawns: 1e17, family: "Press Start 2P", url: "Press+Start+2P", small: true },
-    { id: "font-hero", kind: "font", name: "Hero", dawns: 3e17, family: "Bangers", url: "Bangers" },
-    // ---- borders around her picture ----
-    { id: "border-none", kind: "border", name: "Stage frame", free: true },
-    { id: "border-silver", kind: "border", name: "Silver", dawns: 1e16 },
-    { id: "border-gold", kind: "border", name: "Gold", dawns: 4e16 },
-    { id: "border-rose", kind: "border", name: "Rose", dawns: 8e16 },
-    { id: "border-mint", kind: "border", name: "Mint", dawns: 1.5e17 },
-    { id: "border-rainbow", kind: "border", name: "Rainbow", dawns: 5e17 },
-
     // ---- soundtracks (songs from songs.js) ----
     { id: "music-none", kind: "music", name: "Dawn's own theme", free: true },
     { id: "music-normal", kind: "music", name: "Normal Dawn", song: "Normal Dawn", dawns: 1e16 },
@@ -89,5 +75,5 @@ const COSMETICS = (() => {
     { id: "music-duststorm", kind: "music", name: "Dust Storm", song: "Dust Storm", dust: 8e8, david: true },
   ];
   const by = Object.fromEntries(L.map(c => [c.id, c]));
-  return { list: L, get: id => by[id], kinds: { skin: "Skins", border: "Borders", style: "Color Styles", fx: "Click Effects", bg: "Backgrounds", font: "Fonts", music: "Soundtracks" } };
+  return { list: L, get: id => by[id], kinds: { skin: "Skins", border: "Borders", style: "Color Styles", fx: "Click Effects", bg: "Backgrounds", music: "Soundtracks" } };
 })();
