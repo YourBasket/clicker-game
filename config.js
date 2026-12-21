@@ -203,7 +203,8 @@ const GAME = {
   },
   /* STORE (after beating Dawnos): the items and prices are in cosmetics.js.
      The Shop sells for Dawns; the David Store sells its own animated items for David Dust. */
-  store: { name: "Store", shop: "Shop", david: "David Store", seasonal: "Seasonal" },
+  store: { name: "Store", shop: "Shop", david: "David Store", seasonal: "Seasonal",
+    priceTimes: 3 },   // every price in cosmetics.js is multiplied by this (raise it to make the Store harder)
 
 
   /* CLICK: "adds" = extra Dawns per click. */

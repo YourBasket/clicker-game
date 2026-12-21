@@ -30,6 +30,14 @@ const COSMETICS = (() => {
     { id: "skin-ultra", kind: "skin", name: "Ultra Dawn", dawns: 1e19, image: "images/dawnku-galaxy.jpg", aura: "images/aura-galaxy.webp" },
     { id: "skin-67", kind: "skin", name: "67 Dawn", dawns: 6.7e17, image: "images/dawn-67.jpg" },
 
+    // ---- borders around Dawn's picture ----
+    { id: "border-none", kind: "border", name: "No border", free: true },
+    { id: "border-silver", kind: "border", name: "Silver", dawns: 1e16 },
+    { id: "border-gold", kind: "border", name: "Gold", dawns: 3e16 },
+    { id: "border-rose", kind: "border", name: "Rose", dawns: 5e16 },
+    { id: "border-mint", kind: "border", name: "Mint", dawns: 8e16 },
+    { id: "border-rainbow", kind: "border", name: "Rainbow", dawns: 2e17 },
+
     // ---- color styles ----
     { id: "style-none", kind: "style", name: "No style", free: true },
     { id: "style-gold", kind: "style", name: "Gold", dawns: 2e16 },

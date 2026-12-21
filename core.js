@@ -234,17 +234,20 @@ const Core = (() => {
   const boonTimes = id => (s.boon?.left && s.boon.id === id ? M.boons.find(b => b.id === id).times : 1) * luckyTimes(id);
   /* ---------- store (after Dawnos) ---------- */
   const owns = id => s.look.owned.includes(id);
-  const priceOf = c => c.dust ? { n: c.dust, cur: "dust" } : { n: c.dawns || 0, cur: "dawns" };
+  const priceOf = c => { const k = G.store.priceTimes || 1; return c.dust ? { n: c.dust * k, cur: "dust" } : { n: (c.dawns || 0) * k, cur: "dawns" }; };
   const canBuyLook = id => { const c = COSMETICS.get(id); if (!c || owns(id) || !s.dawnos.won || !COSMETICS.inSeason(c)) return false; const p = priceOf(c); return (p.cur === "dust" ? s.product : s.points) >= p.n; };
   function buyLook(id) {
     if (!canBuyLook(id)) return false;
     const c = COSMETICS.get(id), p = priceOf(c);
     if (p.cur === "dust") s.product -= p.n; else s.points -= p.n;
-    s.look.owned.push(id);
-    if (LOOKS.includes(c.kind)) s.look.equip[c.kind] = id;   // put it on right away
+    s.look.owned.push(id);   // (you put it on in the Locker)
     return true;
   }
-  function equip(id) { const c = COSMETICS.get(id); if (!c || !owns(id)) return false; s.look.equip[c.kind] = id; return true; }
+  // only one of each kind can be on at once: equipping something replaces what was on
+  const plainLook = kind => `${kind}-${kind === "skin" ? "dawnbob" : "none"}`;
+  function equip(id) { const c = COSMETICS.get(id); if (!c || !owns(id) || !LOOKS.includes(c.kind)) return false; s.look.equip[c.kind] = id; return true; }
+  // take it off: that kind goes back to the default (Dawnbob, no border, Plain banner...)
+  function unequip(kind) { if (!LOOKS.includes(kind)) return false; s.look.equip[kind] = plainLook(kind); return true; }
 
   // CPS Dawn's boost (30 seconds)
   const LK = G.lucky;
@@ -405,6 +408,6 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); calc(); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { owns, priceOf, canBuyLook, buyLook, equip, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+  return Object.assign(C, { owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;

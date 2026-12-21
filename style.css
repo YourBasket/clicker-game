@@ -982,3 +982,121 @@ html.bg-snow .scene::before { content: ""; position: absolute; inset: -260px 0 0
   background-size: 160px 130px; animation: snowfall 9s linear infinite; }
 @keyframes snowfall { to { transform: translateY(260px); } }
 .rart.bgart[data-bg="bg-snow"] { background: linear-gradient(180deg, #0b1630, #1d3557 70%, #e8f1ff 70.5%); }
+/* an equipped item's button: says Equipped, and Unequip when you point at it (always on touch screens) */
+.sitem button.unequip { display: grid; background: color-mix(in srgb, var(--accent) 14%, var(--card)); border: 1px solid var(--accent); color: var(--accent); font-weight: 700; }
+.sitem button.unequip > * { grid-area: 1 / 1; transition: opacity .15s; }
+.sitem button.unequip b { opacity: 0; color: #ff7a7a; }
+.sitem button.unequip:hover, .sitem button.unequip:focus-visible { border-color: #ff7a7a; background: color-mix(in srgb, #ff5d5d 14%, var(--card)); }
+.sitem button.unequip:hover span, .sitem button.unequip:focus-visible span { opacity: 0; }
+.sitem button.unequip:hover b, .sitem button.unequip:focus-visible b { opacity: 1; }
+@media (hover: none) { .sitem button.unequip span { opacity: 0; } .sitem button.unequip b { opacity: 1; } }
+.rart.border-rainbow { transform: scale(.8); }
+
+/* ---------- top bar: Store | Locker together, then Chat and Leaderboard, then settings ---------- */
+.btns { align-items: center; }
+.tgroup { display: inline-flex; padding: 3px; gap: 3px; border-radius: 14px; background: var(--soft); border: 1px solid var(--line); }
+.tgroup[hidden] { display: none; }
+.tgroup .small { min-height: 36px; border-color: transparent; background: none; border-radius: 10px; }
+.tgroup .small[aria-pressed="true"] { background: var(--card); border-color: var(--gold); box-shadow: 0 2px 8px #0003; }
+.lockerbtn { display: inline-flex; align-items: center; gap: 8px; }
+.lockerbtn::before { content: ""; width: 17px; height: 17px; flex-shrink: 0; background: #7fb2ff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 2h14a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm1 2v16h5V4zm7 0v16h5V4zM7 6h3v1.4H7zm0 2.6h3V10H7zm7-2.6h3v1.4h-3zm0 2.6h3V10h-3zM9 13h1v3H9zm5 0h1v3h-1z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 2h14a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm1 2v16h5V4zm7 0v16h5V4zM7 6h3v1.4H7zm0 2.6h3V10H7zm7-2.6h3v1.4h-3zm0 2.6h3V10h-3zM9 13h1v3H9zm5 0h1v3h-1z'/%3E%3C/svg%3E") center/contain no-repeat; }
+.lockerbtn[aria-pressed="true"] { border-color: #7fb2ff !important; }
+.tsep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
+@media (max-width: 520px) { .lockerbtn { width: 38px; padding: 0 !important; justify-content: center; } .lockerbtn span { display: none; } .lockerbtn::before { width: 19px; height: 19px; }
+  .tgroup .shopbtn { width: 38px !important; } .tsep { display: none; } .tgroup { padding: 2px; gap: 2px; } }
+
+/* ---------- Store and Locker pages ---------- */
+.storetop { display: grid; gap: 12px; padding-bottom: 10px; position: sticky; top: 0; z-index: 2; background: var(--card); }
+.shophead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.shophead h2 { margin: 0; font-size: 22px; }
+.wallet { display: flex; gap: 8px; }
+.coin { display: inline-flex; align-items: baseline; gap: 5px; padding: 6px 12px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
+.coin b { font-size: 15px; } .coin small { font-size: 12px; color: var(--muted); font-weight: 600; }
+.coin.dust b { color: #ff9a2e; }
+.lcount { color: var(--muted); font-weight: 600; }
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.chips::-webkit-scrollbar { display: none; }
+.chips button { flex: none; min-height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--muted); font-weight: 700; font-size: 13px; }
+.chips button.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.ssec { margin-top: 6px; }
+.ssec .shead { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 10px; font-size: 16px; }
+.ssec .shead small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.sitem .owned { min-height: 38px; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #3ddc84; }
+.sitem .owned::before { content: "✓ "; }
+.sitem .owned.gone { color: var(--muted); } .sitem .owned.gone::before { content: ""; }
+.sitem .owned.on { color: var(--accent); } .sitem .owned.on::before { content: ""; }
+.sitem.has { opacity: .75; }
+/* Locker: what you're wearing now */
+.wtitle { margin: 0; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.wearing { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.wslot { display: grid; justify-items: center; gap: 3px; padding: 8px 4px; border-radius: 14px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); text-align: center; min-width: 0; }
+.wslot.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--soft)); }
+.wslot .rart { width: 56px; height: 56px; }
+.wslot .rart.bnart { width: 100%; height: 56px; }
+.wslot small { font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.wslot b { font-size: 12px; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips { -webkit-mask: linear-gradient(90deg, #000 88%, transparent); mask: linear-gradient(90deg, #000 88%, transparent); padding-right: 30px; }
+@media (max-width: 760px) { .storetop { position: static; } }
+
+/* buy buttons: one clean line, a coin and the price (the coin says which money: Dawns gold, David Dust orange) */
+.sitem button.buy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 34px; padding: 0 8px; border-radius: 999px; overflow: hidden;
+  border: 1.5px solid var(--line); background: transparent; color: var(--muted); line-height: 1; transition: background .15s, border-color .15s, color .15s, transform .1s; }
+.sitem button.buy .price { font-weight: 800; font-size: 14px; color: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: center; }
+.coinicon { flex: none; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, #f5c542 45%, #b8860b); box-shadow: inset 0 0 0 1.5px #a8780088; }
+.buy.dust .coinicon { border-radius: 2px; background: linear-gradient(135deg, #ffd29a, #ff9a2e 50%, #c45a00); clip-path: polygon(50% 0, 100% 100%, 0 100%); box-shadow: none; }
+.sitem button.buy:not(.can) .coinicon { filter: grayscale(1) opacity(.6); }
+.sitem button.buy.can { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.sitem button.buy.can.dust { border-color: #ff9a2e; background: color-mix(in srgb, #ff9a2e 14%, transparent); }
+@media (hover: hover) {
+  .sitem button.buy.can:hover { background: var(--accent); color: var(--on-accent, #15171c); }
+  .sitem button.buy.can.dust:hover { background: #ff9a2e; color: #2a1600; }
+}
+.sitem button.buy.can:active { transform: scale(.97); }
+.sitem button.buy[aria-disabled="true"] { cursor: not-allowed; opacity: .8; }
+
+/* ---------- Store tiles: the whole picture is the button, with a fading strip for the name and price ---------- */
+.lgrid.tiles { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
+.tile { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 2px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--soft); color: #fff; text-align: left;
+  cursor: pointer; isolation: isolate; transition: transform .15s var(--ease), border-color .15s, box-shadow .15s; }
+.tile.wide { grid-column: span 2; aspect-ratio: 2.1; }
+.tile > .rart { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; z-index: -1; }
+.tile > .rart > .photo, .tile > .rart > img { border-radius: 0; }
+.tile > .rart > svg, .tile > .rart .icon { width: 58%; height: 58%; }
+.tile > .rart .fxart { font-size: 40px; }
+.tile > .rart.musicart b { font-size: 60px; }
+.tile > .rart.curart img { width: 62%; height: 62%; }
+.tile > .rart.bnart .banner { border-radius: 0; }
+.tile > .rart.bnart .lvl { font-size: 46px; left: 14px; }
+.tile > .rart.borderart > .photo { inset: 14%; border-radius: 12px; }
+.tile > .rart.gifart img { object-fit: cover; }
+.tile .strip { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 3px; padding: 28px 10px 9px;
+  background: linear-gradient(180deg, transparent 0%, #000000a0 45%, #000000d8 100%); }
+.tile .strip b { font-size: 13px; font-weight: 800; line-height: 1.15; text-shadow: 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .tprice { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tile .tprice .price { color: #fff; text-align: left; }
+.tile .owned { min-height: 0; display: block; text-align: left; font-size: 13px; }
+.tile .owned.gone { color: #ffffffaa; }
+.tile.can { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
+.tile.can.dust { border-color: color-mix(in srgb, #ff9a2e 70%, var(--line)); }
+.tile.cant .tprice { opacity: .7; } .tile.cant .coinicon { filter: grayscale(1); }
+.tile.cant > .rart { filter: saturate(.55) brightness(.8); }
+.tile.has > .rart { filter: brightness(.75); }
+.tile.has .strip b { opacity: .85; }
+@media (hover: hover) {
+  .tile.can:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 10px 24px #0005; }
+  .tile.can.dust:hover { border-color: #ff9a2e; }
+  .tile.can:hover .tprice::after { content: "Buy"; margin-left: auto; padding: 3px 10px; border-radius: 999px; background: var(--accent); color: var(--on-accent, #15171c); font-size: 12px; }
+  .tile.can.dust:hover .tprice::after { background: #ff9a2e; color: #2a1600; }
+}
+.tile.can:active { transform: scale(.97); }
+.tile[aria-disabled="true"] { cursor: not-allowed; }
+.tile.david { border-color: color-mix(in srgb, #e0a92b 55%, var(--line)); }
+.tile.seasonal { border-color: color-mix(in srgb, #e01b2c 50%, var(--line)); }
+.tilewrap { position: relative; }
+.tplay { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: #000a; color: #fff; font-size: 13px; display: grid; place-items: center; z-index: 2; }
+.tplay:hover { background: var(--accent); color: var(--on-accent, #15171c); }
+.tile:focus-visible, .tplay:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 520px) { .lgrid.tiles { grid-template-columns: repeat(2, 1fr); } }
+.tile .owned { color: #3ddc84; font-weight: 800; } .tile .owned::before { content: "✓ "; } .tile .owned.gone::before { content: ""; }

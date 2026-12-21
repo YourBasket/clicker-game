@@ -8,15 +8,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=124">
+  <link rel="stylesheet" href="style.css?v=137">
 </head>
 <body>
   <header class="top">
     <h1 class="brand"><span class="mark" aria-hidden="true"></span><span id="title"></span></h1>
     <div class="btns">
+      <!-- your stuff: buy in the Store, put it on in the Locker -->
+      <div class="tgroup" id="shopgroup" role="group" aria-label="Store and Locker" hidden>
+        <button class="small shopbtn" id="storeBtn" type="button" aria-label="Store" title="Store" hidden><span>Store</span></button>
+        <button class="small lockerbtn" id="lockerBtn" type="button" aria-label="Locker" title="Locker" hidden><span>Locker</span></button>
+      </div>
+      <!-- other players -->
       <button class="small chatbtn" id="chatBtn" type="button" aria-controls="chat" aria-expanded="false" hidden><span>Chat</span><i class="cbadge" hidden></i></button>
-      <button class="small shopbtn" id="storeBtn" type="button" aria-label="Store" title="Store" hidden><span>Store</span></button>
       <button class="small trophy" id="boardBtn" type="button" title="Leaderboard" aria-haspopup="dialog" hidden></button>
+      <!-- settings -->
+      <span class="tsep" aria-hidden="true"></span>
       <button class="small square" id="music" type="button"></button>
       <button class="small square" id="reset" type="button" aria-label="Reset the game" title="Reset the game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.7 10.1l2.9-.8A5 5 0 1 0 8.5 8.4L11 11H4V4l2.4 2.4A8 8 0 0 1 12 4z"/></svg></button>
     </div>
@@ -82,15 +89,15 @@
   <dialog id="ask"></dialog>
   <dialog id="fight" aria-label="Fight"></dialog>
 
-  <script src="config.js?v=124"></script>
-  <script src="songs.js?v=124"></script>
-  <script src="cosmetics.js?v=124"></script>
-  <script src="core.js?v=124"></script>
-  <script src="icons.js?v=124"></script>
-  <script src="fight.js?v=124"></script>
-  <script src="music.js?v=124"></script>
-  <script src="dust.js?v=124"></script>
-  <script src="ui.js?v=124"></script>
-  <script src="chat.js?v=124"></script>
+  <script src="config.js?v=137"></script>
+  <script src="songs.js?v=137"></script>
+  <script src="cosmetics.js?v=137"></script>
+  <script src="core.js?v=137"></script>
+  <script src="icons.js?v=137"></script>
+  <script src="fight.js?v=137"></script>
+  <script src="music.js?v=137"></script>
+  <script src="dust.js?v=137"></script>
+  <script src="ui.js?v=137"></script>
+  <script src="chat.js?v=137"></script>
 </body>
 </html>
