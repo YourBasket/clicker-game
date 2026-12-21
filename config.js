@@ -178,6 +178,17 @@ const GAME = {
 
   tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm", balls: "David Balls" },
 
+  /* CPS DAWN: pops up somewhere on the clicker screen every so often ("every": between this many seconds)
+     and leaves after "stay" seconds. Click her for a random boost that lasts "seconds". */
+  lucky: {
+    name: "CPS Dawn", image: "images/cps-dawn.png", every: [120, 300], stay: 13, seconds: 30,
+    boosts: [
+      { id: "click", text: "Dawns per click", times: 7 },
+      { id: "sec",   text: "Dawns per second", times: 7 },
+      { id: "xp",    text: "XP", times: 5 },
+    ],
+  },
+
   /* THE MULTIVERSE: after beating Dawnos. Dawn starts out as Dawnbob, there's no level cap,
      and the David Balls can be found again and again; each wish is a timed boost ("times" for "minutes"). */
   multiverse: {

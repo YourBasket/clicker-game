@@ -654,3 +654,27 @@ body.gemsout #dawnosBox .gems span.out { visibility: hidden; }
 .quitask h2 { margin: 0 0 8px; font-size: 24px; }
 .quitask p { margin: 0 0 18px; color: #d3c4ee; }
 .quitask .row { justify-content: center; gap: 10px; }
+
+/* one tab at a time */
+.onetab { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: #0b0910f2; }
+.onetab[hidden] { display: none; }
+.onetab > div { max-width: 420px; text-align: center; background: #161222; color: #f1ecff; border: 1px solid #ffffff1f; border-radius: 20px; padding: 28px; box-shadow: 0 20px 60px #000a; }
+.onetab h2 { margin: 0 0 8px; font-size: 24px; line-height: 1.2; }
+.onetab p { margin: 0 0 20px; color: #cfc6e6; }
+.onetab button { min-height: 48px; padding: 0 24px; }
+
+/* CPS Dawn: pops up on the clicker screen */
+.lucky { position: absolute; z-index: 30; width: clamp(84px, 14vw, 128px); aspect-ratio: 331 / 360; padding: 0; border: 0; background: none; cursor: pointer;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #fff) drop-shadow(0 6px 14px #0006); animation: luckyin .45s cubic-bezier(.2, .8, .3, 1.3) both, luckybob 2.2s ease-in-out .45s infinite; }
+.lucky img { width: 100%; height: 100%; display: block; pointer-events: none; }
+.lucky:hover { transform: scale(1.06); }
+.lucky:focus-visible { outline: 3px solid var(--accent, #fff); outline-offset: 4px; border-radius: 12px; }
+.lucky.leave { animation: luckyout .6s ease-in forwards; }
+.lucky.got { animation: luckygot .5s ease-out forwards; pointer-events: none; }
+@keyframes luckyin { from { opacity: 0; transform: scale(.3) rotate(-12deg); } to { opacity: 1; transform: none; } }
+@keyframes luckybob { 0%, 100% { translate: 0 0; rotate: -3deg; } 50% { translate: 0 -8px; rotate: 3deg; } }
+@keyframes luckyout { to { opacity: 0; transform: scale(.6); } }
+@keyframes luckygot { 0% { transform: scale(1); } 40% { transform: scale(1.35); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+.score { position: relative; }
+.luckychip { position: absolute; left: 16px; bottom: -11px; z-index: 3; margin: 0; white-space: nowrap; box-shadow: 0 4px 12px #0003; display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--accent, #8b3dff); color: var(--on-accent, #fff); }
+.luckychip[hidden] { display: none; }

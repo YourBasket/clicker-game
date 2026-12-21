@@ -1,6 +1,8 @@
 /* Everything you see. The rules are in core.js, the names and prices in config.js. */
 "use strict";
-{
+// Starts the game in this tab. Returns stop(): saves and stops it (when another tab takes the game over).
+function startDawnClicker() {
+  let stopped = false;
   const $ = id => document.getElementById(id);
   const C = Core, G = GAME, fmt = C.fmt;
   const set = (el, text) => { text = title(String(text)); if (el.textContent !== text) el.textContent = text; };
@@ -34,6 +36,7 @@
     backupBest = best(read(SAVES.backup));
   }
   function save() {
+    if (stopped) return;   // another tab has the game now
     const raw = JSON.stringify(C.s);
     keep(SAVES.main, raw);
     if (C.s.best >= backupBest) { keep(SAVES.backup, raw); backupBest = C.s.best; }   // never back up a step backwards
@@ -849,6 +852,7 @@
   let board = { players: [], total: 0 }, lbState = "loading", myRank = null, lastSent = "", editing = false, problem = "", lbTimer = 0;
 
   async function sendScore(name = me.name, force = false) {
+    if (stopped) return;   // this tab stepped aside
     if (!lbOn || !name) return {};
     const body = { token: me.token, name, level: C.s.level, dawns: Math.floor(C.s.points) }, key = JSON.stringify(body);
     if (!force && key === lastSent) return {};
@@ -968,14 +972,89 @@
   if (C.s.temu === "beaten" && !C.s.evolved)
     popup("Dawn can evolve!", `You beat ${G.temu.name}, so Dawn is ready to become ${D.name}.`, [["Evolve", evolve, true], ["Not yet"]]);
 
+  /* ---------- CPS Dawn ---------- */
+  // Every so often she pops up somewhere on the clicker screen. Click her for a random 30-second boost.
+  const LK = G.lucky, rand = ([a, b]) => (a + Math.random() * (b - a)) * 1000;
+  let luckyAt = Date.now() + rand(LK.every), lucky = null;
+  function luckyCheck() {
+    const chip = $("luckyChip"), b = C.s.lucky.left && LK.boosts.find(x => x.id === C.s.lucky.id);
+    chip.hidden = !b;
+    if (b) set(chip, `${LK.name}: ${b.text} x${b.times} · ${Math.ceil(C.s.lucky.left)}s`);
+    if (lucky || Date.now() < luckyAt) return;
+    const busy = document.hidden || document.querySelector("dialog[open]") || !$("cine").hidden || !$("arena").hidden || C.fighting || snapping || Dust.active || $("gauntletfx");
+    if (busy) { luckyAt = Date.now() + 5000; return; }
+    const stage = document.querySelector(".stage"), el = h("button", { class: "lucky", type: "button", "aria-label": `${LK.name}: click for a boost` });
+    el.append(h("img", { src: LK.image, alt: "" }));
+    el.style.left = 6 + Math.random() * 64 + "%"; el.style.top = 14 + Math.random() * 56 + "%";
+    const gone = () => { el.remove(); lucky = null; luckyAt = Date.now() + rand(LK.every); };
+    const leave = setTimeout(() => { el.classList.add("leave"); setTimeout(gone, 600); }, LK.stay * 1000);
+    el.onclick = () => {
+      if (el.classList.contains("got")) return;
+      clearTimeout(leave);
+      const b = C.catchLucky(); save(); draw();
+      Music.sfx("slot", 4);
+      C.say(`${LK.name}! ${b.text} x${b.times} for ${LK.seconds} seconds`);
+      el.classList.add("got"); setTimeout(gone, 500);
+    };
+    stage.append(el); lucky = el;
+  }
+
   let before = Date.now(), sinceSave = 0;
-  setInterval(() => {
+  const loop = setInterval(() => {
     const t = Date.now(), dt = Math.min(60, Math.max(0, (t - before) / 1e3));   // no big payout after the computer sleeps
     before = t;
     C.tick(dt);
     if ((sinceSave += dt) > 10) { sinceSave = 0; save(); }
-    draw();
+    draw(); luckyCheck();
   }, 100);
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+  return () => { save(); stopped = true; clearInterval(loop); Music.set(null); };
+}
+
+/* ---------- one tab at a time ----------
+   The game runs in only one tab. Another tab shows a message instead (it never loads or saves),
+   with a button to move the game there: the first tab saves and steps aside, then this one starts. */
+{
+  const NAME = "dawn-clicker:" + GAME.saveKey;
+  const chan = "BroadcastChannel" in window ? new BroadcastChannel(NAME) : null;
+  let stop = null, release = null;
+  const cover = document.createElement("div");
+  cover.className = "onetab"; cover.hidden = true;
+  const head = document.createElement("h2"), text = document.createElement("p"), btn = document.createElement("button");
+  btn.className = "main"; btn.type = "button";
+  const box = document.createElement("div"); box.append(head, text, btn); cover.append(box);
+  document.body.append(cover);
+  function show(title, body, label, onclick) {
+    head.textContent = title; text.textContent = body; btn.textContent = label; btn.onclick = onclick; btn.hidden = !label;
+    cover.hidden = false; btn.focus();
+  }
+  function play(lock) {
+    cover.hidden = true;
+    stop = startDawnClicker();
+    return new Promise(r => { release = r; });   // keep the game until another tab takes it over
+  }
+  if (!navigator.locks) { stop = startDawnClicker(); }   // very old browsers: no way to check, so just play
+  else {
+    const takeOver = () => {
+      btn.disabled = true;
+      chan.postMessage("takeover");
+      navigator.locks.request(NAME, play);   // waits until the other tab has saved and let go
+    };
+    let again = false;
+    try { again = sessionStorage.getItem(NAME) === "take"; sessionStorage.removeItem(NAME); } catch { /* private */ }
+    navigator.locks.request(NAME, { ifAvailable: true }, lock => {
+      if (lock) return play(lock);
+      show("Dawn Clicker is open in another tab", "You can only play in one tab at a time, so your progress doesn't get mixed up.",
+        chan ? "Play Here Instead" : "", takeOver);
+      if (again && chan) takeOver();   // this tab asked for the game back before reloading
+    });
+    // Another tab wants the game: save, stop, and step aside.
+    if (chan) chan.onmessage = e => {
+      if (e.data !== "takeover" || !stop) return;
+      stop(); stop = null; release?.();
+      show("Dawn Clicker moved to another tab", "You were playing in another tab, so the game stopped here. Your progress is saved.",
+        "Play Here Instead", () => { try { sessionStorage.setItem(NAME, "take"); } catch { /* private */ } location.reload(); });
+    };
+  }
 }

@@ -66,6 +66,8 @@ const Core = (() => {
       n.rollNote = true;   // tell them once
     } else n.rollNote = d.rollNote === true;
     n.fix1 = true;
+    const lk = d.lucky && typeof d.lucky === "object" ? d.lucky : {};
+    n.lucky = G.lucky.boosts.some(b => b.id === lk.id) ? { id: lk.id, left: Math.min(G.lucky.seconds, num(lk.left)) } : { id: "", left: 0 };
     return n;
   }
   const lv = id => s.levels[id] || 0;
@@ -220,7 +222,20 @@ const Core = (() => {
     calc();
     return true;
   }
-  const boonTimes = id => s.boon?.left && s.boon.id === id ? M.boons.find(b => b.id === id).times : 1;
+  const boonTimes = id => (s.boon?.left && s.boon.id === id ? M.boons.find(b => b.id === id).times : 1) * luckyTimes(id);
+  // CPS Dawn's boost (30 seconds)
+  const LK = G.lucky;
+  const luckyTimes = id => s.lucky?.left && s.lucky.id === id ? LK.boosts.find(b => b.id === id).times : 1;
+  function catchLucky() {
+    const b = LK.boosts[Math.floor(Math.random() * LK.boosts.length)];
+    s.lucky = { id: b.id, left: LK.seconds }; calc();
+    return b;
+  }
+  function luckyTick(dt) {
+    if (!s.lucky.left) return;
+    s.lucky.left = Math.max(0, s.lucky.left - dt);
+    if (!s.lucky.left) { s.lucky.id = ""; calc(); }
+  }
   function boonTick(dt) {
     if (!s.boon.left) return;
     s.boon.left = Math.max(0, s.boon.left - dt);
@@ -349,7 +364,7 @@ const Core = (() => {
   function tick(dt) {
     const dawns = rate.sec * dt, product = productRate() * dt;
     s.points += dawns; s.product += product; addXp(dawns + product);
-    farmTick(dt); searchTick(dt); buildTick(dt); boonTick(dt);
+    farmTick(dt); searchTick(dt); buildTick(dt); boonTick(dt); luckyTick(dt);
     if (s.temu === "on" && !C.fighting) temuTakes(G.temu.perMinute / 60 * dt);
   }
 
@@ -367,6 +382,6 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); calc(); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { wishList, boonTimes, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+  return Object.assign(C, { wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;
