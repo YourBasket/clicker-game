@@ -193,7 +193,7 @@ function startDawnClicker() {
   }
   function drawLevel() {
     const maxed = C.s.level >= C.maxLevel();
-    set($("levelNum"), fmt(C.s.level));
+    set($("levelNum"), C.s.level.toLocaleString("en-US"));   // the full number, with commas
     $("levelBar").style.width = (maxed ? 1 : C.s.xp / C.needXp(C.s.level)) * 100 + "%";
     set($("levelXp"), maxed ? "MAX LEVEL" : `${fmt(C.s.xp)} of ${fmt(C.needXp(C.s.level))} XP`);
   }
@@ -292,7 +292,7 @@ function startDawnClicker() {
         const done = C.owned(u), ok = C.canBuy(u);
         set(w, what[name](u));
         set(price, done ? "Owned" : fmt(C.costOf(u)));
-        set(info, name === "boosts" ? "" : `level ${C.lv(u.id)}`);
+        set(info, name === "boosts" ? "" : `level ${C.lv(u.id).toLocaleString("en-US")}`);
         el.classList.toggle("no", !ok && !done); el.classList.toggle("done", done);
         el.setAttribute("aria-disabled", !ok);
       }
@@ -449,7 +449,7 @@ function startDawnClicker() {
       key = k;
       for (const b of pick.children) b.setAttribute("aria-selected", b.dataset.side === side);
       const david = side === "david";
-      const intro = david ? `Exclusive animated items, paid in ${D.dust.name}. You have ${fmt(C.s.product)}.` : `Change Dawn's look, the frame around her, the background and the music, paid in ${G.currency}. You have ${fmt(C.s.points)}.`;
+      const intro = david ? `Exclusive animated items, paid in ${D.dust.name}. You have ${fmt(C.s.product)}.` : `Change Dawn's look, the frame around her, the background of her pane and the music, paid in ${G.currency}. You have ${fmt(C.s.points)}.`;
       body.replaceChildren(h("p", { class: "storeintro" }, plain(intro)), ...Object.entries(COSMETICS.kinds).map(([kind, label]) => {
         const items = COSMETICS.list.filter(c => c.kind === kind && !!c.david === david && (david || true));
         return items.length ? h("section", null, h("h3", null, label), h("div", { class: "lgrid" }, ...items.map(card))) : null;
@@ -885,7 +885,10 @@ function startDawnClicker() {
   const roadOpen = () => ku() && C.s.level >= G.dawnos.start && !C.s.dawnos.won;   // the ROAD TO DAWNOS button, gone once she's beaten
   $("roadBtn").onclick = () => open("road");
   const nav = {}, locked = id => C.s.level < opensAt(id), tabName = id => id === "army" ? words().army : G.tabs[id];
+  // the Store has its own button at the very top (after Dawnos), not a tab in the row
+  $("storeBtn").onclick = () => { open("store"); if (matchMedia("(max-width: 760px)").matches) $("view").closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   for (const id of Object.keys(G.tabs)) {
+    if (id === "store") continue;
     nav[id] = h("button", { onclick: () => locked(id) ? C.say(`The ${tabName(id)} opens at level ${opensAt(id)}`) : open(id) });
     $("nav").append(nav[id]);
   }
@@ -913,6 +916,8 @@ function startDawnClicker() {
       nav[id].classList.toggle("locked", locked(id));
       nav[id].setAttribute("aria-pressed", id === tab);
     }
+    $("storeBtn").hidden = !C.s.dawnos.won; $("storeBtn").setAttribute("aria-pressed", tab === "store");
+    if (tab === "store" && !C.s.dawnos.won) return open("click");
     $("roadBtn").hidden = !roadOpen(); $("roadBtn").setAttribute("aria-pressed", tab === "road");
     if (tab === "road" && !roadOpen()) return open("click");
     const count = Object.values(nav).filter(b => !b.hidden).length;
@@ -961,7 +966,7 @@ function startDawnClicker() {
   function row(p, mine) {
     return h("li", { class: `rank${mine ? " me" : ""}${p.rank <= 3 ? " top" + p.rank : ""}` },
       h("span", { class: "place" }, `#${p.rank}`),
-      h("span", { class: "who" }, h("b", null, raw(p.name)), h("small", null, `Level ${p.level}`)),
+      h("span", { class: "who" }, h("b", null, raw(p.name)), h("small", null, `Level ${Number(p.level).toLocaleString("en-US")}`)),
       h("span", { class: "amt" }, h("b", null, fmt(p.dawns)), h("small", null, G.currency)));
   }
   function drawBoard() {
