@@ -24,8 +24,7 @@ const Core = (() => {
     // Dawnos: whether her warning was shown, whether she's been beaten, and the second-chance rematch.
     const dn = d.dawnos && typeof d.dawnos === "object" ? d.dawnos : {};
     n.dawnos = { warned: dn.warned === true, seen: dn.seen === true, won: dn.won && n.evolved ? true : false, rematch: dn.rematch === true };
-    // (after Dawnos, a level already past the cap is kept: the cap only stops new levels)
-    const top = n.dawnos.won ? Math.max(maxLevel(n), Math.floor(num(d.level)), Math.floor(num(d.best))) : maxLevel(n);
+    const top = maxLevel(n);
     n.level = Math.min(n.level, top);
     n.best = Math.min(top, Math.max(n.level, Math.floor(num(d.best))));   // the highest level ever reached
     n.peace = d.peace === true && n.dawnos.won;   // (old) the max-level message was shown
@@ -83,8 +82,8 @@ const Core = (() => {
   const lv = id => s.levels[id] || 0;
   const dist = a => s.distributors[a.id] || 0;
   // The level cap: 160 until Dawn evolves into Dawnku, then 200 (when Dawnos snaps).
-  // after Dawnos: up to the multiverse cap (multiverse.cap in config.js)
-  const maxLevel = (st = s) => st.dawnos?.won ? Math.max(M.cap, st.best || 0) : st.evolved ? G.levels.max : X.warnAt;
+  // no cap once Dawnos is beaten (the multiverse)
+  const maxLevel = (st = s) => st.dawnos?.won ? Infinity : st.evolved ? G.levels.max : X.warnAt;
   // Collectors out searching for David Balls don't earn anything until they come back.
   const away = a => s.search && s.search.who === a.id ? s.search.n : 0;
 

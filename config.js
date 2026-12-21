@@ -192,7 +192,6 @@ const GAME = {
   /* THE MULTIVERSE: after beating Dawnos. Dawn starts out as Dawnbob, there's no level cap,
      and the David Balls can be found again and again; each wish is a timed boost ("times" for "minutes"). */
   multiverse: {
-    cap: 210,   // the progression level stops here for now (a level already past it is kept)
     name: "Dawnbob", image: "images/dawnbob.jpg", accent: "#f2cf1d", sky: ["#2f8fd6", "#7fd0f2"], land: "#3aa35a",
     title: "Dawnos is defeated!",
     message: "It appears, though, that you were supposed to lose. Because of this, the multiverse has begun colliding - discover and collect Dawns from different universes! You may also continue collecting and crafting the David balls to summon David and wish for boosts.",
