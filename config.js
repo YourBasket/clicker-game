@@ -55,6 +55,9 @@ const GAME = {
     rebuild: 0.1,
     // Dawn can't level up past "max". Beating Dawnos there shows this message.
     max: 200,
+    // one time, anyone above "cutTo" goes back to cutTo plus the last three digits of their level
+    // (32,292 becomes 10,292), then they keep leveling up as normal
+    cutTo: 10000,
     maxMessage: "The universe is at bay for now. Rebuild your forces and get ready, because Dawn will evolve again soon!",
   },
 
@@ -336,6 +339,29 @@ const GAME = {
 
   /* DAVID STORE UPGRADES (after Dawnos): bought with David Dust, again and again. Each level multiplies
      clicks or helpers by "times", so clicking and helpers stay useful the whole game. */
+  /* THE INFINITE DAWNS ALERT: shown once, when someone who was level 10,000+ with infinite Dawns first loads this update.
+     "image" is optional (leave it "" for none). */
+  fixAlert: {
+    title: "Removing David Upgrades & Finetuning Progression",
+    text: "The buyable David upgrades were a lot more powerful than expected, so they have been removed for tuning and will likely come back in the future; the David Dust that you spent on the upgrades will be refunded. Everyone above level 10,000 has had their level reduced to 10,000 plus the hundredth level. Everyone affected by this has been compensated with 1 billion David Dust and a special banner. Thank you for understanding!",
+    button: "Okay",
+    image: "images/dawnlander-overpowered.jpg",
+    dust: 1e9,                    // what everyone it's shown to gets
+    banner: "banner-dawnpocalypse",
+    badge: "dawnpocalypse",
+    takeDawns: 0.2,               // share of their Dawns quietly taken away (not shown anywhere)
+  },
+  /* BADGES: coins shown on a player's profile on the leaderboard, each with its own picture ("image").
+     (Soft launch: for now the only one is given out by the one-time fix above.) */
+  badges: [
+    { id: "dawnpocalypse", name: "Dawnpocalypse", image: "images/badges/dawnpocalypse.png" },
+  ],
+  // David Dust refunded for each removed David upgrade a player had unlocked (what it used to cost)
+  davidRefund: { d1: 1e6, d2: 1e8, d3: 5e9, d7: 2e11, d8: 1e13, d4: 1e6, d5: 1e8, d6: 5e9, d9: 2e11, d10: 1e13 },
+
+  // Taken out for now: the David upgrades (Click & Helper Power) were too strong. Saves lose their levels in them.
+  davidUps: [],
+  /* the old list, kept for later:
   davidUps: [
     // "unlock" = the David Dust it costs in the David Store; then it shows up in the Click or Helpers tab,
     // where you level it up with Dawns like any other upgrade: each level costs "cost" Dawns ("growth" times more each level)
@@ -350,6 +376,7 @@ const GAME = {
     { id: "d9",  name: "David's Rocket Fleet", icon: "rocket",  type: "helpers", times: 3,    unlock: 2e11, cost: 5e23, growth: 2.6 },
     { id: "d10", name: "David's Galaxy",      icon: "planet",   type: "helpers", times: 4.5,  unlock: 1e13, cost: 5e25, growth: 3 },
   ],
+  */
 
   /* DAVID'S BOOSTS (after Dawnos): bought once in the David Store with David Dust, then they show in the Boosts tab and stay on.
      "type": "all" = everything earns more, "click" = Dawns per click, "helpers" = helpers earn more,

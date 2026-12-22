@@ -140,6 +140,9 @@ const COSMETICS = (() => {
     { id: "banner-inferno", kind: "banner", name: "Inferno", dust: 1.5e8, david: true, anim: "flicker", bg: "radial-gradient(ellipse at 85% 120%, #ffe14d, #ff7a00 30%, #d62800 55%, #3a0010 80%)", emoji: "🔥" },
     { id: "banner-storm", kind: "banner", name: "Thunderstorm", dust: 3e8, david: true, anim: "zap", bg: "linear-gradient(90deg, #0b1b4d, #1d3b8a 60%, #7fd8ff)", emoji: "⚡" },
     { id: "banner-david", kind: "banner", name: "David's Gold", dust: 1e9, david: true, anim: "shine", bg: "linear-gradient(110deg, #6b4a00, #f5c542 50%, #fff6c8 60%, #f5c542 70%, #b8860b)", img: "images/david.png" },
+    // a gift, never sold: for the players whose Dawns went infinite before the David upgrades were taken out
+    { id: "banner-dawnpocalypse", kind: "banner", name: "Dawnpocalypse", gift: true, anim: "flicker", text: "I Caused the Dawnpocalypse",
+      bg: "radial-gradient(ellipse at 70% 130%, #ffd27a 0, #ff6a00 18%, transparent 45%), radial-gradient(ellipse at 95% -30%, #ff3b1f99, transparent 50%), linear-gradient(90deg, #120202, #4a0703 40%, #a3160a 68%, #ff4d00 88%, #ffb400)" },
     { id: "gif-dawnslayer", kind: "gif", name: "DawnSlayer", gif: "dawnslayer", dust: 8e7, david: true },
     { id: "gif-royal-dawn", kind: "gif", name: "Royal Dawn", gif: "royal-dawn", dust: 1.5e8, david: true },
     { id: "gif-dawnbob-party", kind: "gif", name: "Dawnbob Party", gif: "dawnbob-party", dust: 2.5e8, david: true },

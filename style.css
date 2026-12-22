@@ -1489,7 +1489,9 @@ nav button { flex: 1 0 auto; white-space: nowrap; padding: 4px 10px; }
 .stageup.gate[aria-disabled="true"] { opacity: .7; cursor: default; }
 
 /* ---------- the Dawn who beat Soldier Dawn: bubbly blue Compound D fills Dawn's pane while she's being clicked ---------- */
-.scene.serum { background: linear-gradient(180deg, #062a4d 0%, #0a4f8f 45%, #1286d6 78%, #3ad1ff 100%); }
+/* (the blue wins over any background equipped from the shop) */
+html .scene.serum, html[class*="bg-"] .scene.serum { background: linear-gradient(180deg, #062a4d 0%, #0a4f8f 45%, #1286d6 78%, #3ad1ff 100%) !important; }
+html[class*="bg-"] .scene.serum::before, html[class*="bg-"] .scene.serum::after { display: none !important; }
 .scene.serum .sun, .scene.serum .hills, html[class*="bg-"] .scene.serum::before { display: none; }
 .serumfx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .serumfx[hidden] { display: none; }
@@ -1572,3 +1574,31 @@ nav button { flex: 1 0 auto; white-space: nowrap; padding: 4px 10px; }
 .ppic.border-mint { box-shadow: 0 0 0 4px #9ff5c9, 0 0 0 5px #2b9a66 !important; }
 .ppic.border-rainbow { box-shadow: 0 0 0 2px #ff4f7a, 0 0 0 3.5px #ffd23a, 0 0 0 5px #40c057, 0 0 0 6.5px #3ad1ff, 0 0 0 8px #9b6bff !important; }
 .ppic.borderart + div { margin-left: 4px; }
+
+/* words on a banner (the Dawnpocalypse gift): fiery letters toward the right, over the art */
+.bntext { position: absolute; right: 18%; top: 50%; transform: translateY(-50%) skewX(-8deg); z-index: 1; white-space: nowrap;
+  font-weight: 900; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #fff1c9;
+  text-shadow: 0 0 6px #ff6a00, 0 0 14px #ff2a00, 0 2px 0 #3a0703; opacity: .92; }
+.bnart .bntext { right: 8%; font-size: 13px; }
+.pcard > .banner .bntext { top: 22px; right: 54px; font-size: 11px; transform: skewX(-8deg); font-size: 13px; }
+
+/* the compensation popup: what they got */
+.comp { list-style: none; margin: 4px 0 16px; padding: 0; display: grid; gap: 8px; }
+.comp li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #ffffff0d; border: 1px solid #ffffff14; }
+.comp li b { font-size: 18px; color: #ffcf6b; }
+.comp li span { color: var(--muted); }
+.comp .compbn { flex-direction: column; align-items: stretch; gap: 6px; }
+.comp .cbn { position: relative; display: block; height: 44px; border-radius: 10px; overflow: hidden; isolation: isolate; }
+.comp .cbn .banner { z-index: 0; }
+.comp .compbn > span:last-child { text-align: center; font-weight: 700; color: #fff1c9; }
+
+/* badges: coins, each with a picture struck into it */
+.pcoins { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 18px 6px; position: relative; z-index: 1; }
+.pcoin { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 72px; }
+.pcoin img { width: 64px; height: 64px; border-radius: 50%; filter: drop-shadow(0 3px 4px #000a) drop-shadow(0 0 8px #ff6a0055); transition: transform .2s; }
+.pcoin:hover img { transform: rotate(-8deg) scale(1.06); }
+.pcoin small { font-size: 10px; font-weight: 800; letter-spacing: .04em; color: #ffcf8a; text-align: center; line-height: 1.15; }
+.comp .compcoin img { width: 52px; height: 52px; border-radius: 50%; filter: drop-shadow(0 3px 4px #000a) drop-shadow(0 0 8px #ff6a0055); }
+.comp .compcoin > span { display: flex; flex-direction: column; gap: 2px; }
+.comp .compcoin b { font-size: 16px; color: #ffcf8a; }
+.comp .compcoin small { color: var(--muted); }

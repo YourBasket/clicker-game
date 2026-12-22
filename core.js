@@ -57,6 +57,10 @@ const Core = (() => {
     n.mine = { lv: {}, xp: {}, on: MD.dawns.some(x => x.id === md.on) ? md.on : "", reset: MD.reset || 0 };
     const fresh = num(md.reset) !== (MD.reset || 0);   // Dawn levels were reset in an update: everyone starts back at 0
     for (const x of MD.dawns) { n.mine.lv[x.id] = fresh ? 0 : Math.floor(num((md.lv || {})[x.id])); n.mine.xp[x.id] = fresh ? 0 : num((md.xp || {})[x.id]); }
+    n.econ = num(d.econ);
+    n.badges = (Array.isArray(d.badges) ? d.badges : []).filter((id, i, a) => G.badges.some(b => b.id === id) && a.indexOf(id) === i);   // badges they've earned
+    n.fixNote = d.fixNote === true;
+    n.fixRefund = n.fixNote ? num(d.fixRefund) : 0;   // David Dust refunded, shown in the compensation popup   // the one-time alert for saves that had runaway Dawns (see repair)   // which balance fix this save has had (see repair)
     n.dunlocked = (Array.isArray(d.dunlocked) ? d.dunlocked : []).filter(id => G.davidUps.some(u => u.id === id) || G.davidBoosts.some(u => u.id === id));   // David Store upgrades you've unlocked
     for (const a of G.army.servants) if (n.best < clearedAt(a.form, n)) n.levels[a.id] = 0;
     for (const a of G.army.servants) n.distributors[a.id] = a.distributor ? Math.min(n.levels[a.id], Math.floor(num((d.distributors || {})[a.id]))) : 0;
@@ -158,7 +162,8 @@ const Core = (() => {
   const shownDawn = () => { const x = MD.dawns.find(y => y.id === s.mine.on); return x && mineHas(x) ? x : stageDawn(); };
   function equipDawn(id) { const x = MD.dawns.find(y => y.id === id); if (!verse() || !x || !mineHas(x)) return false; s.mine.on = x.stage === s.verse.stage && !s.mine.on ? "" : id; return true; }
   const mineOf = name => MD.dawns.find(x => x.name === name);
-  const davidTimes = type => verse() ? G.davidUps.reduce((t, u) => t * (u.type === type ? u.times ** lv(u.id) : 1), 1) : 1;
+  // each level adds the same amount (it doesn't multiply on itself), while the price keeps growing, so they can't run away
+  const davidTimes = type => verse() ? G.davidUps.reduce((t, u) => t * (u.type === type ? 1 + (u.times - 1) * lv(u.id) : 1), 1) : 1;
   const davidCost = u => Math.ceil(u.cost * u.growth ** lv(u.id));
   const unlocked = u => s.dunlocked.includes(u.id);
   const canUnlock = u => verse() && !unlocked(u) && s.product >= (u.unlock ?? u.cost);   // David Store upgrades and David's Boosts
@@ -327,7 +332,7 @@ const Core = (() => {
   const priceOf = c => { const k = G.store.priceTimes || 1; return c.dust ? { n: c.dust * k, cur: "dust" } : { n: (c.dawns || 0) * k, cur: "dawns" }; };
   // some items only show up later: the new Dawns' GIFs, once Dawn has moved on from that Dawn's stage (or won that fight)
   const lookOpen = c => !c || (c.clears == null && !c.after) || (verse() && (c.after === "gate" ? s.verse.gate || s.verse.stage > V.gate.at : c.after === "soldier" ? s.verse.beaten : s.verse.stage > c.clears));
-  const canBuyLook = id => { const c = COSMETICS.get(id); if (!c || owns(id) || !s.dawnos.won || !COSMETICS.inSeason(c) || !lookOpen(c)) return false; const p = priceOf(c); return (p.cur === "dust" ? s.product : s.points) >= p.n; };
+  const canBuyLook = id => { const c = COSMETICS.get(id); if (!c || c.gift || owns(id) || !s.dawnos.won || !COSMETICS.inSeason(c) || !lookOpen(c)) return false; const p = priceOf(c); return (p.cur === "dust" ? s.product : s.points) >= p.n; };
   function buyLook(id) {
     if (!canBuyLook(id)) return false;
     const c = COSMETICS.get(id), p = priceOf(c);
@@ -511,7 +516,7 @@ const Core = (() => {
   function verseTick(dt) {
     if (!verse()) return;
     const n = cdRate() * dt;
-    s.verse.cd += n;
+    s.verse.cd = safe(s.verse.cd + n, s.verse.cd);
     if (!s.verse.injected && !s.verse.beaten && s.verse.syr < CD.syringe) {
       s.verse.syr = Math.min(CD.syringe, s.verse.syr + syringeRate() * dt);
       if (syringeFull() && !s.verse.angry) { s.verse.angry = true; C.onAngry(); }
@@ -574,10 +579,10 @@ const Core = (() => {
   }
 
   // Every click, Dawn earned and Product made is 1 XP.
-  function click() { s.points += rate.click; addXp(1 + rate.click); if (verse()) mineXp(shownDawn()?.id, MD.clickXp); return rate.click; }
+  function click() { s.points = safe(s.points + rate.click, s.points); addXp(1 + rate.click); if (verse()) mineXp(shownDawn()?.id, MD.clickXp); return rate.click; }
   function tick(dt) {
     const dawns = rate.sec * dt, product = productRate() * dt;
-    s.points += dawns; s.product += product; addXp(dawns + product);
+    s.points = safe(s.points + dawns, s.points); s.product = safe(s.product + product, s.product); addXp(dawns + product);
     farmTick(dt); searchTick(dt); buildTick(dt); boonTick(dt); luckyTick(dt); verseTick(dt);
     if (s.temu === "on" && !C.fighting) temuTakes(G.temu.perMinute / 60 * dt);
   }
@@ -593,7 +598,45 @@ const Core = (() => {
     return x.toFixed(x < 10 ? 2 : x < 100 ? 1 : 0) + (UNITS[u] ?? "");
   }
 
-  function load(d) { s = C.s = clean(d); calc(); }
+  /* ---------- balance fix ----------
+     The David upgrades used to multiply on themselves and could run Dawns up to Infinity (or NaN).
+     Once per save: anything that got bought with those runaway Dawns comes back down to what a real game could afford,
+     and broken numbers are replaced with enough to keep going (the next stage up). */
+  const ECON = 3, CAP = 1e32;
+  function repair(d) {
+    if (s.econ === ECON) return;
+    s.econ = ECON;
+    if (!d) return;
+    C.repairedNow = true;   // (the backup save gets replaced too, so the old broken one isn't loaded again)
+    // the alert: level cutTo or higher and their Dawns had gone infinite (Infinity/NaN, which saves as null)
+    const FA = G.fixAlert, was = Math.floor(num(d.level));
+    if (was >= G.levels.cutTo && (d.points === null || (typeof d.points === "number" && !Number.isFinite(d.points)))) {
+      s.fixNote = true;   // they get the alert, 1 billion David Dust and the banner
+      s.product += FA.dust;
+      if (!s.look.owned.includes(FA.banner)) s.look.owned.push(FA.banner);
+      if (!s.badges.includes(FA.badge)) s.badges.push(FA.badge);
+    }
+    // the David Dust spent unlocking the removed David upgrades comes back
+    let refund = 0;
+    for (const id of Array.isArray(d.dunlocked) ? d.dunlocked : []) refund += G.davidRefund[id] || 0;
+    s.product += refund; s.fixRefund = refund;
+    // one time: anyone above level cutTo goes back to cutTo plus the last three digits (32,292 becomes 10,292)
+    if (s.level > G.levels.cutTo) { s.level = G.levels.cutTo + s.level % 1000; s.xp = 0; }
+    if (s.best > G.levels.cutTo) s.best = Math.max(s.level, G.levels.cutTo + s.best % 1000);
+    const broke = v => v === null || (typeof v === "number" && !(v >= 0 && v < CAP));   // Infinity/NaN (saved as null) or way past anything you can earn
+    const most = (cost, growth) => Math.max(0, Math.floor(Math.log(CAP / cost) / Math.log(growth)) + 1);
+    for (const u of [...G.click, ...G.helpers, ...G.army.servants, ...G.davidUps]) if (u.growth) s.levels[u.id] = Math.min(lv(u.id), most(u.cost, u.growth));
+    for (const a of G.army.servants) if (s.distributors[a.id]) s.distributors[a.id] = Math.min(s.distributors[a.id], most(a.cost * G.distributors.cost, G.distributors.growth));
+    const next = verse() ? stageCost() : { dawns: 1e15, cd: 0 };
+    if (broke(d.points)) s.points = next.dawns;
+    if (s.fixNote) s.points *= 1 - G.fixAlert.takeDawns;   // (not mentioned in the alert)
+    if (broke(d.product)) s.product = 1e15;
+    if (verse() && broke(d.verse?.cd)) s.verse.cd = next.cd;
+  }
+  // nothing can ever turn your Dawns into Infinity or NaN: a bad number is thrown away and the last good one kept
+  const safe = (v, was) => Number.isFinite(v) && v >= 0 ? v : was;
+
+  function load(d) { s = C.s = clean(d); repair(d); calc(); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
   return Object.assign(C, { ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, davidTimes, davidCost, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,

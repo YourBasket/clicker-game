@@ -35,7 +35,7 @@ function startDawnClicker() {
       catch { keep(SAVES.broken, got.raw); C.load(null); }
     }
     C.s.fix2 = true;
-    if (C.s.rollNote) keep(SAVES.backup, C.s);   // the one-time rollback replaces the backup too
+    if (C.s.rollNote || C.repairedNow) keep(SAVES.backup, C.s);   // one-time fixes replace the backup too   // the one-time rollback replaces the backup too
     backupBest = best(read(SAVES.backup));
   }
   function save() {
@@ -379,7 +379,7 @@ function startDawnClicker() {
     return [[...rows.map(r => r.el), ...(davRows.length ? [h("h3", { class: "dhead" }, "David's Power", h("small", null, plain(`From the David Store, leveled up with ${G.currency}`)))] : []), ...davRows.map(r => r.el)], () => {
       for (const { u, el, w, price, info } of davRows) {
         const ok = C.canBuyDavid(u), lvl = C.lv(u.id);
-        setPlain(w, `${name === "click" ? "Dawns per click" : "Helpers earn"} x${u.times} per level · now x${fmt(u.times ** lvl)}`);
+        setPlain(w, `${name === "click" ? "Dawns per click" : "Helpers earn"} +x${+(u.times - 1).toFixed(2)} per level · now x${fmt(1 + (u.times - 1) * lvl)}`);
         set(price, fmt(C.davidCost(u))); set(info, `level ${lvl.toLocaleString("en-US")}`);
         el.classList.toggle("no", !ok); el.setAttribute("aria-disabled", !ok);
       }
@@ -544,6 +544,7 @@ function startDawnClicker() {
     if (c?.bg) el.style.setProperty("--bn", c.bg);
     if (c?.emoji) el.style.setProperty("--bnemoji", `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='46' height='40'><text x='4' y='28' font-size='22'>${c.emoji}</text></svg>`)}")`);
     if (c?.img) el.style.setProperty("--bnimg", `url("${c.img}")`);
+    if (c?.text) el.append(h("span", { class: "bntext" }, c.text));   // banners with words on them
     el.append(...kids);
     return el;
   }
@@ -596,7 +597,7 @@ function startDawnClicker() {
       if (k === key) return;
       key = k;
       const seasonal = side === "seasonal", now = COSMETICS.seasonsNow();
-      const list = COSMETICS.list.filter(c => !c.free && c.kind !== "skin" && (C.lookOpen(c) || C.owns(c.id)) && (seasonal ? c.season && now.some(s => s.id === c.season) : !c.season && !!c.david === (side === "david")));   // (no skins: you equip Dawns in My Dawns)
+      const list = COSMETICS.list.filter(c => !c.free && !c.gift && c.kind !== "skin" && (C.lookOpen(c) || C.owns(c.id)) && (seasonal ? c.season && now.some(s => s.id === c.season) : !c.season && !!c.david === (side === "david")));   // (no skins: you equip Dawns in My Dawns)
       if (kind !== "all" && !list.some(c => c.kind === kind)) kind = "all";
       top.replaceChildren(
         h("div", { class: "shophead" }, h("h2", null, "Store"),
@@ -637,7 +638,7 @@ function startDawnClicker() {
         h("span", null, h("b", null, u.name), h("span", { class: "what" }, plain(dbText(u)))),
         h("span", { class: "price" }, got ? h("span", { class: "gotit" }, "✓ Owned") : h("span", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), fmt(u.cost)), h("small", null, got ? "Go to Boosts" : "buy once")));
     });
-    return h("div", null, h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "Click & Helper Power", h("small", null, plain("Unlock here, level up in the Click and Helpers tabs"))), ...rows),
+    return h("div", null, rows.length ? h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "Click & Helper Power", h("small", null, plain("Unlock here, level up in the Click and Helpers tabs"))), ...rows) : "",
       h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "David's Boosts", h("small", null, plain("Buy once, they stay on in your Boosts tab"))), ...boosts));
   }
   function lockerView() {
@@ -1396,6 +1397,7 @@ function startDawnClicker() {
     return { stage: won ? VS[C.s.verse.stage].name : C.form().now.name, clicking: who?.name || "Dawn", sec: Math.floor(C.rate.sec), force: C.armySize(),
       collectors: G.army.servants.reduce((t, a) => t + C.dist(a), 0), items: C.s.look.owned.filter(id => !COSMETICS.get(id)?.free).length - gifs, gifs,
       ...(C.s.look.equip.border && C.s.look.equip.border !== "border-none" ? { border: C.s.look.equip.border } : {}),
+      ...(C.s.badges.length ? { badges: [...C.s.badges] } : {}),
       ...(won ? { dawnos: true } : {}), ...(C.beaten() ? { soldier: true } : {}) };
   }
   // a player's mini profile: tap their row on the leaderboard
@@ -1412,11 +1414,15 @@ function startDawnClicker() {
     let since = p.since;
     try { if (mine && since) localStorage.setItem("dawn-clicker-since", since); if (mine && !since) since = Number(localStorage.getItem("dawn-clicker-since")) || 0; } catch {}
     const joined = since ? `Playing since ${new Date(since * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}` : "";
+    // earned badges are coins in their own row; the "Beat" milestones are tags under them
+    const earned = (Array.isArray(pr.badges) ? pr.badges : []).map(id => G.badges.find(b => b.id === id)).filter(Boolean);
+    const coins = earned.map(b => h("span", { class: "pcoin", title: b.name }, h("img", { src: b.image, alt: "" }), h("small", null, plain(b.name))));
     const badges = [pr.dawnos ? h("span", { class: "pbadge dawnos" }, "Beat Dawnos") : "", pr.soldier ? h("span", { class: "pbadge soldier" }, "Beat Soldier Dawn") : ""].filter(Boolean);
     const card = h("div", { class: "pcard", role: "dialog", "aria-label": `${p.name}'s profile` },
       banner(COSMETICS.get(bn)?.kind === "banner" ? bn : "banner-none"), close,
       h("div", { class: "phead" }, h("span", { class: "ppic" + frame }, photo({ image: dawnPic(pr.clicking), name: pr.clicking || "Dawn" })),
         h("div", null, h("h3", null, raw(p.name)), h("span", { class: "prank" }, `#${p.rank}${mine ? " · You" : ""}`), h("span", { class: "plvl" }, h("small", null, "LVL"), lvl))),
+      coins.length ? h("div", { class: "pcoins", "aria-label": "Badges" }, ...coins) : "",
       badges.length ? h("div", { class: "pbadges" }, ...badges) : "",
       h("div", { class: "pstats" },
         stat(G.currency, fmt(p.dawns)), stat("Per Second", pr.sec != null ? fmt(pr.sec) : null), stat("Stage", pr.stage ? plain(pr.stage) : null), stat("Clicking As", pr.clicking ? plain(pr.clicking) : null),
@@ -1474,6 +1480,8 @@ function startDawnClicker() {
     const note = lbState === "offline" ? "The leaderboard is offline right now. Your game still saves."
       : lbState === "loading" ? "Loading…" : !board.players.length ? "No one is on the leaderboard yet. Be the first!"
       : `${board.total} player${board.total === 1 ? "" : "s"}`;
+    const keepProfile = el.querySelector(".profile");   // a profile that's open stays open when the board refreshes
+    queueMicrotask(() => keepProfile && !el.querySelector(".profile") && el.append(keepProfile));
     el.replaceChildren(h("div", { class: "binner" },   // padding lives in here, so a click on the dialog itself means outside
       h("div", { class: "bhead" }, h("h2", null, "Leaderboard"), h("button", { class: "x", type: "button", "aria-label": "Close leaderboard", onclick: () => showBoard(false) }, "×")),
       you,
@@ -1538,6 +1546,28 @@ function startDawnClicker() {
   if (C.s.rollNote) {
     C.s.rollNote = false; save();
     popup(plain("Back to level 199"), `A bug was found with beating ${X.name}, so everyone who got past her has been taken back to level 199, right before she takes her last stone. Get ready to face her again!`, [["Okay", null, true]], X.image);
+  }
+  // The alert for players whose Dawns had gone infinite (level 10,000+): shown once. Its words are in config.js (fixAlert).
+  if (C.s.fixNote) {
+    C.s.fixNote = false; save();
+    const FA = G.fixAlert;
+    popup(plain(FA.title), FA.text, [[FA.button, compensation, true]], FA.image || undefined);
+  }
+  // after the alert: what they got for it
+  function compensation() {
+    const FA = G.fixAlert, bn = COSMETICS.get(FA.banner), refund = C.s.fixRefund;
+    C.s.fixRefund = 0; save();
+    // (the alert's dialog closes right after this runs, so open the next one a moment later)
+    setTimeout(() => {
+      popup("Your Compensation", "", [["Equip Banner", () => { C.equip(FA.banner); lookChanged(bn); C.say(`${bn.name} banner equipped`); }, true], ["Close"]]);
+      const got = h("ul", { class: "comp" },
+        h("li", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), h("b", null, fmt(FA.dust)), h("span", null, plain(D.dust.name))),
+        refund ? h("li", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), h("b", null, fmt(refund)), h("span", null, plain(`${D.dust.name} refunded from David upgrades`))) : "",
+        h("li", { class: "compbn" }, h("span", { class: "bnart cbn" }, banner(FA.banner)), h("span", null, plain(`${bn.name} banner`))),
+        (b => b ? h("li", { class: "compcoin" }, h("img", { src: b.image, alt: "" }), h("span", null, h("b", null, plain(b.name)), h("small", null, "Badge · shows on your leaderboard profile"))) : "")(G.badges.find(x => x.id === FA.badge)));
+      $("ask").querySelector(".row").before(got);
+      Music.sfx("slot", 3);
+    }, 60);
   }
   // Saves from before Dawnku existed: anyone who already beat Temu Dawn is told right away.
   if (C.s.temu === "beaten" && !C.s.evolved)
