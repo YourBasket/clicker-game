@@ -67,6 +67,9 @@ const Core = (() => {
     n.econ = num(d.econ);
     n.badges = (Array.isArray(d.badges) ? d.badges : []).filter((id, i, a) => G.badges.some(b => b.id === id) && a.indexOf(id) === i);   // badges they've earned
     n.fixNote = d.fixNote === true;
+    n.gifts = (Array.isArray(d.gifts) ? d.gifts : []).filter(id => MD.dawns.some(x => x.gift && x.id === id));   // gift Dawns from the developer
+    n.davidNote = d.davidNote === true;   // the David alert (fix 6), and the David Dust it gave back
+    n.davidBack = n.davidNote ? num(d.davidBack) : 0;
     n.refundNote = d.refundNote === true && !n.fixNote;   // the refund alert, for everyone else who got David Dust back
     n.fixRefund = n.fixNote || n.refundNote ? num(d.fixRefund) : 0;
     n.fixBoostRefund = n.fixNote || n.refundNote ? num(d.fixBoostRefund) : 0;   // David Dust refunded, shown in the compensation popup   // the one-time alert for saves that had runaway Dawns (see repair)   // which balance fix this save has had (see repair)
@@ -117,6 +120,7 @@ const Core = (() => {
   const beaten = () => verse() && s.verse.beaten;   // Soldier Dawn is beaten
   const formLevel = name => G.forms.find(f => f.name === name)?.level;
   function mineHas(x, st = s) {
+    if (x.gift) return (st.gifts || []).includes(x.id);   // a gift Dawn: only the player it was given to
     if (x.stage !== undefined) return st.dawnos.won && st.verse.stage >= x.stage;
     if (x.id === "temu") return st.temu === "beaten" || st.evolved;
     if (x.id === "dawnku") return st.evolved;
@@ -151,7 +155,7 @@ const Core = (() => {
   function mineXp(id, n) {
     if (!verse() || !id || !(id in s.mine.xp)) return;
     const x = MD.dawns.find(y => y.id === id);
-    if (!mineHas(x)) return;
+    if (!mineHas(x) || x.gift) return;   // (gift Dawns don't level up)
     s.mine.xp[id] += n * ab("xp") * (boostedDawn(x) ? CD.again.xp : 1);   // Old Dawn and Dewghie: every Dawn levels up faster
     let up = 0;
     while (s.mine.xp[id] >= mineNeed(id)) { s.mine.xp[id] -= mineNeed(id); s.mine.lv[id]++; up++; }
@@ -173,8 +177,10 @@ const Core = (() => {
   const shownDawn = () => { const x = MD.dawns.find(y => y.id === s.mine.on); return x && mineHas(x) ? x : stageDawn(); };
   function equipDawn(id) { const x = MD.dawns.find(y => y.id === id); if (!verse() || !x || !mineHas(x)) return false; s.mine.on = x.stage === s.verse.stage && !s.mine.on ? "" : id; return true; }
   const mineOf = name => MD.dawns.find(x => x.name === name);
+  // a gift Dawn from the developer: true if it's new
+  function giveGift(id) { if (s.gifts.includes(id) || !MD.dawns.some(x => x.gift && x.id === id)) return false; s.gifts.push(id); calc(); return true; }
   // each level adds the same amount (it doesn't multiply on itself), while the price keeps growing, so they can't run away
-  const davidTimes = type => verse() ? G.davidUps.reduce((t, u) => t * (u.type === type ? 1 + (u.times - 1) * lv(u.id) : 1), 1) : 1;
+  const davidTimes = type => verse() ? G.davidUps.reduce((t, u) => t * (u.type === type ? 1 + (u.times - 1) * Math.min(G.davidMax, lv(u.id)) : 1), 1) : 1;
   const davidCost = u => Math.ceil(u.cost * u.growth ** lv(u.id));
   const unlocked = u => s.dunlocked.includes(u.id);
   const canUnlock = u => verse() && !unlocked(u) && s.product >= (u.unlock ?? u.cost);   // David Store upgrades and David's Boosts
@@ -182,7 +188,8 @@ const Core = (() => {
   // David's Boosts: bought once in the David Store, then they're on for good
   const dbTimes = type => verse() ? G.davidBoosts.reduce((t, u) => t * (u.type === type && unlocked(u) ? u.amount : 1), 1) : 1;
   const dbShare = () => verse() ? G.davidBoosts.reduce((t, u) => t + (u.type === "share" && unlocked(u) ? u.amount : 0), 0) : 0;
-  const canBuyDavid = u => verse() && unlocked(u) && s.points >= davidCost(u);   // leveled up with Dawns
+  const davidMaxed = u => lv(u.id) >= G.davidMax;
+  const canBuyDavid = u => verse() && unlocked(u) && !davidMaxed(u) && s.points >= davidCost(u);   // leveled up with Dawns, up to level davidMax
   function buyDavid(u) { if (!canBuyDavid(u)) return false; s.points -= davidCost(u); s.levels[u.id] = lv(u.id) + 1; calc(); return true; }
 
   // Dawnverse helpers back up the Dawn Force; Dawnverse boosts can make the Force or Compound D stronger
@@ -648,15 +655,25 @@ const Core = (() => {
      The David upgrades used to multiply on themselves and could run Dawns up to Infinity (or NaN).
      Once per save: anything that got bought with those runaway Dawns comes back down to what a real game could afford,
      and broken numbers are replaced with enough to keep going (the next stage up). */
-  const ECON = 5, CAP = 1e32;
+  const ECON = 6, CAP = 1e32;
   function repair(d) {
     if (s.econ === ECON) return;
     const had = s.econ;
     s.econ = ECON;
-    // (fix 5) one time, no exceptions: anyone above level pushAbove goes down to pushTo plus the last three digits of their level
-    // (19,232 becomes 3,232). It's not a cap: they keep levelling up after.
+    // (fixes 5 and 6) one time each, no exceptions: anyone above level pushAbove goes down to pushTo plus the last three digits
+    // of their level (19,232 becomes 3,232). It's not a cap: they keep levelling up after.
     if (s.level > G.levels.pushAbove) { s.level = G.levels.pushTo + s.level % 1000; s.xp = 0; C.repairedNow = true; }
     if (s.best > G.levels.pushAbove) s.best = Math.max(s.level, G.levels.pushTo + s.best % 1000);
+    // (fix 6) David upgrades were capped at level 5 and made much more expensive: everyone who had any gets back all the
+    // David Dust they spent unlocking them, loses them, and sees an alert. (Saves older than fix 4 were refunded by the fixes below.)
+    if (had >= 4 && had < 6 && s.dunlocked.length) {
+      let back = 0;
+      for (const id of s.dunlocked) back += G.davidRefund[id] || G.davidBoostRefund[id] || 0;
+      s.product += back; s.davidBack = back; s.davidNote = true;
+      s.dunlocked = [];
+      for (const u of G.davidUps) s.levels[u.id] = 0;
+      C.repairedNow = true;
+    }
     if (!d || had >= 4) return;   // the fixes below were already done to this save
     C.repairedNow = true;   // (the backup save gets replaced too, so the old broken one isn't loaded again)
     // (fix 4) David's Boosts were taken out too: the David Dust spent on them comes back, for everyone who bought any
@@ -725,7 +742,7 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); repair(d); calc(); badgeCheck(true); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, davidTimes, davidCost, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
+  return Object.assign(C, { canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
     cdRate, mineRate, luckyOften, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, canStageUp, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;

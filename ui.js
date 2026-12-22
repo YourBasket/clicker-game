@@ -401,7 +401,7 @@ function startDawnClicker() {
     if (name === "boosts") return boostsView();
     const davRows = dav.map(u => {
       const w = h("span", { class: "what" }), price = h("span"), info = h("small");
-      const el = h("button", { class: "item david", onclick: () => { if (C.buyDavid(u)) { Music.sfx("slot", 3); save(); draw(); } else C.say(`You need ${fmt(C.davidCost(u))} ${G.currency}`); } },
+      const el = h("button", { class: "item david", onclick: () => { if (C.davidMaxed(u)) return C.say(`${u.name} is at its highest level`); if (C.buyDavid(u)) { Music.sfx("slot", 3); save(); draw(); } else C.say(`You need ${fmt(C.davidCost(u))} ${G.currency}`); } },
         h("span", { class: "pic" }, icon(u.icon)), h("span", null, h("b", null, u.name), w), h("span", { class: "price" }, price, info));
       return { u, el, w, price, info };
     });
@@ -418,7 +418,8 @@ function startDawnClicker() {
       for (const { u, el, w, price, info } of davRows) {
         const ok = C.canBuyDavid(u), lvl = C.lv(u.id);
         setPlain(w, `${name === "click" ? "Clicks" : "Helpers and their support"} +${+((u.times - 1) * 100).toFixed(1)}% per level · now +${+((u.times - 1) * lvl * 100).toFixed(1)}%`);
-        set(price, fmt(C.davidCost(u))); set(info, `level ${lvl.toLocaleString("en-US")}`);
+        if (C.davidMaxed(u)) { set(price, "Max"); set(info, `level ${G.davidMax} of ${G.davidMax}`); }
+        else { set(price, fmt(C.davidCost(u))); set(info, `level ${lvl.toLocaleString("en-US")} of ${G.davidMax}`); }
         el.classList.toggle("no", !ok); el.setAttribute("aria-disabled", !ok);
       }
       for (const { u, el, w, price, info } of rows) {
@@ -665,7 +666,7 @@ function startDawnClicker() {
         if (!C.unlockDavid(u)) return C.say(`You need ${fmt(u.unlock)} ${D.dust.name}`);
         Music.sfx("slot", 3); save(); draw(); C.say(`${u.name} is in your ${where} tab now!`);
       } }, h("span", { class: "pic" }, icon(u.icon)),
-        h("span", null, h("b", null, u.name), h("span", { class: "what" }, plain(`${u.type === "click" ? "Clicks" : "Helpers and their support"} +${+((u.times - 1) * 100).toFixed(1)}% per level, in your ${where} tab`))),
+        h("span", null, h("b", null, u.name), h("span", { class: "what" }, plain(`${u.type === "click" ? "Clicks" : "Helpers and their support"} +${+((u.times - 1) * 100).toFixed(1)}% per level, up to level ${G.davidMax}, in your ${where} tab`))),
         h("span", { class: "price" }, got ? h("span", { class: "gotit" }, "✓ Unlocked") : h("span", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), fmt(u.unlock)), h("small", null, got ? `Go to ${where}` : "unlock")));
     });
     const boosts = G.davidBoosts.map(u => {
@@ -678,7 +679,11 @@ function startDawnClicker() {
         h("span", null, h("b", null, u.name), h("span", { class: "what" }, plain(dbText(u)))),
         h("span", { class: "price" }, got ? h("span", { class: "gotit" }, "✓ Owned") : h("span", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), fmt(u.cost)), h("small", null, got ? "Go to Boosts" : "buy once")));
     });
-    return h("div", null, rows.length ? h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "Click & Helper Power", h("small", null, plain("Unlock here, level up in the Click and Helpers tabs"))), ...rows) : "",
+    // three sections: David's Clicks, David's Helpers and David's Boosts
+    const part = type => rows.filter((r, i) => G.davidUps[i].type === type);
+    return h("div", null,
+      part("click").length ? h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "David's Clicks", h("small", null, plain(`Unlock here, level up to ${G.davidMax} in the Click tab`))), ...part("click")) : "",
+      part("helpers").length ? h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "David's Helpers", h("small", null, plain(`Unlock here, level up to ${G.davidMax} in the Helpers tab`))), ...part("helpers")) : "",
       boosts.length ? h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "David's Boosts", h("small", null, plain("Buy once, they stay on in your Boosts tab"))), ...boosts) : "");
   }
   function lockerView() {
@@ -855,13 +860,14 @@ function startDawnClicker() {
     const servantOf = x => G.army.servants.find(a => a.form === x.name && C.clearedAt(a.form) < Infinity);
     function card(x) {
       const a = servantOf(x), lvl = C.mineLv(x.id), need = C.mineNeed(x.id), xp = C.s.mine.xp[x.id], on = C.shownDawn().id === x.id;
-      const head = h("span", { class: "fhead" }, h("b", null, x.name), h("span", { class: "flv" }, `Lv ${lvl}`), a ? h("span", { class: "fcount" }, plain(`${fmt(C.lv(a.id))} in the Force`)) : "");
-      const ability = h("span", { class: "fab" }, plain(abilityText(x, Math.max(1, lvl)) + (lvl ? "" : " at Lv 1")));
+      const head = h("span", { class: "fhead" }, h("b", null, x.name), x.gift ? "" : h("span", { class: "flv" }, `Lv ${lvl}`), a ? h("span", { class: "fcount" }, plain(`${fmt(C.lv(a.id))} in the Force`)) : "");
+      // a gift Dawn is just a look: no ability and no levels
+      const ability = h("span", { class: "fab" }, plain(x.gift ? "A gift from the developer. Equip her to click as her" : abilityText(x, Math.max(1, lvl)) + (lvl ? "" : " at Lv 1")));
       const e = a && C.lv(a.id) ? C.kindEarns(a) : null, fs = a ? C.farmSlot(a) : -1;
       const xps = e ? C.mineRate(a, e) : 0;
       const bar = h("span", { class: "fxp" }, h("span", { class: "mbar" }, h("i", { style: `width:${Math.min(100, xp / need * 100)}%` })),
         h("small", null, plain(`${fmt(Math.floor(xp))} / ${fmt(need)} XP${on ? ` · +${G.mydawns.clickXp} a click` : ""}${xps ? ` · +${xps < 1 ? xps.toFixed(2) : xps.toFixed(1)} a second${fs < 0 ? "" : " farming"}` : ""}`)));
-      const lines = [head, ability, bar];
+      const lines = x.gift ? [head, ability] : [head, ability, bar];
       if (C.boostedDawn(x)) lines.splice(2, 0, h("span", { class: "fboosted" }, plain(`Boosted by ${G.compound.name}: ability x${G.mydawns.boosted} · her ${D.armyName} x${G.compound.again.force} · level XP x${G.compound.again.xp}`)));
       const acts = h("div", { class: "acts" });
       acts.append(h("button", { type: "button", class: on ? "equipped" : "equip", "aria-pressed": String(on), onclick: () => { if (on) return; C.equipDawn(x.id); save(); shown = -2; draw(); C.say(`Clicking as ${x.name}`); } }, on ? "✓ Clicking" : "Equip"));
@@ -896,7 +902,7 @@ function startDawnClicker() {
       const me = C.shownDawn();
       now.classList.toggle("serumcard", C.boostedDawn(me));
       now.replaceChildren(...(C.boostedDawn(me) ? [cardSerum()] : []), h("span", { class: "shot" }, photo({ image: me.image, name: me.name })),
-        h("div", null, h("small", null, "Clicking as"), h("b", null, `${me.name} · Lv ${C.mineLv(me.id)}`)));
+        h("div", null, h("small", null, "Clicking as"), h("b", null, me.gift ? me.name : `${me.name} · Lv ${C.mineLv(me.id)}`)));
       // the stage's own Dawn sits at the very top (so she isn't listed again below)
       const sd = C.stageDawn();
       top.replaceChildren(...(sd && C.mineHas(sd) ? [h("h3", { class: "fsec" }, `This Stage: ${sd.name}`), h("ul", { class: "servants vforce" }, card(sd))] : []));
@@ -1454,6 +1460,18 @@ function startDawnClicker() {
   try { me = JSON.parse(localStorage.getItem(meKey)) || {}; } catch { /* first visit */ }
   if (!/^[0-9a-f]{32}$/.test(me.token || "")) me = { name: me.name, token: Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("") };
   const saveMe = () => { try { localStorage.setItem(meKey, JSON.stringify(me)); } catch { /* private window */ } };
+  // gifts from the developer, given by leaderboard name: checked when the game loads and when a name is set.
+  // (If another popup is up, the gift waits until it's closed.)
+  function checkGifts() {
+    const g = (G.gifts || []).find(g => me.name && me.name.toLowerCase() === g.to.toLowerCase() && !C.s.gifts.includes(g.dawn));
+    if (!g) return;
+    if ($("ask").open || $("board").open) return setTimeout(checkGifts, 800);
+    if (!C.giveGift(g.dawn)) return;
+    save();
+    const x = G.mydawns.dawns.find(d => d.id === g.dawn), canWear = C.s.dawnos.won;
+    popup(plain(g.title), g.text, canWear ? [["Later"], ["Equip Her", () => { C.equipDawn(x.id); save(); draw(); C.say(`${x.name} equipped`); }, true]] : [["Awesome!", null, true]], x.image);
+    Music.sfx("slot", 3);
+  }
   saveMe();
   let board = { players: [], total: 0 }, lbState = "loading", myRank = null, lastSent = "", editing = false, problem = "", lbTimer = 0;
 
@@ -1477,7 +1495,7 @@ function startDawnClicker() {
       if (!r.ok) throw 0;
       board = await r.json(); lbState = "ok";
     } catch { lbState = "offline"; }
-    drawBoard();
+    if (!$("board").querySelector(".profile")) drawBoard();   // while a player's profile is open, leave it alone (it updates after it's closed)
   }
   const drawBoardBtn = () => set($("boardBtn"), myRank && me.name ? `Leaderboard #${myRank}` : "Leaderboard");
 
@@ -1553,7 +1571,7 @@ function startDawnClicker() {
         const name = input.value.trim(); if (!name) return;
         btn.setAttribute("aria-disabled", true);
         const d = await sendScore(name, true);
-        if (d.ok) { me.name = d.name; saveMe(); drawBoardBtn(); editing = false; problem = ""; loadBoard(); }
+        if (d.ok) { me.name = d.name; saveMe(); drawBoardBtn(); editing = false; problem = ""; loadBoard(); checkGifts(); }
         else { problem = d.error || "Something went wrong"; drawBoard(); }
       };
       const btn = h("button", { class: "small main", type: "submit" }, me.name ? "Save" : "Join");
@@ -1705,6 +1723,17 @@ function startDawnClicker() {
     C.s.fixNote = false; save();
     const FA = G.fixAlert;
     popup(plain(FA.title), FA.text, [[FA.button, compensation, true]], FA.image || undefined);
+  } else if (C.s.davidNote) {   // David upgrades capped at level 5 and made more expensive: their David Dust came back
+    C.s.davidNote = false; save();
+    const DA = G.davidAlert;
+    popup(plain(DA.title), DA.text, [[DA.button, () => {
+      const back = C.s.davidBack; C.s.davidBack = 0; save();
+      setTimeout(() => {
+        popup("Your Refund", "", [["Okay", null, true]]);
+        $("ask").querySelector(".row").before(h("ul", { class: "comp" }, h("li", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), h("b", null, fmt(back)), h("span", null, plain(`${D.dust.name} refunded from David upgrades`)))));
+        Music.sfx("slot", 3);
+      }, 60);
+    }, true]]);
   } else if (C.s.refundNote) {   // everyone else who got David Dust back
     C.s.refundNote = false; save();
     const RA = G.refundAlert;
@@ -1728,6 +1757,7 @@ function startDawnClicker() {
     }, 60);
   }
   tellCd();   // beat Soldier Dawn before this update: tell them about Compound D now
+  checkGifts();
   // Saves from before Dawnku existed: anyone who already beat Temu Dawn is told right away.
   if (C.s.temu === "beaten" && !C.s.evolved)
     popup("Dawn can evolve!", `You beat ${G.temu.name}, so Dawn is ready to become ${D.name}.`, [["Evolve", evolve, true], ["Not yet"]]);

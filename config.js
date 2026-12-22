@@ -365,8 +365,16 @@ const GAME = {
       { id: "front", name: "Dawnfront", image: "images/dawnfront.jpg", ability: "helpers", per: 0.15, stage: 10 },
       { id: "noir", name: "Dawn Noir", image: "images/dawn-noir.jpg", ability: "lucky", per: 0.08, stage: 11 },
       { id: "lander", name: "Dawnlander", image: "images/dawnlander.jpg", ability: "all", per: 0.10, stage: 12 },
+      // gift Dawns: never earned, only given (see "gifts" below)
+      { id: "pearl", name: "Dawn Pearl", image: "images/dawn-pearl.jpg", ability: "none", per: 0, gift: true },   // just a look: no ability
     ],
   },
+  /* GIFTS FROM THE DEVELOPER: a gift Dawn for one player, by their leaderboard name (capital letters don't matter).
+     They get it, with a popup, the first time they play with that name. */
+  gifts: [
+    { dawn: "pearl", to: "Tom Pearl", title: "A Gift From the Developer",
+      text: "The developer sent you a gift: Dawn Pearl, a one-of-a-kind Dawn that only you have! She's yours to keep, and you can equip her in Dawn Force." },
+  ],
 
   /* DAVID STORE UPGRADES (after Dawnos): bought with David Dust, again and again. Each level multiplies
      clicks or helpers by "times", so clicking and helpers stay useful the whole game. */
@@ -408,6 +416,12 @@ const GAME = {
     text: "All David clicks, helpers, and boosts have been reworked and reset due to progression balancing issues. You've been reimbursed for the David Dust you spent on them, so you can buy the new versions. Thank you for understanding!",
     button: "Okay",
   },
+  // THE DAVID ALERT: anyone who had David upgrades when they were capped at level 5 and made more expensive sees this once
+  davidAlert: {
+    title: "David Upgrades Changed",
+    text: "David's clicks, helpers, and boosts have been changed: David clicks and helpers now only go up to level 5, and all David upgrades cost a lot more. Your David upgrades have been removed, and you've been refunded all the David Dust you spent on them.",
+    button: "Okay",
+  },
   // David Dust refunded for each removed David upgrade a player had unlocked (what it used to cost)
   davidRefund: { d1: 1e6, d2: 1e8, d3: 5e9, d7: 2e11, d8: 1e13, d4: 1e6, d5: 1e8, d6: 5e9, d9: 2e11, d10: 1e13 },
 
@@ -416,17 +430,19 @@ const GAME = {
      Each level adds ("times" - 1) to its multiplier (1.005 = +0.5% a level); it never multiplies on itself, so it can't run away.
      Click ones make every click stronger (the Dawnverse clicks' share too); helper ones make helpers and the Dawnverse helpers' support stronger.
      They're a bonus: the game is balanced without them, and they make it a bit faster. */
+  // Each one only goes up to level davidMax, and they're very expensive (in David Dust to unlock, in Dawns to level up).
+  davidMax: 5,
   davidUps: [
-    { id: "d1",  name: "David's Fist",          icon: "hand",     type: "click",   times: 1.005, unlock: 1e6,  cost: 1e17, growth: 1.9 },
-    { id: "d2",  name: "David's Grip",          icon: "glove",    type: "click",   times: 1.006, unlock: 1e8,  cost: 1e20, growth: 2 },
-    { id: "d3",  name: "David's Lightning",     icon: "bolt",     type: "click",   times: 1.007,  unlock: 5e9,  cost: 1e22, growth: 2.1 },
-    { id: "d7",  name: "David's Thunderclap",   icon: "burst",    type: "click",   times: 1.008, unlock: 2e11, cost: 1e24, growth: 2.2 },
-    { id: "d8",  name: "David's Infinity Hand", icon: "infinity", type: "click",   times: 1.01, unlock: 1e13, cost: 1e26, growth: 2.3 },
-    { id: "d4",  name: "David's Helpers",       icon: "people",   type: "helpers", times: 1.005, unlock: 1e6,  cost: 1e17, growth: 1.9 },
-    { id: "d5",  name: "David's Workshop",      icon: "factory",  type: "helpers", times: 1.006, unlock: 1e8,  cost: 1e20, growth: 2 },
-    { id: "d6",  name: "David's City",          icon: "city",     type: "helpers", times: 1.007,  unlock: 5e9,  cost: 1e22, growth: 2.1 },
-    { id: "d9",  name: "David's Rocket Fleet",  icon: "rocket",   type: "helpers", times: 1.008, unlock: 2e11, cost: 1e24, growth: 2.2 },
-    { id: "d10", name: "David's Galaxy",        icon: "planet",   type: "helpers", times: 1.01, unlock: 1e13, cost: 1e26, growth: 2.3 },
+    { id: "d1",  name: "David's Fist",          icon: "hand",     type: "click",   times: 1.02,  unlock: 1e10, cost: 1e25, growth: 12 },
+    { id: "d2",  name: "David's Grip",          icon: "glove",    type: "click",   times: 1.025, unlock: 1e12, cost: 1e29, growth: 12 },
+    { id: "d3",  name: "David's Lightning",     icon: "bolt",     type: "click",   times: 1.03,  unlock: 1e14, cost: 1e33, growth: 12 },
+    { id: "d7",  name: "David's Thunderclap",   icon: "burst",    type: "click",   times: 1.04,  unlock: 1e16, cost: 1e37, growth: 12 },
+    { id: "d8",  name: "David's Infinity Hand", icon: "infinity", type: "click",   times: 1.05,  unlock: 1e18, cost: 1e41, growth: 12 },
+    { id: "d4",  name: "David's Helpers",       icon: "people",   type: "helpers", times: 1.02,  unlock: 1e10, cost: 1e25, growth: 12 },
+    { id: "d5",  name: "David's Workshop",      icon: "factory",  type: "helpers", times: 1.025, unlock: 1e12, cost: 1e29, growth: 12 },
+    { id: "d6",  name: "David's City",          icon: "city",     type: "helpers", times: 1.03,  unlock: 1e14, cost: 1e33, growth: 12 },
+    { id: "d9",  name: "David's Rocket Fleet",  icon: "rocket",   type: "helpers", times: 1.04,  unlock: 1e16, cost: 1e37, growth: 12 },
+    { id: "d10", name: "David's Galaxy",        icon: "planet",   type: "helpers", times: 1.05,  unlock: 1e18, cost: 1e41, growth: 12 },
   ],
 
   /* DAVID'S BOOSTS (after Dawnos): bought once in the David Store with David Dust, then they show in the Boosts tab and stay on.
@@ -434,16 +450,16 @@ const GAME = {
      "force" = the Dawn Force earns more, "share" = each click also earns this share of your Dawns per second. */
   // (Like the upgrades, they're a bonus on top of a balanced game, so they're small.)
   davidBoosts: [
-    { id: "db1",  name: "David's Blessing",  icon: "sun",      type: "all",     amount: 1.05, cost: 2e6 },
-    { id: "db2",  name: "David's Knuckles",  icon: "hand",     type: "click",   amount: 1.15, cost: 8e6 },
-    { id: "db3",  name: "Dawn Force Drills", icon: "people",   type: "force",   amount: 1.08, cost: 4e7 },
-    { id: "db4",  name: "David's Toolbelt",  icon: "hammer",   type: "helpers", amount: 1.15, cost: 2e8 },
-    { id: "db5",  name: "David's Crown",     icon: "star",     type: "all",     amount: 1.06, cost: 1e9 },
-    { id: "db6",  name: "David's Bond",      icon: "link",     type: "share",   amount: 0.02, cost: 6e9 },
-    { id: "db7",  name: "David's Army",      icon: "people",   type: "force",   amount: 1.1,  cost: 4e10 },
-    { id: "db8",  name: "David's Hammer",    icon: "burst",    type: "click",   amount: 1.2,  cost: 3e11 },
-    { id: "db9",  name: "David's Sunrise",   icon: "sun",      type: "all",     amount: 1.08, cost: 2e12 },
-    { id: "db10", name: "Endless David",     icon: "infinity", type: "all",     amount: 1.1,  cost: 2e13 },
+    { id: "db1",  name: "David's Blessing",  icon: "sun",      type: "all",     amount: 1.05, cost: 2e9 },
+    { id: "db2",  name: "David's Knuckles",  icon: "hand",     type: "click",   amount: 1.15, cost: 8e9 },
+    { id: "db3",  name: "Dawn Force Drills", icon: "people",   type: "force",   amount: 1.08, cost: 4e10 },
+    { id: "db4",  name: "David's Toolbelt",  icon: "hammer",   type: "helpers", amount: 1.15, cost: 2e11 },
+    { id: "db5",  name: "David's Crown",     icon: "star",     type: "all",     amount: 1.06, cost: 1e12 },
+    { id: "db6",  name: "David's Bond",      icon: "link",     type: "share",   amount: 0.02, cost: 6e12 },
+    { id: "db7",  name: "David's Army",      icon: "people",   type: "force",   amount: 1.1,  cost: 4e13 },
+    { id: "db8",  name: "David's Hammer",    icon: "burst",    type: "click",   amount: 1.2,  cost: 3e14 },
+    { id: "db9",  name: "David's Sunrise",   icon: "sun",      type: "all",     amount: 1.08, cost: 2e15 },
+    { id: "db10", name: "Endless David",     icon: "infinity", type: "all",     amount: 1.1,  cost: 2e16 },
   ],
   // David Dust refunded for each removed David's Boost a player had bought (what it cost)
   davidBoostRefund: { db1: 2e6, db2: 8e6, db3: 4e7, db4: 2e8, db5: 1e9, db6: 6e9, db7: 4e10, db8: 3e11, db9: 2e12, db10: 2e13 },
