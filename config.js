@@ -28,15 +28,15 @@ const GAME = {
      "sky" = the colour behind her at the top and bottom, "land" = the hills.
      "accent" = the colour of buttons, bars and prices while she's in that form. */
   forms: [
-    { name: "Normal Dawn", level: 1,  image: "images/dawn-normal.jpg",
+    { name: "Dawn", level: 1,  image: "images/dawn-normal.jpg",
       sky: ["#ff9e7a", "#ffe29a"], land: "#3d7a4e", accent: "#e8590c" },
     { name: "Kid Dawn",    level: 10,  image: "images/dawn-kid.jpg",    how: "Deage",
       sky: ["#59c3d8", "#ffe6a0"], land: "#1f8a78", accent: "#0b84c6" },
-    { name: "Normal Dawn", level: 20, image: "images/dawn-normal.jpg", how: "Reage",
+    { name: "Dawn", level: 20, image: "images/dawn-normal.jpg", how: "Reage",
       sky: ["#f7a65e", "#fff0a8"], land: "#24563f", accent: "#d9480f" },
     { name: "Old Dawn",    level: 30, image: "images/dawn-old.jpg",    how: "Age",
       sky: ["#b39ae8", "#ffc9c2"], land: "#56548c", accent: "#7048e8" },
-    { name: "Normal Dawn", level: 40, image: "images/dawn-normal.jpg", how: "Deage",
+    { name: "Dawn", level: 40, image: "images/dawn-normal.jpg", how: "Deage",
       sky: ["#f58fa8", "#ffd3a1"], land: "#2c6b8f", accent: "#c2255c" },
     { name: "Man Dawn",    level: 50, image: "images/dawn-man.jpg",    how: "Grow beard",
       sky: ["#ff8360", "#ffd27a"], land: "#b5602f", accent: "#0c8a7e" },
@@ -81,7 +81,7 @@ const GAME = {
       { id: "a15", form: "Dawnchi",        cost: 1.5e16, growth: 1.09, perSecond: 1.2e13, distributor: true, dust: 80 },
       { id: "a16", form: "Dawniko",        cost: 2.5e16, growth: 1.09, perSecond: 1.6e13, distributor: true, dust: 90 },
       { id: "a17", form: "Dawnlight",      cost: 4e16,   growth: 1.09, perSecond: 2.1e13, distributor: true, dust: 100 },
-      { id: "a18", form: "Donnie Butcher", cost: 5e16,   growth: 1.09, perSecond: 2.6e13, distributor: true, dust: 110 },
+      { id: "a18", form: "Donny Butcher", cost: 5e16,   growth: 1.09, perSecond: 2.6e13, distributor: true, dust: 110 },
       { id: "a6",  form: "The Deawn",   cost: 6e16, growth: 1.09, perSecond: 3e13, distributor: true, dust: 120 },
       { id: "a7",  form: "Queen Mawn",  cost: 2e18, growth: 1.09, perSecond: 4e14, distributor: true, dust: 300 },
       { id: "a8",  form: "Sister Dawn", cost: 6e19, growth: 1.09, perSecond: 5e15, distributor: true, dust: 750 },
@@ -228,14 +228,14 @@ const GAME = {
     name: "The Dawnverse",
     title: "The Dawnverse takes over!",
     message: "With Dawnos gone, the Dawnverse has taken over. Dawn's stage no longer follows her level: stage her up with Dawns and Compound D, the blue serum your collectors now search for. Level up every Dawn you've collected in My Dawns, and fill the syringe in the Compound D tab...",
-    stageUp: { dawns: 4e17, dawnsGrowth: 2.7, cd: 4e6, cdGrowth: 2 },
+    stageUp: { dawns: 1e19, dawnsGrowth: 5.3, cd: 4e7, cdGrowth: 3 },
     stages: [
       { name: "Dewghie",        image: "images/dewghie.jpg",        accent: "#c98a4a", sky: ["#1a120a", "#6b4a2a"], land: "#2a1c10" },
       { name: "Dawn's Milk",     image: "images/dawns-milk.jpg",     accent: "#d4af37", sky: ["#120d08", "#5a3e1e"], land: "#1e1509" },
       { name: "Dawnchi",        image: "images/dawnchi.jpg",        accent: "#8a9a5b", sky: ["#0e120a", "#4a5530"], land: "#1a2010" },
       { name: "Dawniko",        image: "images/dawniko.jpg",        accent: "#b3473f", sky: ["#14090a", "#5e2422"], land: "#220e0e" },
       { name: "Dawnlight",      image: "images/dawnlight.jpg",      accent: "#f2d06b", sky: ["#1a1a2e", "#c9a84a"], land: "#2a2440" },
-      { name: "Donnie Butcher", image: "images/donnie-butcher.jpg", accent: "#a33a2a", sky: ["#0d0a08", "#4a2418"], land: "#1a100c" },
+      { name: "Donny Butcher", image: "images/donnie-butcher.jpg", accent: "#a33a2a", sky: ["#0d0a08", "#4a2418"], land: "#1a100c" },
       { name: "The Deawn",   image: "images/the-deawn.jpg",   accent: "#1fb59c", sky: ["#0b4f5c", "#3fb8a8"], land: "#0f3d3a" },
       { name: "Queen Mawn",  image: "images/queen-mawn.jpg",  accent: "#c9773a", sky: ["#3a1a10", "#b0562a"], land: "#4a2a18" },
       { name: "Sister Dawn", image: "images/sister-dawn.jpg", accent: "#d9a520", sky: ["#2a1d08", "#a8781c"], land: "#3b2a10" },
@@ -244,7 +244,7 @@ const GAME = {
       { name: "Dawn Noir",   image: "images/dawn-noir.jpg",   accent: "#9aa3b2", sky: ["#050608", "#2a2e36"], land: "#0b0c10" },
       { name: "Dawnlander",  image: "images/dawnlander.jpg",  accent: "#e0b23c", sky: ["#0d1b3d", "#7a1f2c"], land: "#1a2340" },
     ],
-    // THE DAWNLANDER FIGHT (dawnlander.js): before Dawn can move on from stage "at" (Donnie Butcher), she has to beat Dawnlander in a quick mini fight.
+    // THE DAWNLANDER FIGHT (dawnlander.js): before Dawn can move on from stage "at" (Donny Butcher), she has to beat Dawnlander in a quick mini fight.
     // Click the stars on her picture to hit her ("hp" hits at 1 damage each) and dodge her eye lasers, within "time" seconds.
     // The Dawn you're clicking as decides your hearts ("hearts" + 1 for every "levelsPerHeart" of her levels, up to "mostHearts")
     // and how hard each star hits (1 + "dmgPerLevel" for each of her levels).
@@ -304,8 +304,9 @@ const GAME = {
      The hands-on ways (clicking her while she's equipped, and Aura Farming) are where most levels come from.
      "reset": bump this number to set every Dawn back to level 0 the next time a player loads the game.
      "per" = how much stronger the ability gets per level.
-     Ability types: click, helpers, force, xp, cd (Compound D), dust (David Dust), all, stage (cheaper stage-ups),
-     syringe (fills faster), lucky (CPS Dawn shows up more), luckyPower (her boosts are stronger), farm (stronger auras), farmCost (cheaper auras). */
+     Ability types: click, helpers (helpers and the Dawnverse helpers' support), force, xp (XP, and every Dawn's level XP), cd (Compound D),
+     dust (David Dust), all, stage (cheaper stage-ups), syringe (fills faster), lucky (CPS Dawn shows up more), luckyPower (her boosts are stronger),
+     farm (stronger auras), farmCost (cheaper auras), farmTime (auras last longer), collectCost (cheaper collectors, up to 60% off). */
   mydawns: {
     name: "Dawn Levels", xp: 60, xpGrowth: 1.4, clickXp: 3, earnXp: 0.006, farmXp: 0.06, reset: 2,
     // HIGH LEVELS: abilities (and fight strength) grow fully up to level "soft", then level off, so no single Dawn
@@ -314,23 +315,23 @@ const GAME = {
     // the Dawn who beat Soldier Dawn is boosted by Compound D forever: her ability is "boosted" times stronger
     boosted: 1.5,
     dawns: [
-      { id: "normal", name: "Normal Dawn", image: "images/dawn-normal.jpg", ability: "click", per: 0.10 },
+      { id: "normal", name: "Dawn", image: "images/dawn-normal.jpg", ability: "click", per: 0.15 },
       { id: "kid", name: "Kid Dawn", image: "images/dawn-kid.jpg", ability: "helpers", per: 0.10 },
       { id: "old", name: "Old Dawn", image: "images/dawn-old.jpg", ability: "xp", per: 0.06 },
       { id: "man", name: "Man Dawn", image: "images/dawn-man.jpg", ability: "force", per: 0.08 },
-      { id: "dawnsenberg", name: "Dawnsenberg", image: "images/dawn-dawnsenberg.jpg", ability: "dust", per: 0.10 },
-      { id: "temu", name: "Temu Dawn", image: "images/temu-dawn-still.jpg", ability: "farmCost", per: 0.04 },
+      { id: "dawnsenberg", name: "Dawnsenberg", image: "images/dawn-dawnsenberg.jpg", ability: "cd", per: 0.06 },
+      { id: "temu", name: "Temu Dawn", image: "images/temu-dawn-still.jpg", ability: "click", per: 0.12 },
       { id: "dawnku", name: "Dawnku", image: "images/dawnku.jpg", ability: "all", per: 0.05 },
       { id: "dewghie", name: "Dewghie", image: "images/dewghie.jpg", ability: "xp", per: 0.08, stage: 0 },
-      { id: "milk", name: "Dawn's Milk", image: "images/dawns-milk.jpg", ability: "dust", per: 0.10, stage: 1 },
+      { id: "milk", name: "Dawn's Milk", image: "images/dawns-milk.jpg", ability: "cd", per: 0.08, stage: 1 },
       { id: "dawnchi", name: "Dawnchi", image: "images/dawnchi.jpg", ability: "force", per: 0.12, stage: 2 },
       { id: "dawniko", name: "Dawniko", image: "images/dawniko.jpg", ability: "farm", per: 0.08, stage: 3 },
       { id: "dawnlight", name: "Dawnlight", image: "images/dawnlight.jpg", ability: "luckyPower", per: 0.10, stage: 4 },
-      { id: "butcher", name: "Donnie Butcher", image: "images/donnie-butcher.jpg", ability: "click", per: 0.12, stage: 5 },
+      { id: "butcher", name: "Donny Butcher", image: "images/donnie-butcher.jpg", ability: "click", per: 0.18, stage: 5 },
       { id: "deawn", name: "The Deawn", image: "images/the-deawn.jpg", ability: "cd", per: 0.10, stage: 6 },
       { id: "mawn", name: "Queen Mawn", image: "images/queen-mawn.jpg", ability: "stage", per: 0.04, stage: 7 },
       { id: "sister", name: "Sister Dawn", image: "images/sister-dawn.jpg", ability: "syringe", per: 0.10, stage: 8 },
-      { id: "train", name: "Dawn Train", image: "images/dawn-train.jpg", ability: "click", per: 0.15, stage: 9 },
+      { id: "train", name: "Dawn Train", image: "images/dawn-train.jpg", ability: "click", per: 0.22, stage: 9 },
       { id: "front", name: "Dawnfront", image: "images/dawnfront.jpg", ability: "helpers", per: 0.15, stage: 10 },
       { id: "noir", name: "Dawn Noir", image: "images/dawn-noir.jpg", ability: "lucky", per: 0.08, stage: 11 },
       { id: "lander", name: "Dawnlander", image: "images/dawnlander.jpg", ability: "all", per: 0.10, stage: 12 },
@@ -342,8 +343,8 @@ const GAME = {
   /* THE INFINITE DAWNS ALERT: shown once, when someone who was level 10,000+ with infinite Dawns first loads this update.
      "image" is optional (leave it "" for none). */
   fixAlert: {
-    title: "Removing David Upgrades & Finetuning Progression",
-    text: "The buyable David upgrades and David's Boosts were a lot more powerful than expected, so they have been removed for tuning and will likely come back in the future; the David Dust that you spent on them has been refunded. Everyone above level 10,000 has had their level reduced to 10,000 plus the hundredth level. Everyone affected by this has been compensated with 1 billion David Dust and a special banner. Thank you for understanding!",
+    title: "Reworking David Upgrades & Finetuning Progression",
+    text: "The buyable David upgrades and David's Boosts were a lot more powerful than expected, so they have been reworked and reset; the David Dust that you spent on them has been refunded, so you can buy the new versions. Everyone above level 10,000 has had their level reduced to 10,000 plus the hundredth level. Everyone affected by this has been compensated with 1 billion David Dust and a special banner. Thank you for understanding!",
     button: "Okay",
     image: "images/dawnlander-overpowered.jpg",
     dust: 1e9,                    // what everyone it's shown to gets
@@ -351,58 +352,69 @@ const GAME = {
     badge: "dawnpocalypse",
     takeDawns: 0.2,               // share of their Dawns quietly taken away (not shown anywhere)
   },
-  /* BADGES: coins shown on a player's profile on the leaderboard, each with its own picture ("image").
-     (Soft launch: for now the only one is given out by the one-time fix above.) */
+  /* BADGES: coins on a player's profile on the leaderboard (their badges pane scrolls sideways).
+     Each is earned once and kept for good; the rules for earning them are in core.js (BADGE_RULES).
+     "how" shows when you hover a badge. "gift" ones can't be earned, only given. */
   badges: [
-    { id: "dawnpocalypse", name: "Dawnpocalypse", image: "images/badges/dawnpocalypse.png" },
+    { id: "temu",          name: "Temu Takedown",     image: "images/badges/temu.png",          how: "Beat Temu Dawn" },
+    { id: "dawnku",        name: "Evolved",           image: "images/badges/dawnku.png",        how: "Evolve Dawn into Dawnku" },
+    { id: "dawnos",        name: "Dawnos Slayer",     image: "images/badges/dawnos.png",        how: "Beat Dawnos" },
+    { id: "dawnlander",    name: "Lander Down",       image: "images/badges/dawnlander.png",    how: "Beat Dawnlander" },
+    { id: "injected",      name: "Serum Shot",        image: "images/badges/injected.png",      how: "Inject a Dawn with Compound D" },
+    { id: "soldier",       name: "Soldier Down",      image: "images/badges/soldier.png",       how: "Beat Soldier Dawn" },
+    { id: "dawnverse",     name: "End of the Dawnverse", image: "images/badges/dawnverse.png",  how: "Reach the last Dawnverse stage" },
+    { id: "level-500",     name: "Level 500",         image: "images/badges/level-500.png",     how: "Reach level 500" },
+    { id: "level-1000",    name: "Level 1,000",       image: "images/badges/level-1000.png",    how: "Reach level 1,000" },
+    { id: "level-5000",    name: "Level 5,000",       image: "images/badges/level-5000.png",    how: "Reach level 5,000" },
+    { id: "level-10000",   name: "Level 10,000",      image: "images/badges/level-10000.png",   how: "Reach level 10,000" },
+    { id: "force",         name: "Army of Dawns",     image: "images/badges/force.png",         how: "Have 1,000 Dawns in the Dawn Force" },
+    { id: "collectors",    name: "Big Collector",     image: "images/badges/collectors.png",    how: "Make 500 collectors" },
+    { id: "style",         name: "Dressed to Impress", image: "images/badges/style.png",        how: "Own 10 items from the Store" },
+    { id: "dawnpocalypse", name: "Dawnpocalypse",     image: "images/badges/dawnpocalypse.png", how: "Was there when the Dawns went infinite", gift: true },
   ],
   // THE REFUND ALERT: everyone else who got David Dust back sees this once, then what they got
   refundAlert: {
-    title: "David Upgrades Removed",
-    text: "All David clicks, helpers, and boosts have been removed due to progression balancing issues. You've been reimbursed for the David Dust you spent on them. Thank you for understanding!",
+    title: "David Upgrades Reworked",
+    text: "All David clicks, helpers, and boosts have been reworked and reset due to progression balancing issues. You've been reimbursed for the David Dust you spent on them, so you can buy the new versions. Thank you for understanding!",
     button: "Okay",
   },
   // David Dust refunded for each removed David upgrade a player had unlocked (what it used to cost)
   davidRefund: { d1: 1e6, d2: 1e8, d3: 5e9, d7: 2e11, d8: 1e13, d4: 1e6, d5: 1e8, d6: 5e9, d9: 2e11, d10: 1e13 },
 
-  // Taken out for now: the David upgrades (Click & Helper Power) were too strong. Saves lose their levels in them.
-  davidUps: [],
-  /* the old list, kept for later:
+  /* DAVID STORE UPGRADES (after Dawnos): "unlock" = the David Dust it costs in the David Store; then it shows up in the Click or
+     Helpers tab, where you level it up with Dawns: each level costs "cost" Dawns ("growth" times more each level).
+     Each level adds ("times" - 1) to its multiplier (1.005 = +0.5% a level); it never multiplies on itself, so it can't run away.
+     Click ones make every click stronger (the Dawnverse clicks' share too); helper ones make helpers and the Dawnverse helpers' support stronger.
+     They're a bonus: the game is balanced without them, and they make it a bit faster. */
   davidUps: [
-    // "unlock" = the David Dust it costs in the David Store; then it shows up in the Click or Helpers tab,
-    // where you level it up with Dawns like any other upgrade: each level costs "cost" Dawns ("growth" times more each level)
-    { id: "d1",  name: "David's Fist",        icon: "hand",     type: "click",   times: 1.25, unlock: 1e6,  cost: 5e17,  growth: 1.6 },
-    { id: "d2",  name: "David's Grip",        icon: "glove",    type: "click",   times: 1.6,  unlock: 1e8,  cost: 5e19,  growth: 1.9 },
-    { id: "d3",  name: "David's Lightning",   icon: "bolt",     type: "click",   times: 2.2,  unlock: 5e9,  cost: 5e21, growth: 2.3 },
-    { id: "d7",  name: "David's Thunderclap", icon: "burst",    type: "click",   times: 3,    unlock: 2e11, cost: 5e23, growth: 2.6 },
-    { id: "d8",  name: "David's Infinity Hand", icon: "infinity", type: "click", times: 4.5,  unlock: 1e13, cost: 5e25, growth: 3 },
-    { id: "d4",  name: "David's Helpers",     icon: "people",   type: "helpers", times: 1.25, unlock: 1e6,  cost: 5e17,  growth: 1.6 },
-    { id: "d5",  name: "David's Workshop",    icon: "factory",  type: "helpers", times: 1.6,  unlock: 1e8,  cost: 5e19,  growth: 1.9 },
-    { id: "d6",  name: "David's City",        icon: "city",     type: "helpers", times: 2.2,  unlock: 5e9,  cost: 5e21, growth: 2.3 },
-    { id: "d9",  name: "David's Rocket Fleet", icon: "rocket",  type: "helpers", times: 3,    unlock: 2e11, cost: 5e23, growth: 2.6 },
-    { id: "d10", name: "David's Galaxy",      icon: "planet",   type: "helpers", times: 4.5,  unlock: 1e13, cost: 5e25, growth: 3 },
+    { id: "d1",  name: "David's Fist",          icon: "hand",     type: "click",   times: 1.005, unlock: 1e6,  cost: 1e17, growth: 1.9 },
+    { id: "d2",  name: "David's Grip",          icon: "glove",    type: "click",   times: 1.006, unlock: 1e8,  cost: 1e20, growth: 2 },
+    { id: "d3",  name: "David's Lightning",     icon: "bolt",     type: "click",   times: 1.007,  unlock: 5e9,  cost: 1e22, growth: 2.1 },
+    { id: "d7",  name: "David's Thunderclap",   icon: "burst",    type: "click",   times: 1.008, unlock: 2e11, cost: 1e24, growth: 2.2 },
+    { id: "d8",  name: "David's Infinity Hand", icon: "infinity", type: "click",   times: 1.01, unlock: 1e13, cost: 1e26, growth: 2.3 },
+    { id: "d4",  name: "David's Helpers",       icon: "people",   type: "helpers", times: 1.005, unlock: 1e6,  cost: 1e17, growth: 1.9 },
+    { id: "d5",  name: "David's Workshop",      icon: "factory",  type: "helpers", times: 1.006, unlock: 1e8,  cost: 1e20, growth: 2 },
+    { id: "d6",  name: "David's City",          icon: "city",     type: "helpers", times: 1.007,  unlock: 5e9,  cost: 1e22, growth: 2.1 },
+    { id: "d9",  name: "David's Rocket Fleet",  icon: "rocket",   type: "helpers", times: 1.008, unlock: 2e11, cost: 1e24, growth: 2.2 },
+    { id: "d10", name: "David's Galaxy",        icon: "planet",   type: "helpers", times: 1.01, unlock: 1e13, cost: 1e26, growth: 2.3 },
   ],
-  */
 
   /* DAVID'S BOOSTS (after Dawnos): bought once in the David Store with David Dust, then they show in the Boosts tab and stay on.
      "type": "all" = everything earns more, "click" = Dawns per click, "helpers" = helpers earn more,
      "force" = the Dawn Force earns more, "share" = each click also earns this share of your Dawns per second. */
-  // Taken out for now too (refunded). The old list is below.
-  davidBoosts: [],
-  /* the old list, kept for later:
+  // (Like the upgrades, they're a bonus on top of a balanced game, so they're small.)
   davidBoosts: [
-    { id: "db1",  name: "David's Blessing",  icon: "sun",      type: "all",     amount: 1.5,  cost: 2e6 },
-    { id: "db2",  name: "David's Knuckles",  icon: "hand",     type: "click",   amount: 3,    cost: 8e6 },
-    { id: "db3",  name: "Dawn Force Drills", icon: "people",   type: "force",   amount: 2,    cost: 4e7 },
-    { id: "db4",  name: "David's Toolbelt",  icon: "hammer",   type: "helpers", amount: 2,    cost: 2e8 },
-    { id: "db5",  name: "David's Crown",     icon: "star",     type: "all",     amount: 2,    cost: 1e9 },
-    { id: "db6",  name: "David's Bond",      icon: "link",     type: "share",   amount: 0.05, cost: 6e9 },
-    { id: "db7",  name: "David's Army",      icon: "people",   type: "force",   amount: 3,    cost: 4e10 },
-    { id: "db8",  name: "David's Hammer",    icon: "burst",    type: "click",   amount: 5,    cost: 3e11 },
-    { id: "db9",  name: "David's Sunrise",   icon: "sun",      type: "all",     amount: 3,    cost: 2e12 },
-    { id: "db10", name: "Endless David",     icon: "infinity", type: "all",     amount: 5,    cost: 2e13 },
+    { id: "db1",  name: "David's Blessing",  icon: "sun",      type: "all",     amount: 1.05, cost: 2e6 },
+    { id: "db2",  name: "David's Knuckles",  icon: "hand",     type: "click",   amount: 1.15, cost: 8e6 },
+    { id: "db3",  name: "Dawn Force Drills", icon: "people",   type: "force",   amount: 1.08, cost: 4e7 },
+    { id: "db4",  name: "David's Toolbelt",  icon: "hammer",   type: "helpers", amount: 1.15, cost: 2e8 },
+    { id: "db5",  name: "David's Crown",     icon: "star",     type: "all",     amount: 1.06, cost: 1e9 },
+    { id: "db6",  name: "David's Bond",      icon: "link",     type: "share",   amount: 0.02, cost: 6e9 },
+    { id: "db7",  name: "David's Army",      icon: "people",   type: "force",   amount: 1.1,  cost: 4e10 },
+    { id: "db8",  name: "David's Hammer",    icon: "burst",    type: "click",   amount: 1.2,  cost: 3e11 },
+    { id: "db9",  name: "David's Sunrise",   icon: "sun",      type: "all",     amount: 1.08, cost: 2e12 },
+    { id: "db10", name: "Endless David",     icon: "infinity", type: "all",     amount: 1.1,  cost: 2e13 },
   ],
-  */
   // David Dust refunded for each removed David's Boost a player had bought (what it cost)
   davidBoostRefund: { db1: 2e6, db2: 8e6, db3: 4e7, db4: 2e8, db5: 1e9, db6: 6e9, db7: 4e10, db8: 3e11, db9: 2e12, db10: 2e13 },
 
@@ -420,6 +432,12 @@ const GAME = {
     { id: "c4", name: "Daybreak Dawn", icon: "burst", cost: 3e5,  growth: 1.28, adds: 600, image: "" },
     { id: "c5", name: "Dawn Level-Up", icon: "star", cost: 1e7, growth: 1.28, adds: 12e3,  image: "" },
     { id: "c6", name: "Hand of Dawn", icon: "sun",   cost: 6e8,  growth: 1.28,  adds: 4e5,  image: "" },
+    // THE DAWNVERSE CLICKS (after Dawnos): each shows up once Dawn reaches Dawnverse stage "verse". Every level makes each click
+    // also earn "share" of your Dawns per second (0.002 = 0.2% per level), so clicking keeps up with everything else.
+    { id: "c7",  name: "Dawnverse Tap",   icon: "hand",  cost: 5e16, growth: 1.25, adds: 0, share: 0.005, verse: 0, image: "" },
+    { id: "c8",  name: "Serum Fist",      icon: "glove", cost: 1e20, growth: 1.25, adds: 0, share: 0.006, verse: 3, image: "" },
+    { id: "c9",  name: "Butcher Chop",    icon: "bolt",  cost: 1e22, growth: 1.25, adds: 0, share: 0.015, verse: 6, image: "" },
+    { id: "c10", name: "Dawnlander Slam", icon: "burst", cost: 5e23, growth: 1.25, adds: 0, share: 0.02, verse: 9, image: "" },
   ],
 
   /* HELPERS: "perSecond" = what each one earns. */
@@ -434,6 +452,15 @@ const GAME = {
     { id: "h8",  name: "Dawn Galaxy",   icon: "planet",  cost: 4e7,  growth: 1.13, perSecond: 7e4,   image: "" },
     { id: "h9",  name: "Dawn Portal",   icon: "ring",    cost: 45e7, growth: 1.13, perSecond: 5e5,   image: "" },
     { id: "h10", name: "Second Dawn",   icon: "sun",     cost: 6e9, growth: 1.13, perSecond: 4e6,  image: "" },
+    // THE DAWNVERSE HELPERS (after Dawnos): each shows up once Dawn reaches Dawnverse stage "verse" (0 = right after Dawnos).
+    // They don't earn Dawns themselves: every level makes the whole Dawn Force (its Dawns AND the Compound D its collectors find)
+    // "support" stronger (0.01 = +1% per level, added up; Kid Dawn's and Dawnfront's helper abilities make it stronger too).
+    { id: "h11", name: "Dawnverse Outpost", icon: "city",    cost: 3e16, growth: 1.15, perSecond: 0, support: 0.004, verse: 0, image: "" },
+    { id: "h12", name: "Milk Bar",          icon: "people",  cost: 1e19, growth: 1.15, perSecond: 0, support: 0.005, verse: 2, image: "" },
+    { id: "h13", name: "Dawn Dojo",         icon: "burst",   cost: 1e21, growth: 1.15, perSecond: 0, support: 0.006, verse: 4, image: "" },
+    { id: "h14", name: "Serum Lab",         icon: "flask",   cost: 5e22, growth: 1.15, perSecond: 0, support: 0.008, verse: 6, image: "" },
+    { id: "h15", name: "Dawn Railway",      icon: "rocket",  cost: 1e24, growth: 1.15, perSecond: 0, support: 0.01, verse: 8, image: "" },
+    { id: "h16", name: "Dawnverse Core",    icon: "planet",  cost: 3e25, growth: 1.15, perSecond: 0, support: 0.012, verse: 10, image: "" },
   ],
 
   /* BOOSTS: bought once. "type": "click", "all", "helper" (with a "target" id),
@@ -457,5 +484,15 @@ const GAME = {
     { id: "b16", name: "One With Dawn",        icon: "link",    cost: 3e10, type: "share",  amount: 0.05, image: "" },
     { id: "b17", name: "Third Dawn",           icon: "sun",     cost: 1e11, type: "helper", target: "h10", amount: 3, image: "" },
     { id: "b18", name: "Endless Dawn",         icon: "infinity", cost: 6e11, type: "all",   amount: 3, image: "" },
+    // THE DAWNVERSE BOOSTS (after Dawnos): bought once, each shows up at Dawnverse stage "verse".
+    // New types: "force" = the Dawn Force earns more (its Dawns and the Compound D its collectors find), "cd" = collectors find more Compound D.
+    { id: "b19", name: "Dawnverse Rally",   icon: "sun",      cost: 1e19,   type: "all",   amount: 1.5,  verse: 1,  image: "" },
+    { id: "b20", name: "Serum Recipe",      icon: "flask",    cost: 6e19,   type: "cd",    amount: 1.5,  verse: 2,  image: "" },
+    { id: "b21", name: "Force Drills",      icon: "people",   cost: 3e20,   type: "force", amount: 1.5,  verse: 3,  image: "" },
+    { id: "b22", name: "Helping Hands",     icon: "link",     cost: 2e21,   type: "share", amount: 0.05, verse: 4,  image: "" },
+    { id: "b23", name: "Milk Run",          icon: "rocket",   cost: 5e22,   type: "cd",    amount: 1.5,  verse: 6,  image: "" },
+    { id: "b24", name: "Dawn Discipline",   icon: "hammer",   cost: 1.5e24, type: "force", amount: 1.5,  verse: 8,  image: "" },
+    { id: "b25", name: "Dawnverse Unity",   icon: "star",     cost: 1e25,   type: "all",   amount: 1.5,  verse: 10, image: "" },
+    { id: "b26", name: "Last Push",         icon: "burst",    cost: 2e26,   type: "cd",    amount: 1.5,  verse: 11, image: "" },
   ],
 };

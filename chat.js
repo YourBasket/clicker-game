@@ -2,7 +2,7 @@
    It runs on the Pi server (the same one as the leaderboard). The Chat button in the top bar
    slides it open and closed. On big screens it's its own column on the right; on smaller
    screens it slides in over the page from the right.
-   You can send text, a picture, or one of the Dawn GIFs (images/gifs/, listed in GIFS below). */
+   You can send text or one of the Dawn GIFs (images/gifs/, listed in GIFS below). Sending your own pictures was taken out. */
 "use strict";
 (() => {
   const LB = GAME.leaderboard;
@@ -37,9 +37,6 @@
   const err = h("p", { class: "cerr", role: "alert", hidden: true });
   const input = h("input", { class: "cin", maxlength: 200, placeholder: "Say something…", "aria-label": "Message", autocomplete: "off" });
   const gifBtn = h("button", { class: "cbtn", type: "button", "aria-label": "Send a Dawn GIF", title: "Dawn GIFs", "aria-expanded": "false" }, "GIF");
-  const picBtn = h("button", { class: "cbtn", type: "button", "aria-label": "Send a picture", title: "Send a picture" });
-  picBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2v8.6l4-4 3 3 3.5-3.5L19 14.6V7zm4.5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>`;
-  const file = h("input", { type: "file", accept: "image/*", hidden: true });
   const sendBtn = h("button", { class: "csend", type: "submit" }, "Send");
   const gifs = h("div", { class: "cgifs", role: "listbox", "aria-label": "Dawn GIFs", hidden: true });
   function fillGifs() {
@@ -48,12 +45,10 @@
       h("img", { src: `images/gifs/${id}.gif`, alt: "", loading: "lazy" }))),
       have.length < GIFS.length + shopGifs.length ? h("p", { class: "cmore" }, plain(Core.s.dawnos.won ? "More GIFs in the Store" : "More GIFs in the Store, after Dawnos")) : "");
   }
-  const form = h("form", { class: "cform", onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (t) send({ text: t }); } }, gifBtn, picBtn, input, sendBtn, file);
+  const form = h("form", { class: "cform", onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (t) send({ text: t }); } }, gifBtn, input, sendBtn);
   const foot = h("div", { class: "cfoot" });
   col.replaceChildren(head, h("div", { class: "cbody" }, list, empty), gifs, err, foot);
   gifBtn.onclick = () => showGifs(gifs.hidden);
-  picBtn.onclick = () => file.click();
-  file.onchange = () => { const f = file.files[0]; file.value = ""; if (f) sendPicture(f); };
   function showGifs(show) { if (show) fillGifs(); gifs.hidden = !show; gifBtn.setAttribute("aria-expanded", show); }
 
   // your name: the chat uses your leaderboard name, so you pick one here if you don't have one yet
@@ -104,7 +99,7 @@
     li.append(h("time", { "data-t": m.t }, ago(m.t)), h("b", null, document.createTextNode(m.name)));
     if (m.text) li.append(h("span", null, document.createTextNode(m.text)));
     else if (m.gif && gifName[m.gif]) li.append(h("img", { class: "cimg gif", src: `images/gifs/${m.gif}.gif`, alt: gifName[m.gif], loading: "lazy" }));
-    else if (m.img) { const im = h("img", { class: "cimg", src: URL_ + m.img, alt: `Picture from ${m.name}`, loading: "lazy" }); im.onclick = () => zoom(im.src, im.alt); li.append(im); }
+    else if (m.img) li.append(h("i", { class: "cgone" }, "Picture removed"));   // players' own pictures aren't shown any more
     else return null;
     return li;
   }

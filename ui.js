@@ -53,6 +53,7 @@ function startDawnClicker() {
     $("ask").showModal();
   }
 
+  C.onBadge = b => { C.say(`Badge earned: ${b.name}!`); Music.sfx("slot", 3); };
   C.say = text => {
     const el = h("div", null, plain(text));
     $("toasts").append(el);
@@ -109,6 +110,10 @@ function startDawnClicker() {
     document.documentElement.style.setProperty("--accent", accent);
     document.documentElement.style.setProperty("--on-accent", light ? "#15171c" : "#ffffff");
     document.body.classList.toggle("dark", dark);
+    // the browser tab's picture: the same mark as in the top bar, in the same colour
+    const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${accent}"/><stop offset=".5" stop-color="#f2b100"/><stop offset="1" stop-color="${accent}"/></linearGradient></defs><rect x="1" y="1" width="30" height="30" rx="9" fill="#131722" stroke="${accent}" stroke-width="2.5"/><rect x="8" y="8" width="16" height="16" rx="3.5" fill="url(#g)"/></svg>`;
+    const link = document.querySelector('link[rel="icon"]');
+    if (link) link.href = "data:image/svg+xml," + encodeURIComponent(icon);
   }
   // The Dawn who beat Soldier Dawn: while she's the one being clicked, Dawn's pane fills with bubbly blue Compound D
   let serumOn = null;
@@ -340,11 +345,13 @@ function startDawnClicker() {
 
   /* ---------- upgrades: each tab returns [elements, draw function] ---------- */
   const helperName = id => G.helpers.find(x => x.id === id)?.name || id;
+  const pct1 = n => `${+(n * 100).toFixed(1)}%`;
   const what = {
-    click: u => `+${fmt(u.adds)} per click`,
-    helpers: u => `+${fmt(u.perSecond * (C.rate.each[u.id] || 1) * C.rate.all)} per second each`,
+    click: u => u.share ? `Each level: clicks also earn ${pct1(u.share)} of your per second` : `+${fmt(u.adds)} per click`,
+    helpers: u => u.support ? `Each level: the ${D.armyName} and its Compound D +${pct1(u.support)} · now x${(+C.support().toFixed(2))}` : `+${fmt(u.perSecond * (C.rate.each[u.id] || 1) * C.rate.all)} per second each`,
     boosts: u => u.type === "click" ? `Clicks earn x${u.amount}` : u.type === "all" ? `Everything earns x${u.amount}`
-      : u.type === "share" ? `Clicks also earn ${Math.round(u.amount * 100)}% of your per second` : `${helperName(u.target)} earns x${u.amount}`,
+      : u.type === "share" ? `Clicks also earn ${Math.round(u.amount * 100)}% of your per second`
+      : u.type === "force" ? `The ${D.armyName} and its ${CDC.name} x${u.amount}` : u.type === "cd" ? `Collectors find x${u.amount} ${CDC.name}` : `${helperName(u.target)} earns x${u.amount}`,
   };
   // Right before Dawnos (level 198+), a big purchase first reminds you that your Dawns are your health in her fight.
   // Shown once per play session; "Buy anyway" goes ahead.
@@ -379,11 +386,13 @@ function startDawnClicker() {
     return [[...rows.map(r => r.el), ...(davRows.length ? [h("h3", { class: "dhead" }, "David's Power", h("small", null, plain(`From the David Store, leveled up with ${G.currency}`)))] : []), ...davRows.map(r => r.el)], () => {
       for (const { u, el, w, price, info } of davRows) {
         const ok = C.canBuyDavid(u), lvl = C.lv(u.id);
-        setPlain(w, `${name === "click" ? "Dawns per click" : "Helpers earn"} +x${+(u.times - 1).toFixed(2)} per level · now x${fmt(1 + (u.times - 1) * lvl)}`);
+        setPlain(w, `${name === "click" ? "Clicks" : "Helpers and their support"} +${+((u.times - 1) * 100).toFixed(1)}% per level · now +${+((u.times - 1) * lvl * 100).toFixed(1)}%`);
         set(price, fmt(C.davidCost(u))); set(info, `level ${lvl.toLocaleString("en-US")}`);
         el.classList.toggle("no", !ok); el.setAttribute("aria-disabled", !ok);
       }
       for (const { u, el, w, price, info } of rows) {
+        el.hidden = !C.reached(u);   // Dawnverse helpers and clicks show up at their stage
+        if (el.hidden) continue;
         const done = C.owned(u), ok = C.canBuy(u);
         set(w, what[name](u));
         set(price, done ? "Owned" : fmt(C.costOf(u)));
@@ -395,8 +404,8 @@ function startDawnClicker() {
   }
 
   // the Boosts tab: the usual boosts, then David's Boosts you bought in the David Store (after Dawnos)
-  const dbText = u => u.type === "click" ? `Clicks earn x${u.amount}` : u.type === "all" ? `Everything earns x${u.amount}` : u.type === "helpers" ? `Helpers earn x${u.amount}`
-    : u.type === "force" ? `The ${D.armyName} earns x${u.amount}` : `Clicks also earn ${Math.round(u.amount * 100)}% of your per second`;
+  const dbText = u => u.type === "click" ? `Clicks earn x${u.amount}` : u.type === "all" ? `Everything earns x${u.amount}` : u.type === "helpers" ? `Helpers and their support x${u.amount}`
+    : u.type === "force" ? `The ${D.armyName} and its ${CDC.name} x${u.amount}` : `Clicks also earn ${Math.round(u.amount * 100)}% of your per second`;
   function boostsView() {
     const [els, upd] = upgradeRows("boosts"), extra = h("div");
     let key = "";
@@ -625,7 +634,7 @@ function startDawnClicker() {
         if (!C.unlockDavid(u)) return C.say(`You need ${fmt(u.unlock)} ${D.dust.name}`);
         Music.sfx("slot", 3); save(); draw(); C.say(`${u.name} is in your ${where} tab now!`);
       } }, h("span", { class: "pic" }, icon(u.icon)),
-        h("span", null, h("b", null, u.name), h("span", { class: "what" }, plain(`${u.type === "click" ? "Dawns per click" : "Helpers earn"} x${u.times} per level, in your ${where} tab`))),
+        h("span", null, h("b", null, u.name), h("span", { class: "what" }, plain(`${u.type === "click" ? "Clicks" : "Helpers and their support"} +${+((u.times - 1) * 100).toFixed(1)}% per level, in your ${where} tab`))),
         h("span", { class: "price" }, got ? h("span", { class: "gotit" }, "✓ Unlocked") : h("span", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), fmt(u.unlock)), h("small", null, got ? `Go to ${where}` : "unlock")));
     });
     const boosts = G.davidBoosts.map(u => {
@@ -798,16 +807,19 @@ function startDawnClicker() {
   const dur = secs => secs < 90 ? `${Math.max(1, Math.round(secs))} seconds` : secs < 5400 ? `${Math.round(secs / 60)} minutes` : `${(secs / 3600).toFixed(1)} hours`;
   function abilityText(x, lvl) {
     const k = x.per * C.effLv(lvl) * (C.boostedDawn(x) ? G.mydawns.boosted : 1);   // (high levels count less; Compound D boosts the Dawn who beat Soldier Dawn)
-    return { click: `Dawns per click +${pct(k)}`, helpers: `Helpers earn +${pct(k)}`, force: `${D.armyName} earns +${pct(k)}`, xp: `XP +${pct(k)}`,
+    return { click: `Dawns per click +${pct(k)}`, helpers: `Helpers +${pct(k)}`, force: `${D.armyName} earns +${pct(k)}`, xp: `XP and Dawn Level XP +${pct(k)}`,
       cd: `${G.compound.name} +${pct(k)}`, dust: `${D.dust.name} +${pct(k)}`, all: `Everything earns +${pct(k)}`, stage: `Stage-ups ${pct(1 - 1 / (1 + k))} cheaper`,
       syringe: `The syringe fills +${pct(k)} faster`, lucky: `${G.lucky.name} shows up +${pct(k)} more`, luckyPower: `${G.lucky.name}'s boosts +${pct(k)}`,
-      farm: `Auras +${pct(k)} stronger`, farmCost: `Auras ${pct(Math.min(.75, k))} cheaper` }[x.ability];
+      farm: `Auras +${pct(k)} stronger`, farmCost: `Auras ${pct(Math.min(.75, k))} cheaper`,
+      farmTime: `Auras last +${pct(k)} longer`, collectCost: `Collectors ${pct(Math.min(.6, k))} cheaper` }[x.ability];
   }
   /* ---------- THE DAWN FORCE after Dawnos: recruiting, collectors, and every Dawn's level ----------
      Every Dawn you've collected has a level and an ability; she levels up by herself as she gets XP.
      The one you equip is the Dawn you click, and only she gets XP from your clicks. */
   function forceView() {
     const title = h("h2"), field = h("div", { class: "field small" }), now = h("div", { class: "clickas" }), body = h("div", { class: "forcelist" });
+    const top = h("div", { class: "stagedawn" });   // the Dawn of the stage you're at, ready to equip, above everything
+    const note = h("p", { class: "fnote" }, plain("Each Dawn earns XP for her own part in your progress: the one you equip from your clicks, and each kind in the Force from what it earns for you (collectors and Aura Farming count). They level up by themselves."));
     let fieldKey = null, key = "";
     const servantOf = x => G.army.servants.find(a => a.form === x.name && C.clearedAt(a.form) < Infinity);
     function card(x) {
@@ -835,7 +847,7 @@ function startDawnClicker() {
       return h("li", { class: "fdawn" + (on ? " on" : "") + (boosted ? " serumcard" : ""), title: boosted ? `Boosted by ${G.compound.name} forever` : null },
         boosted ? cardSerum() : "", h("span", { class: "shot" }, photo({ image: x.image, name: x.name })), h("div", { class: "finfo" }, ...lines), acts);
     }
-    return [[title, now, field, body], () => {
+    return [[top, title, now, field, note, body], () => {
       const size = C.armySize();
       set(title, `${D.armyName}: ${plural(size, "Dawn Servant")}, earning ${fmt(C.rate.army)} per second`);
       const fk = G.army.servants.map(a => C.lv(a.id) + "/" + C.dist(a)).join();
@@ -852,9 +864,11 @@ function startDawnClicker() {
       const me = C.shownDawn();
       now.classList.toggle("serumcard", C.boostedDawn(me));
       now.replaceChildren(...(C.boostedDawn(me) ? [cardSerum()] : []), h("span", { class: "shot" }, photo({ image: me.image, name: me.name })),
-        h("div", null, h("small", null, "Clicking as"), h("b", null, `${me.name} · Lv ${C.mineLv(me.id)}`),
-          h("p", null, plain("Each Dawn earns XP for her own part in your progress: the one you equip from your clicks, and each kind in the Force from what it earns for you (collectors and Aura Farming count). They level up by themselves."))));
-      const have = G.mydawns.dawns.filter(x => C.mineHas(x));
+        h("div", null, h("small", null, "Clicking as"), h("b", null, `${me.name} · Lv ${C.mineLv(me.id)}`)));
+      // the stage's own Dawn sits at the very top (so she isn't listed again below)
+      const sd = C.stageDawn();
+      top.replaceChildren(...(sd && C.mineHas(sd) ? [h("h3", { class: "fsec" }, `This Stage: ${sd.name}`), h("ul", { class: "servants vforce" }, card(sd))] : []));
+      const have = G.mydawns.dawns.filter(x => C.mineHas(x) && x !== sd);
       const force = have.filter(x => servantOf(x)), others = have.filter(x => !servantOf(x));
       body.replaceChildren(
         h("h3", { class: "fsec" }, "Dawn Servants"), h("ul", { class: "servants vforce" }, ...force.map(card)),
@@ -928,7 +942,7 @@ function startDawnClicker() {
       else popup(plain(SD.loseTitle), SD.loseText, [["Okay"], ["Go to Compound D", () => open("balls"), true]], SD.image);
     });
   }
-  // THE DAWNLANDER FIGHT (a mini fight before Dawn can move on from Donnie Butcher). Losing costs nothing.
+  // THE DAWNLANDER FIGHT (a mini fight before Dawn can move on from Donny Butcher). Losing costs nothing.
   function tryGate() {
     if (!C.atGate() || inFight) return;
     const GT = G.dawnverse.gate, me = C.gateStats(), wait = C.gateWait();
@@ -1376,6 +1390,7 @@ function startDawnClicker() {
       // Sent as plain text so the browser doesn't need to ask the server first.
       const r = await fetch(LB.url + "/score", { method: "POST", headers: { "Content-Type": "text/plain" }, body: key, keepalive: true });
       const d = await r.json();
+      if (d.namedAt) { me.namedAt = d.namedAt; saveMe(); }   // names are locked for 7 days after they're picked
       if (r.ok) { lastSent = key; myRank = d.rank; drawBoardBtn(); }
       return r.status === 429 ? {} : d;
     } catch { lbState = "offline"; return { error: "The leaderboard is offline right now" }; }
@@ -1397,11 +1412,11 @@ function startDawnClicker() {
     return { stage: won ? VS[C.s.verse.stage].name : C.form().now.name, clicking: who?.name || "Dawn", sec: Math.floor(C.rate.sec), force: C.armySize(),
       collectors: G.army.servants.reduce((t, a) => t + C.dist(a), 0), items: C.s.look.owned.filter(id => !COSMETICS.get(id)?.free).length - gifs, gifs,
       ...(C.s.look.equip.border && C.s.look.equip.border !== "border-none" ? { border: C.s.look.equip.border } : {}),
-      ...(C.s.badges.length ? { badges: [...C.s.badges] } : {}),
+      ...(C.s.badges.length ? { badges: [...C.s.badges] } : {}),   // (the Dawnos and Soldier Dawn flags below are for older games)
       ...(won ? { dawnos: true } : {}), ...(C.beaten() ? { soldier: true } : {}) };
   }
   // a player's mini profile: tap their row on the leaderboard
-  const dawnPic = name => G.mydawns.dawns.find(x => x.name === name)?.image || G.forms.find(f => f.name === name)?.image || G.forms[0].image;
+  const dawnPic = name => (name = { "Normal Dawn": "Dawn", "Donnie Butcher": "Donny Butcher" }[name] || name, G.mydawns.dawns.find(x => x.name === name)?.image) || G.forms.find(f => f.name === name)?.image || G.forms[0].image;
   const ago = t => { const s = Math.max(0, Date.now() / 1000 - t); return s < 90 ? "just now" : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`; };
   function showProfile(p, mine) {
     const el = $("board"); el.querySelector(".profile")?.remove();
@@ -1414,16 +1429,16 @@ function startDawnClicker() {
     let since = p.since;
     try { if (mine && since) localStorage.setItem("dawn-clicker-since", since); if (mine && !since) since = Number(localStorage.getItem("dawn-clicker-since")) || 0; } catch {}
     const joined = since ? `Playing since ${new Date(since * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}` : "";
-    // earned badges are coins in their own row; the "Beat" milestones are tags under them
-    const earned = (Array.isArray(pr.badges) ? pr.badges : []).map(id => G.badges.find(b => b.id === id)).filter(Boolean);
-    const coins = earned.map(b => h("span", { class: "pcoin", title: b.name }, h("img", { src: b.image, alt: "" }), h("small", null, plain(b.name))));
-    const badges = [pr.dawnos ? h("span", { class: "pbadge dawnos" }, "Beat Dawnos") : "", pr.soldier ? h("span", { class: "pbadge soldier" }, "Beat Soldier Dawn") : ""].filter(Boolean);
+    // their badges: coins in a pane that scrolls sideways (older games only sent "beat Dawnos / Soldier Dawn" flags, so those count too)
+    const ids = new Set([...(Array.isArray(pr.badges) ? pr.badges : []), ...(pr.dawnos ? ["dawnos"] : []), ...(pr.soldier ? ["soldier"] : [])]);
+    const earned = G.badges.filter(b => ids.has(b.id));
+    const coins = earned.map(b => h("span", { class: "pcoin", title: `${b.name}: ${b.how}`, tabindex: "0" }, h("img", { src: b.image, alt: "" }), h("small", null, plain(b.name))));
     const card = h("div", { class: "pcard", role: "dialog", "aria-label": `${p.name}'s profile` },
       banner(COSMETICS.get(bn)?.kind === "banner" ? bn : "banner-none"), close,
       h("div", { class: "phead" }, h("span", { class: "ppic" + frame }, photo({ image: dawnPic(pr.clicking), name: pr.clicking || "Dawn" })),
         h("div", null, h("h3", null, raw(p.name)), h("span", { class: "prank" }, `#${p.rank}${mine ? " · You" : ""}`), h("span", { class: "plvl" }, h("small", null, "LVL"), lvl))),
-      coins.length ? h("div", { class: "pcoins", "aria-label": "Badges" }, ...coins) : "",
-      badges.length ? h("div", { class: "pbadges" }, ...badges) : "",
+      h("div", { class: "pbadgebox" }, h("h4", null, "Badges"),
+        coins.length ? h("div", { class: "pcoins", role: "list", "aria-label": "Badges" }, ...coins) : h("p", { class: "pnone" }, "No badges yet")),
       h("div", { class: "pstats" },
         stat(G.currency, fmt(p.dawns)), stat("Per Second", pr.sec != null ? fmt(pr.sec) : null), stat("Stage", pr.stage ? plain(pr.stage) : null), stat("Clicking As", pr.clicking ? plain(pr.clicking) : null),
         stat(D.armyName, pr.force != null ? fmt(pr.force) : null), stat("Collectors", pr.collectors != null ? fmt(pr.collectors) : null),
@@ -1472,7 +1487,7 @@ function startDawnClicker() {
     } else {
       you = h("div", { class: "you" },
         h("span", null, "Playing as ", h("b", null, raw(me.name)), myRank ? ` · #${myRank}` : ""),
-        h("button", { class: "link", type: "button", onclick: () => { editing = true; drawBoard(); } }, "Change Name"));
+        h("button", { class: "link", type: "button", onclick: () => { $("board").close(); openSettings(); } }, "Change Name"));
     }
     const list = board.players.map(p => row(p, me.name && p.name.toLowerCase() === me.name.toLowerCase()));
     if (me.name && myRank > board.players.length && board.players.length)
@@ -1518,11 +1533,70 @@ function startDawnClicker() {
   }
 
   /* ---------- reset ---------- */
-  $("reset").onclick = () => popup("Reset the game?", "Dawn goes back to level 1, and you lose your Dawns, upgrades and army. You can't undo this.",
+  const askReset = () => popup("Reset the game?", "Dawn goes back to level 1, and you lose your Dawns, upgrades and army. You can't undo this.",
     [["Cancel"], ["Reset", () => {
       try { for (const k of [SAVES.backup, SAVES.prefight, SAVES.broken]) localStorage.removeItem(k); } catch { /* private */ }
       backupBest = 0; C.load(null); open("click"); save();
     }, true]]);
+
+  /* ---------- settings ----------
+     Sound, how numbers look, resetting the game, and (at the bottom) the leaderboard name, which can change once every 7 days. */
+  const NAME_LOCK = 7 * 86400, NUMKEY = G.saveKey + "-numbers";
+  try { C.sci = localStorage.getItem(NUMKEY) === "sci"; } catch { /* private */ }
+  const nameWait = () => me.name && me.namedAt ? Math.max(0, me.namedAt + NAME_LOCK - Date.now() / 1000) : 0;
+  function openSettings() {
+    const d = $("settings");
+    const slider = (label, kind) => {
+      const out = h("output", null, `${Math.round(Music.volume(kind) * 100)}%`);
+      const input = h("input", { type: "range", min: 0, max: 100, step: 1, value: Math.round(Music.volume(kind) * 100), "aria-label": label,
+        oninput: () => { Music.volume(kind, input.value / 100); out.textContent = `${input.value}%`; },
+        onchange: () => kind !== "music" && Music.sfx("slot", 1) });
+      return h("label", { class: "srow slide" }, h("span", null, label), input, out);
+    };
+    const toggle = (label, on, flip) => {
+      const b = h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(on()), "aria-label": label,
+        onclick: () => { flip(); b.setAttribute("aria-checked", String(on())); } }, h("i"));
+      return h("div", { class: "srow" }, h("span", null, label), b);
+    };
+    const choice = (label, opts, now, pick) => h("div", { class: "srow" }, h("span", null, label),
+      h("div", { class: "seg", role: "radiogroup", "aria-label": label }, ...opts.map(([v, text]) => {
+        const b = h("button", { type: "button", role: "radio", "aria-checked": String(now() === v), onclick: () => { pick(v); for (const x of b.parentNode.children) x.setAttribute("aria-checked", String(x === b)); } }, text);
+        return b;
+      })));
+
+    // the name: locked for 7 days after it's picked
+    const wait = nameWait(), days = Math.ceil(wait / 86400);
+    const input = h("input", { type: "text", maxlength: 16, value: me.name || "", placeholder: "Your Name", "aria-label": "Your leaderboard name", autocomplete: "nickname" });
+    const note = h("small", { class: "snote" });
+    const go = h("button", { type: "submit", class: "small main" }, me.name ? "Change Name" : "Join");
+    if (wait > 0) { input.disabled = true; go.setAttribute("aria-disabled", "true"); go.disabled = true; note.textContent = `Wait ${days} day${days === 1 ? "" : "s"} to change your name.`; note.classList.add("wait"); }
+    else note.textContent = me.name ? "After you change it, you can't change it again for 7 days." : "Your name is public, so use a nickname. You can change it once every 7 days.";
+    const nameForm = h("form", { class: "sname", onsubmit: async e => {
+      e.preventDefault();
+      if (nameWait() > 0 || !lbOn) return;
+      const name = input.value.trim();
+      if (!name || name === me.name) return;
+      go.disabled = true;
+      const r = await sendScore(name, true);
+      if (r.ok) { me.name = r.name; saveMe(); drawBoardBtn(); C.say(`You're now ${r.name} on the leaderboard`); openSettings(); }
+      else { go.disabled = false; note.textContent = r.error || "Something went wrong"; note.classList.add("wait"); if (r.namedAt) openSettings(); }
+    } }, h("div", { class: "row" }, input, go), note);
+
+    d.replaceChildren(
+      h("div", { class: "shead" }, h("h2", null, "Settings"), h("button", { type: "button", class: "pclose", "aria-label": "Close", onclick: () => d.close() }, "✕")),
+      h("section", null, h("h3", null, "Sound"),
+        toggle("Sound On", () => Music.on, () => { Music.toggle(); showMusic(); }),
+        slider("Main Volume", "all"), slider("Music", "music"), slider("Sound Effects", "sfx")),
+      h("section", null, h("h3", null, "Display"),
+        choice("Big Numbers", [["short", "1.50Qa"], ["sci", "1.50e15"]], () => C.sci ? "sci" : "short",
+          v => { C.sci = v === "sci"; try { localStorage.setItem(NUMKEY, v); } catch { /* private */ } draw(); })),
+      h("section", null, h("h3", null, "Game"),
+        h("div", { class: "srow" }, h("span", null, "Start Over From Level 1"), h("button", { type: "button", class: "small danger", onclick: () => { d.close(); askReset(); } }, "Reset Game"))),
+      lbOn ? h("section", { class: "sbottom" }, h("h3", null, "Leaderboard Name"), nameForm) : "");
+    if (!d.open) d.showModal();
+  }
+  $("settingsBtn").onclick = openSettings;
+  $("settings").addEventListener("click", e => { if (e.target === $("settings")) $("settings").close(); });   // click outside to close
 
   /* ---------- start ---------- */
   titlePage();

@@ -5,6 +5,12 @@ const Music = (() => {
   const KEY = GAME.saveKey + "-music", LEVEL = { square: .12, sawtooth: .14, triangle: .3, sine: .16 };
   let on = true;
   try { on = localStorage.getItem(KEY) !== "off"; } catch { /* private window */ }
+  // volume settings (0 to 1): everything, the music, and the sound effects
+  const VKEY = GAME.saveKey + "-volume";
+  let vol = { all: .8, music: .8, sfx: .8 };
+  try { vol = { ...vol, ...JSON.parse(localStorage.getItem(VKEY) || "{}") }; } catch { /* private window */ }
+  for (const k of Object.keys(vol)) vol[k] = Math.min(1, Math.max(0, Number(vol[k]) || 0));
+  let musicBus = null, sfxBus = null;
   let ctx = null, master = null, want = null, playing = null, cur = null, file = null, held, fade = .12, fading = [];
 
   /* ---------- turning the notes into sound ---------- */
@@ -159,7 +165,7 @@ const Music = (() => {
     if (!on || !ctx || ctx.state !== "running") return;
     const bus = ctx.createGain(), limit = ctx.createDynamicsCompressor();
     limit.threshold.value = -10; limit.ratio.value = 12; limit.attack.value = .003; limit.release.value = .25;
-    bus.gain.value = .9; bus.connect(limit); limit.connect(master);
+    bus.gain.value = .9; bus.connect(limit); limit.connect(sfxBus);
     const t0 = ctx.currentTime + .03, len = powerUp(ctx, bus, i, t0);
     if (cur) {   // the song gets quieter while the power-up plays
       const g = cur.bus.gain; g.cancelScheduledValues(t0); g.setTargetAtTime(.3, t0, .08); g.setTargetAtTime(1, t0 + len - .6, .4);
@@ -340,7 +346,7 @@ const Music = (() => {
     if (!on || !ctx || ctx.state !== "running" || !SFX[kind]) return;
     const bus = ctx.createGain(), limit = ctx.createDynamicsCompressor();
     limit.threshold.value = -10; limit.ratio.value = 12; limit.attack.value = .003; limit.release.value = .25;
-    bus.gain.value = .9; bus.connect(limit); limit.connect(master);
+    bus.gain.value = .9; bus.connect(limit); limit.connect(sfxBus);
     const t0 = ctx.currentTime + .02, len = SFX[kind](ctx, bus, t0, arg);
     if (cur && len > 1) { const g = cur.bus.gain; g.cancelScheduledValues(t0); g.setTargetAtTime(.3, t0, .08); g.setTargetAtTime(1, t0 + len - .5, .4); }
     setTimeout(() => limit.disconnect(), (len + 1) * 1000);
@@ -371,10 +377,10 @@ const Music = (() => {
     stop(); playing = go;
     const s = go && song(go);
     if (!s) return;
-    if (s.file) { file = new Audio(s.file); file.loop = true; file.volume = .6; file.play().catch(() => {}); return; }
+    if (s.file) { file = new Audio(s.file); file.loop = true; file.volume = .6 * vol.all * vol.music / .64; file.volume = Math.min(1, file.volume); file.play().catch(() => {}); return; }
     const bus = ctx.createGain();
     bus.gain.setValueAtTime(0, ctx.currentTime); bus.gain.linearRampToValueAtTime(1, ctx.currentTime + .4);
-    bus.connect(master);
+    bus.connect(musicBus);
     cur = { s, bus, step: 0, t: ctx.currentTime + .05 };
   }
   function unlock() {
@@ -382,7 +388,9 @@ const Music = (() => {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      ctx = new AC(); master = ctx.createGain(); master.gain.value = .5; master.connect(ctx.destination);
+      ctx = new AC(); master = ctx.createGain(); master.connect(ctx.destination);
+      musicBus = ctx.createGain(); sfxBus = ctx.createGain(); musicBus.connect(master); sfxBus.connect(master);
+      setGains();
       setInterval(tick, 25);
     }
     if (ctx.state !== "running") ctx.resume().then(sync, () => {});
@@ -394,8 +402,26 @@ const Music = (() => {
     if (document.hidden) { ctx.suspend(); sync(); } else if (on) ctx.resume().then(sync, () => {});
   });
 
+  // .5 was the old overall level, so the default (80%) sounds the same as before
+  function setGains() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    master.gain.setTargetAtTime(.5 * vol.all / .8, t, .03);
+    musicBus.gain.setTargetAtTime(vol.music / .8, t, .03);
+    sfxBus.gain.setTargetAtTime(vol.sfx / .8, t, .03);
+    if (file) file.volume = Math.min(1, .6 * vol.all * vol.music / .64);
+  }
+
   return {
     get on() { return on; },
+    // volume: "all", "music" or "sfx", from 0 to 1 (kept for next time)
+    volume(kind, v) {
+      if (v === undefined) return vol[kind];
+      vol[kind] = Math.min(1, Math.max(0, Number(v) || 0));
+      try { localStorage.setItem(VKEY, JSON.stringify(vol)); } catch { /* private window */ }
+      setGains();
+      return vol[kind];
+    },
     get playing() { return playing; },
     set(name) { want = name; sync(); },
     // plays this song (null: silence) instead of the normal one, fading over "secs", until release()

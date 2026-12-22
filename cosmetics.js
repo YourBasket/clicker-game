@@ -17,7 +17,7 @@ const COSMETICS = (() => {
   const L = [
     // ---- skins ----
     { id: "skin-dawnbob", kind: "skin", name: "Dawnbob", image: "images/dawnbob.jpg", free: true },
-    { id: "skin-normal", kind: "skin", name: "Normal Dawn", dawns: 1e16, image: "images/dawn-normal.jpg" },
+    { id: "skin-normal", kind: "skin", name: "Dawn", dawns: 1e16, image: "images/dawn-normal.jpg" },
     { id: "skin-kid", kind: "skin", name: "Kid Dawn", dawns: 2e16, image: "images/dawn-kid.jpg" },
     { id: "skin-old", kind: "skin", name: "Old Dawn", dawns: 4e16, image: "images/dawn-old.jpg" },
     { id: "skin-man", kind: "skin", name: "Man Dawn", dawns: 8e16, image: "images/dawn-man.jpg" },
@@ -106,7 +106,7 @@ const COSMETICS = (() => {
 
     // ---- soundtracks (songs from songs.js) ----
     { id: "music-none", kind: "music", name: "Dawn's own theme", free: true },
-    { id: "music-normal", kind: "music", name: "Normal Dawn", song: "Normal Dawn", dawns: 1e16 },
+    { id: "music-normal", kind: "music", name: "Dawn", song: "Normal Dawn", dawns: 1e16 },
     { id: "music-kid", kind: "music", name: "Kid Dawn", song: "Kid Dawn", dawns: 2e16 },
     { id: "music-old", kind: "music", name: "Old Dawn", song: "Old Dawn", dawns: 4e16 },
     { id: "music-man", kind: "music", name: "Man Dawn", song: "Man Dawn", dawns: 8e16 },

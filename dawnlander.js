@@ -1,5 +1,5 @@
 /* =====================================================================
-   THE DAWNLANDER FIGHT: a quick mini fight before Dawn can move on from Donnie Butcher.
+   THE DAWNLANDER FIGHT: a quick mini fight before Dawn can move on from Donny Butcher.
    It's a small card, not a full battle:
    - Dawnlander's eyes glow and lock onto one of 3 lanes, then fire a laser down it.
      Move your Dawn to another lane (click a lane, or use the arrow keys / A and D).
