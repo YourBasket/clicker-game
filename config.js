@@ -74,7 +74,7 @@ const GAME = {
       // The Dawnverse (after Dawnos): each one joins once Dawn moves on from that stage
       // the Dawns between Dawnos and the Dawnverse (they join once Dawn moves on from them)
       { id: "a13", form: "Dewghie",        cost: 4e15,   growth: 1.09, perSecond: 5e12,   distributor: true, dust: 60 },
-      { id: "a14", form: "Dawns Milk",     cost: 8e15,   growth: 1.09, perSecond: 8e12,   distributor: true, dust: 70 },
+      { id: "a14", form: "Dawn's Milk",     cost: 8e15,   growth: 1.09, perSecond: 8e12,   distributor: true, dust: 70 },
       { id: "a15", form: "Dawnchi",        cost: 1.5e16, growth: 1.09, perSecond: 1.2e13, distributor: true, dust: 80 },
       { id: "a16", form: "Dawniko",        cost: 2.5e16, growth: 1.09, perSecond: 1.6e13, distributor: true, dust: 90 },
       { id: "a17", form: "Dawnlight",      cost: 4e16,   growth: 1.09, perSecond: 2.1e13, distributor: true, dust: 100 },
@@ -228,7 +228,7 @@ const GAME = {
     stageUp: { dawns: 4e17, dawnsGrowth: 2.7, cd: 4e6, cdGrowth: 2 },
     stages: [
       { name: "Dewghie",        image: "images/dewghie.jpg",        accent: "#c98a4a", sky: ["#1a120a", "#6b4a2a"], land: "#2a1c10" },
-      { name: "Dawns Milk",     image: "images/dawns-milk.jpg",     accent: "#d4af37", sky: ["#120d08", "#5a3e1e"], land: "#1e1509" },
+      { name: "Dawn's Milk",     image: "images/dawns-milk.jpg",     accent: "#d4af37", sky: ["#120d08", "#5a3e1e"], land: "#1e1509" },
       { name: "Dawnchi",        image: "images/dawnchi.jpg",        accent: "#8a9a5b", sky: ["#0e120a", "#4a5530"], land: "#1a2010" },
       { name: "Dawniko",        image: "images/dawniko.jpg",        accent: "#b3473f", sky: ["#14090a", "#5e2422"], land: "#220e0e" },
       { name: "Dawnlight",      image: "images/dawnlight.jpg",      accent: "#f2d06b", sky: ["#1a1a2e", "#c9a84a"], land: "#2a2440" },
@@ -319,7 +319,7 @@ const GAME = {
       { id: "temu", name: "Temu Dawn", image: "images/temu-dawn-still.jpg", ability: "farmCost", per: 0.04 },
       { id: "dawnku", name: "Dawnku", image: "images/dawnku.jpg", ability: "all", per: 0.05 },
       { id: "dewghie", name: "Dewghie", image: "images/dewghie.jpg", ability: "xp", per: 0.08, stage: 0 },
-      { id: "milk", name: "Dawns Milk", image: "images/dawns-milk.jpg", ability: "dust", per: 0.10, stage: 1 },
+      { id: "milk", name: "Dawn's Milk", image: "images/dawns-milk.jpg", ability: "dust", per: 0.10, stage: 1 },
       { id: "dawnchi", name: "Dawnchi", image: "images/dawnchi.jpg", ability: "force", per: 0.12, stage: 2 },
       { id: "dawniko", name: "Dawniko", image: "images/dawniko.jpg", ability: "farm", per: 0.08, stage: 3 },
       { id: "dawnlight", name: "Dawnlight", image: "images/dawnlight.jpg", ability: "luckyPower", per: 0.10, stage: 4 },

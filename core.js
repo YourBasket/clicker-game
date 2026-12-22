@@ -51,7 +51,7 @@ const Core = (() => {
     // THE DAWNVERSE (after Dawnos): the stage, Compound D, the syringe and the injection
     const vd = d.verse && typeof d.verse === "object" ? d.verse : {};
     n.verse = { stage: Math.min(V.stages.length - 1, Math.floor(num(vd.stage))), cd: num(vd.cd), syr: Math.min(CD.syringe, num(vd.syr)), angry: vd.angry === true,
-      injected: V.stages.some(x => x.name === vd.injected) ? vd.injected : "", beaten: vd.beaten === true, fight: vd.fight === true, gate: vd.gate === true, gateAt: num(vd.gateAt), gateTry: vd.gateTry === true, early: vd.early === true, cap: Number.isInteger(vd.cap) ? vd.cap : -1, intro: vd.intro === true };
+      injected: (n => V.stages.some(x => x.name === n) ? n : "")(vd.injected === "Dawns Milk" ? "Dawn's Milk" : vd.injected), beaten: vd.beaten === true, fight: vd.fight === true, gate: vd.gate === true, gateAt: num(vd.gateAt), gateTry: vd.gateTry === true, early: vd.early === true, cap: Number.isInteger(vd.cap) ? vd.cap : -1, intro: vd.intro === true };
     // MY DAWNS: each Dawn's level and XP, and the one that's equipped ("" = follow Dawn's stage)
     const md = d.mine && typeof d.mine === "object" ? d.mine : {};
     n.mine = { lv: {}, xp: {}, on: MD.dawns.some(x => x.id === md.on) ? md.on : "", reset: MD.reset || 0 };
