@@ -811,9 +811,9 @@ function startDawnClicker() {
       const head = h("span", { class: "fhead" }, h("b", null, x.name), h("span", { class: "flv" }, `Lv ${lvl}`), a ? h("span", { class: "fcount" }, plain(`${fmt(C.lv(a.id))} in the Force`)) : "");
       const ability = h("span", { class: "fab" }, plain(abilityText(x, Math.max(1, lvl)) + (lvl ? "" : " at Lv 1")));
       const e = a && C.lv(a.id) ? C.kindEarns(a) : null, fs = a ? C.farmSlot(a) : -1;
-      const xps = e ? G.mydawns.earnXp * (Math.log10(1 + e.dawns) + Math.log10(1 + e.cd)) * (fs < 0 ? 1 : D.auras[fs].boost * C.ab("farm")) : 0;
+      const xps = e ? C.mineRate(a, e) : 0;
       const bar = h("span", { class: "fxp" }, h("span", { class: "mbar" }, h("i", { style: `width:${Math.min(100, xp / need * 100)}%` })),
-        h("small", null, plain(`${fmt(Math.floor(xp))} / ${fmt(need)} XP${xps ? ` · +${xps.toFixed(1)} a second` : on ? " · from clicks" : ""}`)));
+        h("small", null, plain(`${fmt(Math.floor(xp))} / ${fmt(need)} XP${on ? ` · +${G.mydawns.clickXp} a click` : ""}${xps ? ` · +${xps < 1 ? xps.toFixed(2) : xps.toFixed(1)} a second${fs < 0 ? "" : " farming"}` : ""}`)));
       const lines = [head, ability, bar];
       const acts = h("div", { class: "acts" });
       acts.append(h("button", { type: "button", class: on ? "equipped" : "equip", "aria-pressed": String(on), onclick: () => { if (on) return; C.equipDawn(x.id); save(); shown = -2; draw(); C.say(`Clicking as ${x.name}`); } }, on ? "✓ Clicking" : "Equip"));

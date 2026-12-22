@@ -294,15 +294,17 @@ const GAME = {
   /* YOUR DAWNS' LEVELS (after Dawnos, in the Dawn Force tab; Boosts goes away): every Dawn you've collected
      has a level and an ability, and levels up by herself when she has enough XP ("xp" for level 1, "xpGrowth" more each level).
      Each Dawn only earns XP for her OWN part in your progress:
-     - the Dawn you equip (the one you click) gets 1 XP per click
+     - the Dawn you equip (the one you click) gets "clickXp" XP per click
      - each kind in the Dawn Force gets XP every second from what it earns for you: "earnXp" x (digits of its Dawns per second
-       + digits of its Compound D per second), so more of them and collectors level her faster;
-       while she's Aura Farming, that XP is multiplied by the aura's boost (x2 aura = twice as fast)
+       + digits of its Compound D per second), so more of them and collectors level her faster.
+       Just sitting in the Dawn Force is slow on purpose; Aura Farming her uses "farmXp" instead, times the aura's boost.
+     The hands-on ways (clicking her while she's equipped, and Aura Farming) are where most levels come from.
+     "reset": bump this number to set every Dawn back to level 0 the next time a player loads the game.
      "per" = how much stronger the ability gets per level.
      Ability types: click, helpers, force, xp, cd (Compound D), dust (David Dust), all, stage (cheaper stage-ups),
      syringe (fills faster), lucky (CPS Dawn shows up more), luckyPower (her boosts are stronger), farm (stronger auras), farmCost (cheaper auras). */
   mydawns: {
-    name: "Dawn Levels", xp: 60, xpGrowth: 1.4, earnXp: 0.05,
+    name: "Dawn Levels", xp: 60, xpGrowth: 1.4, clickXp: 3, earnXp: 0.006, farmXp: 0.06, reset: 2,
     // HIGH LEVELS: abilities (and fight strength) grow fully up to level "soft", then level off, so no single Dawn
     // takes over the game: past it, each level adds less (level 30 counts like 22, level 50 like 27, level 100 like 31).
     soft: 15, softRate: 6,

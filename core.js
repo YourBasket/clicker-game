@@ -54,8 +54,9 @@ const Core = (() => {
       injected: V.stages.some(x => x.name === vd.injected) ? vd.injected : "", beaten: vd.beaten === true, fight: vd.fight === true, gate: vd.gate === true, gateAt: num(vd.gateAt), gateTry: vd.gateTry === true, early: vd.early === true, cap: Number.isInteger(vd.cap) ? vd.cap : -1, intro: vd.intro === true };
     // MY DAWNS: each Dawn's level and XP, and the one that's equipped ("" = follow Dawn's stage)
     const md = d.mine && typeof d.mine === "object" ? d.mine : {};
-    n.mine = { lv: {}, xp: {}, on: MD.dawns.some(x => x.id === md.on) ? md.on : "" };
-    for (const x of MD.dawns) { n.mine.lv[x.id] = Math.floor(num((md.lv || {})[x.id])); n.mine.xp[x.id] = num((md.xp || {})[x.id]); }
+    n.mine = { lv: {}, xp: {}, on: MD.dawns.some(x => x.id === md.on) ? md.on : "", reset: MD.reset || 0 };
+    const fresh = num(md.reset) !== (MD.reset || 0);   // Dawn levels were reset in an update: everyone starts back at 0
+    for (const x of MD.dawns) { n.mine.lv[x.id] = fresh ? 0 : Math.floor(num((md.lv || {})[x.id])); n.mine.xp[x.id] = fresh ? 0 : num((md.xp || {})[x.id]); }
     n.dunlocked = (Array.isArray(d.dunlocked) ? d.dunlocked : []).filter(id => G.davidUps.some(u => u.id === id) || G.davidBoosts.some(u => u.id === id));   // David Store upgrades you've unlocked
     for (const a of G.army.servants) if (n.best < clearedAt(a.form, n)) n.levels[a.id] = 0;
     for (const a of G.army.servants) n.distributors[a.id] = a.distributor ? Math.min(n.levels[a.id], Math.floor(num((d.distributors || {})[a.id]))) : 0;
@@ -140,6 +141,11 @@ const Core = (() => {
     let up = 0;
     while (s.mine.xp[id] >= mineNeed(id)) { s.mine.xp[id] -= mineNeed(id); s.mine.lv[id]++; up++; }
     if (up) { calc(); C.say(`${x.name} reached level ${s.mine.lv[id]}!`); }
+  }
+  // Dawn Level XP per second for one kind in the Dawn Force: slow while she just sits there, much faster while Aura Farming
+  function mineRate(a, e = kindEarns(a)) {
+    const slot = farmSlot(a), digits = Math.log10(1 + e.dawns) + Math.log10(1 + e.cd);
+    return slot < 0 ? MD.earnXp * digits : MD.farmXp * digits * D.auras[slot].boost * ab("farm");
   }
   // what one kind of Dawn in the Dawn Force earns for you each second (Dawns and Compound D): her own contribution
   function kindEarns(a) {
@@ -514,8 +520,7 @@ const Core = (() => {
     for (const a of G.army.servants) {
       if (!lv(a.id)) continue;
       const e = kindEarns(a);
-      const slot = farmSlot(a);   // Aura Farming: her XP is multiplied by the aura's boost too
-      mineXp(mineOf(a.form)?.id, MD.earnXp * (Math.log10(1 + e.dawns) + Math.log10(1 + e.cd)) * (slot < 0 ? 1 : D.auras[slot].boost * ab("farm")) * dt);
+      mineXp(mineOf(a.form)?.id, mineRate(a, e) * dt);
     }
   }
 
@@ -569,7 +574,7 @@ const Core = (() => {
   }
 
   // Every click, Dawn earned and Product made is 1 XP.
-  function click() { s.points += rate.click; addXp(1 + rate.click); if (verse()) mineXp(shownDawn()?.id, 1); return rate.click; }
+  function click() { s.points += rate.click; addXp(1 + rate.click); if (verse()) mineXp(shownDawn()?.id, MD.clickXp); return rate.click; }
   function tick(dt) {
     const dawns = rate.sec * dt, product = productRate() * dt;
     s.points += dawns; s.product += product; addXp(dawns + product);
@@ -592,6 +597,6 @@ const Core = (() => {
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
   return Object.assign(C, { ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, davidTimes, davidCost, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
-    cdRate, luckyOften, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, canStageUp, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+    cdRate, mineRate, luckyOften, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, canStageUp, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;
