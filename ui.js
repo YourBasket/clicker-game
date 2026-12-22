@@ -740,18 +740,21 @@ function startDawnClicker() {
       set(title, F.name);
       setPlain(sub, `Drag a Dawn from your ${D.armyName} into an aura. Every Dawn of that kind is boosted for ${F.seconds / 60} minutes, then the aura regenerates for ${F.rest / 60} minute.`);
       const owned = G.army.servants.filter(a => C.lv(a.id) > 0);
+      // every Dawn you've passed shows up; the ones not recruited yet are dimmed until you recruit them
+      const shown = G.army.servants.filter(a => C.lv(a.id) > 0 || C.canServe(a));
       if (picked && (!C.lv(picked.id) || C.farmSlot(picked) >= 0)) picked = null;
       setPlain(hint, !owned.length ? `Recruit Dawns in the ${D.armyName} first.` : drag?.moved ? `Drop the ${drag.a.form}s on a ready aura.` : picked ? `Now tap an aura to put the ${picked.form}s in it, or tap ${picked.form} again to cancel.` : "Drag a Dawn into a ready aura (or tap a Dawn, then tap an aura).");
       // the tray of Dawns
-      const tk = owned.map(a => a.id + C.lv(a.id) + "/" + C.farmSlot(a)).join() + "|" + picked?.id;
+      const tk = shown.map(a => a.id + C.lv(a.id) + "/" + C.farmSlot(a)).join() + "|" + picked?.id;
       if (tk !== trayKey && !drag) {
         trayKey = tk;
-        tray.replaceChildren(...owned.map(a => {
-          const busy = C.farmSlot(a);
-          const chip = h("button", { class: `chip${busy >= 0 ? " busy" : ""}${picked === a ? " picked" : ""}`, "aria-pressed": picked === a, "aria-disabled": busy >= 0 },
+        tray.replaceChildren(...shown.map(a => {
+          const busy = C.farmSlot(a), none = !C.lv(a.id);
+          const chip = h("button", { class: `chip${busy >= 0 || none ? " busy" : ""}${picked === a ? " picked" : ""}`, "aria-pressed": picked === a, "aria-disabled": busy >= 0 || none },
             h("span", { class: "shot" }, photo(formOf(a))),
-            h("span", { class: "ptext" }, h("b", null, a.form), h("small", null, busy >= 0 ? `In ${D.auras[busy].name}` : `${fmt(C.lv(a.id))} in the ${D.armyName}`)));
-          if (busy >= 0) chip.onclick = () => C.say(`${a.form}s are already in ${D.auras[busy].name}`);
+            h("span", { class: "ptext" }, h("b", null, a.form), h("small", null, none ? `Recruit in the ${D.armyName}` : busy >= 0 ? `In ${D.auras[busy].name}` : `${fmt(C.lv(a.id))} in the ${D.armyName}`)));
+          if (none) chip.onclick = () => { C.say(`Recruit ${a.form} in the ${D.armyName} first`); open("army"); };
+          else if (busy >= 0) chip.onclick = () => C.say(`${a.form}s are already in ${D.auras[busy].name}`);
           else {
             chip.onpointerdown = e => startDrag(e, a, chip);
             chip.onpointermove = moveDrag; chip.onpointerup = endDrag; chip.onpointercancel = cancelDrag;
