@@ -1648,3 +1648,39 @@ html[class*="bg-"] .scene.serum::before, html[class*="bg-"] .scene.serum::after 
 .fnote { max-width: 560px; margin: 10px auto 6px; text-align: center; font-size: 13px; line-height: 1.45; color: var(--muted); }
 
 .cgone { display: block; font-size: 12px; color: var(--muted); font-style: italic; }
+
+.fboosted { display: block; font-size: 12px; font-weight: 700; color: #8fe0ff; }
+
+/* after Soldier Dawn: what injecting more Dawns does */
+.cdperks { list-style: disc outside; margin: 6px 0 10px; padding-left: 20px; color: var(--muted); line-height: 1.5; }
+.cdperks li::marker { color: #3ad1ff; }
+.cdwarn { margin: 4px 0 12px; text-align: center; font-weight: 700; color: #8fe0ff; }
+
+/* a badge earned more than once (Soldier Down): the count pops out and rocks back and forth */
+.pcoin { position: relative; }
+.pcount { position: absolute; top: -4px; right: 2px; z-index: 2; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 900; line-height: 1.4;
+  color: #fff; background: linear-gradient(180deg, #ff5a4a, #b3160a); border: 2px solid #ffd2c8; box-shadow: 0 2px 6px #000a, 0 0 10px #ff3b1f88;
+  animation: pcpop .5s cubic-bezier(.3,1.8,.5,1) both, pcrock 1.6s ease-in-out .5s infinite; }
+@keyframes pcpop { from { transform: scale(0) rotate(-20deg); } }
+@keyframes pcrock { 0%, 100% { transform: rotate(-12deg) scale(1); } 50% { transform: rotate(12deg) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .pcount { animation: none; } }
+
+/* the rewards for beating Soldier Dawn */
+.winlist { list-style: none; margin: 4px 0 16px; padding: 0; display: grid; gap: 6px; }
+.winlist li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; background: #ffffff0d; border: 1px solid #ffffff14; font-weight: 600; }
+#ask .winlist .wpic { flex: none; display: block; width: 40px; height: 40px; max-width: 40px; max-height: 40px; margin: 0; border-radius: 10px; object-fit: cover; }
+#ask .winlist .wpic.wround { border-radius: 50%; filter: drop-shadow(0 2px 3px #000a); }
+#ask .winlist img.wpic[src*="cps"] { object-fit: contain; }
+#ask .winlist i.wpic { width: 30px; height: 30px; margin: 5px; border-radius: 3px; }
+
+/* Into the Dawnverse countdown (top bar and Compound D tab) */
+.evchip, .evbox { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; border-radius: 14px;
+  border: 1px solid #9b7bff88; background: radial-gradient(circle at 50% 0, #7b4dff55, #2a1650cc 70%); box-shadow: 0 0 14px #7b4dff44, inset 0 1px 0 #ffffff14; color: #e4d9ff; }
+.evchip { min-height: 42px; padding: 3px 12px; white-space: nowrap; }
+.evchip[hidden] { display: none; }
+.evchip .evcount { font-size: 15px; font-variant-numeric: tabular-nums; letter-spacing: .3px; }
+.evchip small, .evbox small { font-size: 10px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #c9b3ff; }
+.evbox { display: flex; width: fit-content; margin: 0 auto 14px; padding: 10px 26px; }
+.evbox .evcount { font-size: 26px; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px #9b7bff99; }
+.evbox small { font-size: 12px; margin-top: 3px; }
+@media (max-width: 520px) { .evchip { min-height: 38px; padding: 2px 7px; border-radius: 12px; } .evchip .evcount { font-size: 12px; } .evchip small { font-size: 8px; letter-spacing: .2px; } }

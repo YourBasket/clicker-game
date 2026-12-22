@@ -3,8 +3,22 @@
 // Starts the game in this tab. Returns stop(): saves and stops it (when another tab takes the game over).
 function startDawnClicker() {
   let stopped = false;
+  // time left until the Into the Dawnverse event, like "6d 04:12:33"
+  const evLeft = () => {
+    const ms = Math.max(0, Date.parse(GAME.event.at) - Date.now()), t = Math.floor(ms / 1000), p = n => String(n).padStart(2, "0");
+    const d = Math.floor(t / 86400), hh = Math.floor(t / 3600) % 24, mm = Math.floor(t / 60) % 60, ss = t % 60;
+    return (d ? d + "d " : "") + p(hh) + ":" + p(mm) + ":" + p(ss);
+  };
   const $ = id => document.getElementById(id);
   const C = Core, G = GAME, fmt = C.fmt;
+  // the Into the Dawnverse countdown: every .evcount on the page ticks once a second
+  $("evChip").querySelector("small").textContent = G.event.name;
+  const evTick = () => {
+    const t = evLeft();
+    $("evChip").hidden = false;
+    document.querySelectorAll(".evcount").forEach(e => { if (e.textContent !== t) e.textContent = t; });
+  };
+  evTick(); const evTimer = setInterval(evTick, 1000);
   const set = (el, text) => { text = title(String(text)); if (el.textContent !== text) el.textContent = text; };
   const setPlain = (el, text) => { if (el.textContent !== text) el.textContent = text; };   // for explanations
   const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -285,6 +299,23 @@ function startDawnClicker() {
       draw();
     }, 1200);
   }
+  // players who beat Soldier Dawn before this update: once, a popup sending them to the Compound D tab (waits for any other popup or fight to finish)
+  function tellCd() {
+    if (!C.s.verse.beaten || C.s.verse.told) return;
+    setTimeout(function tryNow() {
+      if (C.s.verse.told) return;
+      if (document.querySelector("dialog[open]") || !$("cine").hidden || C.fighting) return setTimeout(tryNow, 1000);
+      C.s.verse.told = true; save(); Music.sfx("notice");
+      popup(plain(CDC.again.told), CDC.again.toldText, [["Later"], ["Go to Compound D", () => open("balls"), true]], VS[V_LAST()].image);
+    }, 600);
+  }
+  const V_LAST = () => Math.max(0, VS.length - 1);
+  // after Soldier Dawn: the syringe is full again
+  C.onRefill = () => setTimeout(function tryNow() {
+    if (document.querySelector("dialog[open]") || !$("cine").hidden || C.fighting) return setTimeout(tryNow, 1000);
+    Music.sfx("notice"); save();
+    popup(plain(CDC.again.refill), CDC.again.refillText, [["Later"], ["Go to Compound D", () => open("balls"), true]], VS[VS.length - 1].image);
+  }, 300);
   // the syringe is full: Soldier Dawn is pissed off
   C.onAngry = () => setTimeout(function tryNow() {
     if (document.querySelector("dialog[open]") || !$("cine").hidden || C.fighting) return setTimeout(tryNow, 1000);
@@ -831,6 +862,7 @@ function startDawnClicker() {
       const bar = h("span", { class: "fxp" }, h("span", { class: "mbar" }, h("i", { style: `width:${Math.min(100, xp / need * 100)}%` })),
         h("small", null, plain(`${fmt(Math.floor(xp))} / ${fmt(need)} XP${on ? ` · +${G.mydawns.clickXp} a click` : ""}${xps ? ` · +${xps < 1 ? xps.toFixed(2) : xps.toFixed(1)} a second${fs < 0 ? "" : " farming"}` : ""}`)));
       const lines = [head, ability, bar];
+      if (C.boostedDawn(x)) lines.splice(2, 0, h("span", { class: "fboosted" }, plain(`Boosted by ${G.compound.name}: ability x${G.mydawns.boosted} · her ${D.armyName} x${G.compound.again.force} · level XP x${G.compound.again.xp}`)));
       const acts = h("div", { class: "acts" });
       acts.append(h("button", { type: "button", class: on ? "equipped" : "equip", "aria-pressed": String(on), onclick: () => { if (on) return; C.equipDawn(x.id); save(); shown = -2; draw(); C.say(`Clicking as ${x.name}`); } }, on ? "✓ Clicking" : "Equip"));
       if (a) {
@@ -886,25 +918,39 @@ function startDawnClicker() {
     syr.append(h("span", { class: "plunger" }), h("span", { class: "barrel" }, serum, h("span", { class: "ticks" })), h("span", { class: "tip" }), h("span", { class: "needle" }));
     let key = "";
     return [[head, syr, info, fightBtn, list], () => {
-      const v = C.s.verse, full = C.syringeFull(), part = v.beaten ? 0 : v.injected ? 1 : v.syr / CDC.syringe;
+      const v = C.s.verse, full = C.syringeFull(), all = v.boosted.length >= VS.length, AG = CDC.again;
+      const part = v.beaten ? (v.pending ? 1 : all ? 0 : v.syr / CDC.syringe) : v.injected ? 1 : v.syr / CDC.syringe;
       fightBtn.hidden = !C.canFight();
-      syr.hidden = v.beaten;
+      syr.hidden = v.beaten && all;
       serum.style.width = part * 100 + "%";
-      syr.classList.toggle("full", full || !!v.injected);
+      syr.classList.toggle("full", full || (v.beaten ? !!v.pending : !!v.injected));
       syr.setAttribute("aria-label", `Syringe ${Math.floor(part * 100)}% full of ${CDC.name}`);
-      const k = [v.stage, !!v.injected, full, Math.floor(Math.log10(1 + v.cd) * 10), v.cap].join();
-      setPlain(info, v.beaten ? `${SD.name} is beaten! ${CDC.name} now makes ${G.lucky.name} show up x${C.luckyOften().toFixed(2)} as often and her boosts hit harder. Collectors bring in ${fmt(C.cdRate())} a second.`
+      const k = [v.stage, !!v.injected, full, Math.floor(Math.log10(1 + v.cd) * 10), v.cap, v.boosted.join(), v.pending].join();
+      setPlain(info, v.beaten ? (v.pending ? `${v.pending} is being injected, and ${SD.name} is waiting for you! Beat her to finish the injection. If you lose, the injection is lost.`
+          : all ? `Every Dawnverse Dawn is boosted by ${CDC.name}. Collectors bring in ${fmt(C.cdRate())} a second.`
+          : full ? `The syringe is full again! Pick a Dawn to inject. There's a ${Math.round(C.madChance() * 100)}% chance ${SD.name} gets mad and comes for you.`
+          : `${Math.floor(part * 100)}% full · collectors bring in ${fmt(C.cdRate())} ${CDC.name} a second`)
         : v.injected ? `${v.injected} has been injected. ${SD.name} is waiting for you! If you lose, you lose all your ${CDC.name} and half your collectors.`
         : full ? `The syringe is full! Pick a Dawn to inject. You have ${fmt(Math.floor(v.cd))} ${CDC.name}.`
         : `${Math.floor(part * 100)}% full`);
       if (k === key) return;
       key = k;
       head.replaceChildren(h("div", { class: "shophead" }, h("h2", null, CDC.name), h("small", { class: "lcount cdcount" }, plain(`${fmt(Math.floor(v.cd))} ${CDC.name}`))),
-        h("p", { class: "storeintro" }, plain(v.beaten ? `Your collectors keep searching for ${CDC.name}. The more you have, the more often ${G.lucky.name} shows up and the stronger her boosts are.`
-          : `Your collectors search for ${CDC.name}, the blue serum. It multiplies your XP and makes ${G.lucky.name} show up more often. When the syringe is full, ${SD.name} gets angry.`)));
-      list.hidden = !full || !!v.injected || v.beaten;
+        ...(v.beaten ? [
+          h("ul", { class: "cdperks" },
+            h("li", null, plain(`Inject more Dawns to boost them forever`)),
+            h("li", null, plain(`Ability x${G.mydawns.boosted} stronger`)),
+            h("li", null, plain(`Her kind in the ${D.armyName} earns x${AG.force} (Dawns and ${CDC.name})`)),
+            h("li", null, plain(`x${AG.xp} Dawn Level XP`)),
+            h("li", null, plain(`Each injection takes longer to fill and costs more ${CDC.name}`)),
+            h("li", null, plain(`${SD.name} gets more likely to get mad. If she does, beat her to finish the injection`))),
+          h("p", { class: "cdwarn" }, plain("Boost your Dawns while you can! It's a good idea to be as prepared as possible if the Dawnverse were to break.")),
+          h("div", { class: "evbox" }, h("b", { class: "evcount" }, evLeft()), h("small", null, plain(G.event.name)))]
+        : [h("p", { class: "storeintro" }, plain(`Your collectors search for ${CDC.name}, the blue serum. It multiplies your XP and makes ${G.lucky.name} show up more often. When the syringe is full, ${SD.name} gets angry.`))]));
+      list.hidden = v.beaten ? !full || !!v.pending || all : !full || !!v.injected;
       if (list.hidden) return list.replaceChildren();
-      list.replaceChildren(h("h3", { class: "injhead" }, "Inject a Dawn"), ...VS.map((st, i) => {
+      list.replaceChildren(h("h3", { class: "injhead" }, v.beaten ? `Inject Another Dawn · ${Math.round(C.madChance() * 100)}% chance ${SD.name} gets mad` : "Inject a Dawn"), ...VS.map((st, i) => {
+        if (v.boosted.includes(st.name)) return h("div", { class: "tile mine serumcard" }, cardSerum(), h("span", { class: "rart" }, photo({ image: st.image, name: st.name })), h("span", { class: "strip" }, h("b", null, st.name), h("span", { class: "lstate" }, "Boosted")));
         const reached = i <= v.stage, capped = v.cap >= 0 && i > v.cap, cost = C.injectCost(i), can = C.canInject(i);
         if (!reached) return h("div", { class: "tile mine locked" }, h("span", { class: "rart" }, icon("lock")), h("span", { class: "strip" }, h("b", null, "???"), h("span", { class: "lstate" }, "Not reached yet")));
         return h("button", { type: "button", class: "tile" + (can ? " can" : " cant"), "aria-disabled": !can, onclick: () => tryInject(i) },
@@ -914,6 +960,7 @@ function startDawnClicker() {
     }];
   }
   function tryInject(i) {
+    if (C.s.verse.beaten) return tryInjectMore(i);
     const st = VS[i], cost = C.injectCost(i);
     if (!C.canInject(i)) return C.say(C.s.verse.cd < cost ? `Injecting ${st.name} takes ${fmt(cost)} ${CDC.name}` : `${st.name} can't be injected`);
     const me = C.soldierStats(i);
@@ -927,18 +974,46 @@ function startDawnClicker() {
     go();
   }
 
+  // ANOTHER INJECTION (after Soldier Dawn is beaten): she might get mad, and then it's a fight to finish it
+  function tryInjectMore(i) {
+    const st = VS[i], cost = C.injectCost(i), AG = CDC.again, chance = Math.round(C.madChance() * 100), me = C.soldierStats(i);
+    if (!C.canInjectMore(i)) return C.say(C.s.verse.cd < cost ? `Injecting ${st.name} takes ${fmt(cost)} ${CDC.name}` : `${st.name} can't be injected`);
+    popup(plain(`Inject ${st.name}?`), `It takes ${fmt(cost)} ${CDC.name}. She'll be boosted forever: ability x${G.mydawns.boosted}, her ${D.armyName} kind x${AG.force}, Dawn Level XP x${AG.xp}. There's a ${chance}% chance ${SD.name} gets mad. If she does, you fight her as ${st.name} (level ${me.level}, ${me.hp} health) to finish the injection, and losing means the injection is lost.`,
+      [["Not yet"], ["Inject", () => {
+        const r = C.injectMore(i); if (!r) return;
+        save(); draw(); Music.sfx("inject", 1.2);
+        if (r === "boosted") return popup(plain(`${st.name} is boosted!`), `${SD.name} didn't notice. ${st.name} is boosted by ${CDC.name} forever. The syringe has started filling up again.`, [["Awesome!", null, true]], st.image);
+        Music.sfx("notice");
+        popup(plain(AG.mad), AG.madText, [["Fight!", () => startFight(), true]], SD.image);
+      }, true]], st.image);
+  }
+
   // SOLDIER DAWN'S FIGHT (soldier.js). Leaving in the middle of it counts as a loss.
   let inFight = false;
   function startFight() {
     if (!C.canFight() || inFight) return;
-    const st = VS.find(x => x.name === C.s.verse.injected);
+    const again = C.s.verse.beaten, st = VS.find(x => x.name === (again ? C.s.verse.pending : C.s.verse.injected));
     inFight = true; C.s.verse.fight = true; save();
     C.fighting = true; foe = SD.name; draw();
     const me = C.soldierStats();
-    Soldier.fight({ soldier: SD, dawn: st, hit: me.hit, playerHp: me.hp, level: me.level, pissed: true, onImpact: () => setTimeout(() => Music.release(.3), 450), sound: Music.sfx, fmt, quitText: `Giving up counts as a loss: you lose all your ${CDC.name} and half your collectors.` }).then(won => {
+    Soldier.fight({ soldier: SD, dawn: st, hit: me.hit, playerHp: me.hp, level: me.level, pissed: true, onImpact: () => setTimeout(() => Music.release(.3), 450), sound: Music.sfx, fmt, quitText: again ? `Giving up counts as a loss: the injection is lost.` : `Giving up counts as a loss: you lose all your ${CDC.name} and half your collectors.` }).then(won => {
       inFight = false; C.fighting = false; foe = "";
       C.soldierOver(won); save(); draw();
-      if (won) popup(plain(SD.winTitle), SD.winText, [["Awesome!", null, true]], st.image);
+      if (again) {
+        if (won) popup(plain(`You beat ${SD.name} again!`), `The injection is finished: ${st.name} is boosted by ${CDC.name} forever.`, [["Awesome!", null, true]], st.image);
+        else popup(plain(SD.loseTitle), `The injection didn't finish, so the ${CDC.name} it took is gone. Refill the syringe and try again.`, [["Okay"], ["Go to Compound D", () => open("balls"), true]], SD.image);
+        return;
+      }
+      // the win alert also points to the Compound D tab, so the separate Compound D popup isn't needed after it
+      // first: the win and its rewards; then: where Compound D stands now (so the separate Compound D popup isn't needed)
+      if (won) {
+        C.s.verse.told = true; save();
+        popup(plain(SD.winTitle), SD.winText, [["Awesome!", () => setTimeout(() =>
+          popup(plain(SD.nextTitle), SD.nextText, [["Later"], ["Go to Compound D", () => open("balls"), true]], VS[VS.length - 1].image), 60), true]], st.image);
+        const pic = r => r.icon === "dust" ? h("i", { class: "wpic coinicon dustc", "aria-hidden": "true" })
+          : h("img", { class: "wpic" + (r.icon === "badge" ? " wround" : ""), alt: "", src: r.icon === "badge" ? G.badges.find(b => b.id === "soldier").image : r.icon === "cps" ? G.lucky.image : st.image });
+        $("ask").querySelector(".row").before(h("ul", { class: "winlist" }, ...SD.winRewards.map(r => h("li", null, pic(r), h("span", null, plain(r.text))))));
+      }
       else popup(plain(SD.loseTitle), SD.loseText, [["Okay"], ["Go to Compound D", () => open("balls"), true]], SD.image);
     });
   }
@@ -965,8 +1040,9 @@ function startDawnClicker() {
   setTimeout(leftGate, 1600);
   function leftFight() {   // the page closed in the middle of the fight
     if (!C.s.verse.fight || !C.canFight()) return;
+    const again = C.s.verse.beaten;
     C.soldierOver(false); save();
-    popup(plain(SD.loseTitle), `You left in the middle of the fight, so it counts as a loss. ${SD.loseText}`, [["Okay", null, true]], SD.image);
+    popup(plain(SD.loseTitle), `You left in the middle of the fight, so it counts as a loss. ${again ? `The injection didn't finish, so the ${CDC.name} it took is gone.` : SD.loseText}`, [["Okay", null, true]], SD.image);
   }
   setTimeout(leftFight, 1500);
 
@@ -1412,7 +1488,8 @@ function startDawnClicker() {
     return { stage: won ? VS[C.s.verse.stage].name : C.form().now.name, clicking: who?.name || "Dawn", sec: Math.floor(C.rate.sec), force: C.armySize(),
       collectors: G.army.servants.reduce((t, a) => t + C.dist(a), 0), items: C.s.look.owned.filter(id => !COSMETICS.get(id)?.free).length - gifs, gifs,
       ...(C.s.look.equip.border && C.s.look.equip.border !== "border-none" ? { border: C.s.look.equip.border } : {}),
-      ...(C.s.badges.length ? { badges: [...C.s.badges] } : {}),   // (the Dawnos and Soldier Dawn flags below are for older games)
+      ...(C.s.badges.length ? { badges: [...C.s.badges] } : {}),
+      ...(C.s.verse.wins > 1 ? { sdwins: C.s.verse.wins } : {}),   // Soldier Dawn beaten more than once: shown on her badge   // (the Dawnos and Soldier Dawn flags below are for older games)
       ...(won ? { dawnos: true } : {}), ...(C.beaten() ? { soldier: true } : {}) };
   }
   // a player's mini profile: tap their row on the leaderboard
@@ -1432,7 +1509,9 @@ function startDawnClicker() {
     // their badges: coins in a pane that scrolls sideways (older games only sent "beat Dawnos / Soldier Dawn" flags, so those count too)
     const ids = new Set([...(Array.isArray(pr.badges) ? pr.badges : []), ...(pr.dawnos ? ["dawnos"] : []), ...(pr.soldier ? ["soldier"] : [])]);
     const earned = G.badges.filter(b => ids.has(b.id));
-    const coins = earned.map(b => h("span", { class: "pcoin", title: `${b.name}: ${b.how}`, tabindex: "0" }, h("img", { src: b.image, alt: "" }), h("small", null, plain(b.name))));
+    const times = b => b.id === "soldier" && pr.sdwins > 1 ? Math.floor(pr.sdwins) : 0;   // how many times, on the Soldier Down badge
+    const coins = earned.map(b => h("span", { class: "pcoin", title: `${b.name}: ${b.how}${times(b) ? ` (x${times(b)})` : ""}`, tabindex: "0" },
+      h("img", { src: b.image, alt: "" }), times(b) ? h("b", { class: "pcount" }, `x${times(b)}`) : "", h("small", null, plain(b.name))));
     const card = h("div", { class: "pcard", role: "dialog", "aria-label": `${p.name}'s profile` },
       banner(COSMETICS.get(bn)?.kind === "banner" ? bn : "banner-none"), close,
       h("div", { class: "phead" }, h("span", { class: "ppic" + frame }, photo({ image: dawnPic(pr.clicking), name: pr.clicking || "Dawn" })),
@@ -1648,6 +1727,7 @@ function startDawnClicker() {
       Music.sfx("slot", 3);
     }, 60);
   }
+  tellCd();   // beat Soldier Dawn before this update: tell them about Compound D now
   // Saves from before Dawnku existed: anyone who already beat Temu Dawn is told right away.
   if (C.s.temu === "beaten" && !C.s.evolved)
     popup("Dawn can evolve!", `You beat ${G.temu.name}, so Dawn is ready to become ${D.name}.`, [["Evolve", evolve, true], ["Not yet"]]);
@@ -1689,7 +1769,7 @@ function startDawnClicker() {
   }, 100);
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
-  return () => { save(); stopped = true; clearInterval(loop); Music.set(null); };
+  return () => { save(); stopped = true; clearInterval(loop); clearInterval(evTimer); Music.set(null); };
 }
 
 /* ---------- one tab at a time ----------

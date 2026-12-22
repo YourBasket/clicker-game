@@ -224,6 +224,8 @@ const GAME = {
   /* THE DAWNVERSE: after Dawnos. Dawn's stage no longer follows her level: Stage Up costs Dawns and
      Compound D (each stage costs "growth" times more). The Dawn she leaves can join the Dawn Force
      (and so the Aura Farm). The pictures and colours of each stage are below. */
+  // the countdown to the live event (3pm EST on December 29th), shown on the top bar and in the Compound D tab
+  event: { at: "2026-12-29T20:00:00Z", name: "Into the Dawnverse" },
   dawnverse: {
     name: "The Dawnverse",
     title: "The Dawnverse takes over!",
@@ -268,6 +270,19 @@ const GAME = {
     // and that shortens with every stage down to "slowEnd" seconds at the last stage. Sister Dawn's syringe ability
     // can cut up to "abilityCut" off that (a third: 15 minutes → 10 at the end).
     slowStart: 18000, slowEnd: 900, abilityCut: 1 / 3,
+    // MORE INJECTIONS (after Soldier Dawn is beaten): the syringe fills up again, more slowly each time, and you can inject
+    // another Dawnverse Dawn. Soldier Dawn MIGHT get mad and come for you: "madStart" chance for the second Dawn, "madStep" more
+    // for every Dawn after that (never above "madMost"). Win the fight to finish the injection; lose it and the injection is lost
+    // (the Compound D it took is gone), so refill and try again.
+    // A boosted Dawn: her ability is "boosted" times stronger (in Dawn Levels), her kind in the Dawn Force earns "force" times as much
+    // (Dawns and the Compound D its collectors find), and she earns "xp" times the Dawn Level XP.
+    again: { fill: 5400, fillGrowth: 1.3, cost: 5e13, costGrowth: 1.5, madStart: 0.15, madStep: 0.12, madMost: 0.85, force: 2, xp: 1.5,
+      refill: "The syringe is full again!", refillText: "Your collectors filled the syringe with Compound D. Inject another Dawn from the Compound D tab to boost her too. Soldier Dawn might not like it.",
+      // shown once: after beating Soldier Dawn, or the first time a player who already beat her loads this update
+      told: "Compound D Has Changed",
+      toldText: "Compound D now works a little differently since you've beaten Soldier Dawn. Go to the Compound D tab to see how it works now.",
+      mad: "Soldier Dawn is pissed off again!",
+      madText: "She saw you inject another Dawn and she's coming for you. Beat her to finish the injection. If you lose, the injection is lost." },
     angry: "Soldier Dawn is pissed off!",
     angryText: "The syringe is full of Compound D. Inject one of your Dawnverse Dawns from the Compound D tab when you're ready to face her. Later stages take more Compound D.",
     early: "There are still stronger Dawns to be found!",
@@ -279,17 +294,28 @@ const GAME = {
      - each click hits Soldier Dawn (who has "hp" health) for "hit" x (1 + "hitPerLevel" for each of her levels) x (1 + "stageBonus" per stage of that Dawn)
      Your Dawn follows your cursor; click Soldier Dawn to hit her. Clicks charge the Compound Surge ("charge" clicks; it hits for "surge" clicks).
      Her attacks cost you "shot", "punch", "laser" or "junk" health. Blocking a fist hits her for "block" clicks; blue orbs heal "heal" of the health you've lost.
-     Win: the whole game earns "winTimes" more, and Compound D becomes a boost to CPS Dawn (how often she shows, and how strong).
+     Win: the whole game earns "winTimes" more (1 = no bonus), and Compound D becomes a boost to CPS Dawn (how often she shows, and how strong).
      Lose (or give up, or leave the page mid-fight): you lose all your Compound D and half your collectors, and have to refill the syringe and fight again. */
   soldier: {
     name: "Soldier Dawn", image: "images/soldier-dawn.jpg",
     hp: 2400, playerHp: 50, hpPerLevel: 10, hit: 2, hitPerLevel: 0.15, stageBonus: 0.075,
     shot: 9, punch: 16, laser: 24, junk: 12, block: 6,
     charge: 40, surge: 60, heal: 0.3,
-    winTimes: 2, luckyEvery: 6, luckyPower: 10,
+    winTimes: 1, luckyEvery: 6, luckyPower: 10,
     phases: ["Soldier", "Overheat", "Meltdown"],
+    // the first win: a reward of "winDust" David Dust. Two alerts follow it: the win and its rewards, then where Compound D stands now.
+    winDust: 1e8,
     winTitle: "You beat Soldier Dawn!",
-    winText: "Congratulations! Soldier Dawn is down for good. Your whole game now earns x2, Compound D now makes CPS Dawn show up more often and hit harder, and the Dawn you injected is boosted by Compound D forever. Even more progression is coming soon!",
+    winText: "Congratulations, you beat Soldier Dawn! Here's what you get:",
+    // each reward: its words, and the picture beside it ("badge" = the Soldier Down badge, "dust" = David Dust, "cps" = CPS Dawn, "dawn" = the injected Dawn)
+    winRewards: [
+      { text: "The Dawn you injected is boosted by Compound D forever", icon: "dawn" },
+      { text: "The Soldier Down badge on your leaderboard profile", icon: "badge" },
+      { text: "100M David Dust", icon: "dust" },
+      { text: "Compound D makes CPS Dawn show up more often and hit harder", icon: "cps" },
+    ],
+    nextTitle: "Compound D Has Changed",
+    nextText: "Compound D now works a little differently since you've beaten Soldier Dawn. Go to the Compound D tab to see how it works now.",
     loseTitle: "Soldier Dawn won",
     loseText: "You lost all your Compound D and half of your collectors. Refill the syringe and inject a Dawn to fight her again.",
   },
