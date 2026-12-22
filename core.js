@@ -648,12 +648,16 @@ const Core = (() => {
      The David upgrades used to multiply on themselves and could run Dawns up to Infinity (or NaN).
      Once per save: anything that got bought with those runaway Dawns comes back down to what a real game could afford,
      and broken numbers are replaced with enough to keep going (the next stage up). */
-  const ECON = 4, CAP = 1e32;
+  const ECON = 5, CAP = 1e32;
   function repair(d) {
     if (s.econ === ECON) return;
     const had = s.econ;
     s.econ = ECON;
-    if (!d) return;
+    // (fix 5) one time, no exceptions: anyone above level pushAbove goes down to pushTo plus the last three digits of their level
+    // (19,232 becomes 3,232). It's not a cap: they keep levelling up after.
+    if (s.level > G.levels.pushAbove) { s.level = G.levels.pushTo + s.level % 1000; s.xp = 0; C.repairedNow = true; }
+    if (s.best > G.levels.pushAbove) s.best = Math.max(s.level, G.levels.pushTo + s.best % 1000);
+    if (!d || had >= 4) return;   // the fixes below were already done to this save
     C.repairedNow = true;   // (the backup save gets replaced too, so the old broken one isn't loaded again)
     // (fix 4) David's Boosts were taken out too: the David Dust spent on them comes back, for everyone who bought any
     let boostBack = 0;

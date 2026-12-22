@@ -58,6 +58,10 @@ const GAME = {
     // one time, anyone above "cutTo" goes back to cutTo plus the last three digits of their level
     // (32,292 becomes 10,292), then they keep leveling up as normal
     cutTo: 10000,
+    // one time, no exceptions: anyone above pushAbove goes down to pushTo plus the last three digits of their level
+    // (19,232 becomes 3,232). Not a cap: they keep levelling after.
+    pushAbove: 4000,
+    pushTo: 3000,
     maxMessage: "The universe is at bay for now. Rebuild your forces and get ready, because Dawn will evolve again soon!",
   },
 
@@ -224,8 +228,8 @@ const GAME = {
   /* THE DAWNVERSE: after Dawnos. Dawn's stage no longer follows her level: Stage Up costs Dawns and
      Compound D (each stage costs "growth" times more). The Dawn she leaves can join the Dawn Force
      (and so the Aura Farm). The pictures and colours of each stage are below. */
-  // the countdown to the live event (3pm EST on December 29th), shown on the top bar and in the Compound D tab
-  event: { at: "2026-12-29T20:00:00Z", name: "Into the Dawnverse" },
+  // the countdown to the live event (4pm EST on December 28th), shown on the top bar and in the Compound D tab
+  event: { at: "2026-12-28T21:00:00Z", name: "Into the Dawnverse" },
   dawnverse: {
     name: "The Dawnverse",
     title: "The Dawnverse takes over!",
