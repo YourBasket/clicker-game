@@ -60,7 +60,9 @@ const Core = (() => {
     n.econ = num(d.econ);
     n.badges = (Array.isArray(d.badges) ? d.badges : []).filter((id, i, a) => G.badges.some(b => b.id === id) && a.indexOf(id) === i);   // badges they've earned
     n.fixNote = d.fixNote === true;
-    n.fixRefund = n.fixNote ? num(d.fixRefund) : 0;   // David Dust refunded, shown in the compensation popup   // the one-time alert for saves that had runaway Dawns (see repair)   // which balance fix this save has had (see repair)
+    n.refundNote = d.refundNote === true && !n.fixNote;   // the refund alert, for everyone else who got David Dust back
+    n.fixRefund = n.fixNote || n.refundNote ? num(d.fixRefund) : 0;
+    n.fixBoostRefund = n.fixNote || n.refundNote ? num(d.fixBoostRefund) : 0;   // David Dust refunded, shown in the compensation popup   // the one-time alert for saves that had runaway Dawns (see repair)   // which balance fix this save has had (see repair)
     n.dunlocked = (Array.isArray(d.dunlocked) ? d.dunlocked : []).filter(id => G.davidUps.some(u => u.id === id) || G.davidBoosts.some(u => u.id === id));   // David Store upgrades you've unlocked
     for (const a of G.army.servants) if (n.best < clearedAt(a.form, n)) n.levels[a.id] = 0;
     for (const a of G.army.servants) n.distributors[a.id] = a.distributor ? Math.min(n.levels[a.id], Math.floor(num((d.distributors || {})[a.id]))) : 0;
@@ -602,12 +604,20 @@ const Core = (() => {
      The David upgrades used to multiply on themselves and could run Dawns up to Infinity (or NaN).
      Once per save: anything that got bought with those runaway Dawns comes back down to what a real game could afford,
      and broken numbers are replaced with enough to keep going (the next stage up). */
-  const ECON = 3, CAP = 1e32;
+  const ECON = 4, CAP = 1e32;
   function repair(d) {
     if (s.econ === ECON) return;
+    const had = s.econ;
     s.econ = ECON;
     if (!d) return;
     C.repairedNow = true;   // (the backup save gets replaced too, so the old broken one isn't loaded again)
+    // (fix 4) David's Boosts were taken out too: the David Dust spent on them comes back, for everyone who bought any
+    let boostBack = 0;
+    for (const id of Array.isArray(d.dunlocked) ? d.dunlocked : []) boostBack += G.davidBoostRefund[id] || 0;
+    s.product += boostBack; s.fixBoostRefund = boostBack;
+    // anyone who gets David Dust back and doesn't get the big alert gets the refund alert, then sees what they got
+    const note = () => { if (!s.fixNote && (s.fixRefund || s.fixBoostRefund)) s.refundNote = true; };
+    if (had >= 3) return note();   // the rest was already done to this save (fix 3)
     // the alert: level cutTo or higher and their Dawns had gone infinite (Infinity/NaN, which saves as null)
     const FA = G.fixAlert, was = Math.floor(num(d.level));
     if (was >= G.levels.cutTo && (d.points === null || (typeof d.points === "number" && !Number.isFinite(d.points)))) {
@@ -620,6 +630,7 @@ const Core = (() => {
     let refund = 0;
     for (const id of Array.isArray(d.dunlocked) ? d.dunlocked : []) refund += G.davidRefund[id] || 0;
     s.product += refund; s.fixRefund = refund;
+    note();
     // one time: anyone above level cutTo goes back to cutTo plus the last three digits (32,292 becomes 10,292)
     if (s.level > G.levels.cutTo) { s.level = G.levels.cutTo + s.level % 1000; s.xp = 0; }
     if (s.best > G.levels.cutTo) s.best = Math.max(s.level, G.levels.cutTo + s.best % 1000);

@@ -18,7 +18,12 @@
   const gifName = Object.fromEntries([...GIFS, ...shopGifs.map(c => [c.gif, c.name])]);
   const mine = () => [...GIFS, ...shopGifs.filter(c => Core.s.look.owned.includes(c.id)).map(c => [c.gif, c.name])];
   const col = $("chat"), btn = $("chatBtn"), badge = btn.querySelector(".cbadge");
-  const tab = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");   // counts you as online
+  // counts you as online. It's kept in this browser, so refreshing (or a second tab) is still you, not one more person
+  const tab = (() => {
+    const key = "dawn-clicker-online-id", make = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
+    try { let id = localStorage.getItem(key); if (!/^[0-9a-f]{16}$/.test(id || "")) { id = make(); localStorage.setItem(key, id); } return id; }
+    catch { return make(); }
+  })();
   const wide = matchMedia("(min-width: 1200px)");
   const openKey = "dawn-clicker-chat-open";
   let open = false, lastId = 0, unread = 0, online = 0, offline = false, problem = "", probTimer = 0, sending = false, timer = 0, first = true;

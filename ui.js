@@ -405,7 +405,7 @@ function startDawnClicker() {
       const got = C.s.dawnos.won ? G.davidBoosts.filter(u => C.unlocked(u)) : [], k = got.map(u => u.id).join() + "|" + C.s.dawnos.won;
       if (k === key) return;
       key = k;
-      extra.replaceChildren(...(!C.s.dawnos.won ? [] : [h("h3", { class: "dhead" }, "David's Boosts", h("small", null, plain(got.length ? `${got.length} of ${G.davidBoosts.length} from the David Store` : "Buy more boosts in the David Store with David Dust"))),
+      extra.replaceChildren(...(!C.s.dawnos.won || !G.davidBoosts.length ? [] : [h("h3", { class: "dhead" }, "David's Boosts", h("small", null, plain(got.length ? `${got.length} of ${G.davidBoosts.length} from the David Store` : "Buy more boosts in the David Store with David Dust"))),
         ...got.map(u => h("div", { class: "item david done" }, h("span", { class: "pic" }, icon(u.icon)), h("span", null, h("b", null, u.name), h("span", { class: "what" }, plain(dbText(u)))), h("span", { class: "price" }, h("span", null, "Owned")))),
         got.length < G.davidBoosts.length ? h("button", { type: "button", class: "item dmore", onclick: () => open("store") }, h("span", { class: "pic" }, icon("star")), h("span", null, h("b", null, "Get More Boosts"), h("span", { class: "what" }, plain("Open the David Store"))), h("span", { class: "price" }, h("span", null, "›"))) : ""]));
     }];
@@ -639,7 +639,7 @@ function startDawnClicker() {
         h("span", { class: "price" }, got ? h("span", { class: "gotit" }, "✓ Owned") : h("span", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), fmt(u.cost)), h("small", null, got ? "Go to Boosts" : "buy once")));
     });
     return h("div", null, rows.length ? h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "Click & Helper Power", h("small", null, plain("Unlock here, level up in the Click and Helpers tabs"))), ...rows) : "",
-      h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "David's Boosts", h("small", null, plain("Buy once, they stay on in your Boosts tab"))), ...boosts));
+      boosts.length ? h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "David's Boosts", h("small", null, plain("Buy once, they stay on in your Boosts tab"))), ...boosts) : "");
   }
   function lockerView() {
     const top = h("div", { class: "storetop" }), body = h("div", { class: "storebody" });
@@ -1552,19 +1552,24 @@ function startDawnClicker() {
     C.s.fixNote = false; save();
     const FA = G.fixAlert;
     popup(plain(FA.title), FA.text, [[FA.button, compensation, true]], FA.image || undefined);
+  } else if (C.s.refundNote) {   // everyone else who got David Dust back
+    C.s.refundNote = false; save();
+    const RA = G.refundAlert;
+    popup(plain(RA.title), RA.text, [[RA.button, () => compensation(false), true]]);
   }
   // after the alert: what they got for it
-  function compensation() {
-    const FA = G.fixAlert, bn = COSMETICS.get(FA.banner), refund = C.s.fixRefund;
-    C.s.fixRefund = 0; save();
+  function compensation(all = true) {   // all = the big alert's players (1 billion David Dust, the banner and the badge)
+    const FA = G.fixAlert, bn = COSMETICS.get(FA.banner), refund = C.s.fixRefund, boostBack = C.s.fixBoostRefund;
+    C.s.fixRefund = C.s.fixBoostRefund = 0; save();
     // (the alert's dialog closes right after this runs, so open the next one a moment later)
     setTimeout(() => {
-      popup("Your Compensation", "", [["Equip Banner", () => { C.equip(FA.banner); lookChanged(bn); C.say(`${bn.name} banner equipped`); }, true], ["Close"]]);
+      popup("Your Compensation", "", all ? [["Equip Banner", () => { C.equip(FA.banner); lookChanged(bn); C.say(`${bn.name} banner equipped`); }, true], ["Close"]] : [["Okay", null, true]]);
       const got = h("ul", { class: "comp" },
-        h("li", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), h("b", null, fmt(FA.dust)), h("span", null, plain(D.dust.name))),
+        all ? h("li", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), h("b", null, fmt(FA.dust)), h("span", null, plain(D.dust.name))) : "",
         refund ? h("li", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), h("b", null, fmt(refund)), h("span", null, plain(`${D.dust.name} refunded from David upgrades`))) : "",
-        h("li", { class: "compbn" }, h("span", { class: "bnart cbn" }, banner(FA.banner)), h("span", null, plain(`${bn.name} banner`))),
-        (b => b ? h("li", { class: "compcoin" }, h("img", { src: b.image, alt: "" }), h("span", null, h("b", null, plain(b.name)), h("small", null, "Badge · shows on your leaderboard profile"))) : "")(G.badges.find(x => x.id === FA.badge)));
+        boostBack ? h("li", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), h("b", null, fmt(boostBack)), h("span", null, plain(`${D.dust.name} refunded from David's Boosts`))) : "",
+        all ? h("li", { class: "compbn" }, h("span", { class: "bnart cbn" }, banner(FA.banner)), h("span", null, plain(`${bn.name} banner`))) : "",
+        (b => b && all ? h("li", { class: "compcoin" }, h("img", { src: b.image, alt: "" }), h("span", null, h("b", null, plain(b.name)), h("small", null, "Badge · shows on your leaderboard profile"))) : "")(G.badges.find(x => x.id === FA.badge)));
       $("ask").querySelector(".row").before(got);
       Music.sfx("slot", 3);
     }, 60);
@@ -1658,4 +1663,28 @@ function startDawnClicker() {
         "Play Here Instead", () => { try { sessionStorage.setItem(NAME, "take"); } catch { /* private */ } location.reload(); });
     };
   }
+
+  /* ---------- new updates ----------
+     Every push to GitHub changes version.txt (the push steps write the time into it). The game checks it every minute;
+     when it changes, the game saves, stops, and asks the player to refresh so everyone plays the new version. */
+  let version = null, updTimer = 0;
+  async function checkUpdate() {
+    try {
+      const r = await fetch(`version.txt?t=${Date.now()}`, { cache: "no-store" });
+      if (!r.ok) return;
+      const v = (await r.text()).trim().slice(0, 40);
+      if (!v) return;
+      if (version === null) { version = v; return; }   // the version this page was loaded with
+      if (v === version) return;
+      clearInterval(updTimer);
+      if (stop) { stop(); stop = null; release?.(); }   // saves and stops the game
+      chan?.close();
+      // the new address makes sure the browser gets the new page, not an old copy
+      show("Update Available", "A new update for Dawn Clicker just came out. Your progress is saved. Refresh to play the new version.", "Refresh",
+        () => location.replace(location.pathname + "?u=" + encodeURIComponent(v)));
+    } catch { /* offline: try again later */ }
+  }
+  checkUpdate();
+  updTimer = setInterval(checkUpdate, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
 }

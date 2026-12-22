@@ -343,7 +343,7 @@ const GAME = {
      "image" is optional (leave it "" for none). */
   fixAlert: {
     title: "Removing David Upgrades & Finetuning Progression",
-    text: "The buyable David upgrades were a lot more powerful than expected, so they have been removed for tuning and will likely come back in the future; the David Dust that you spent on the upgrades will be refunded. Everyone above level 10,000 has had their level reduced to 10,000 plus the hundredth level. Everyone affected by this has been compensated with 1 billion David Dust and a special banner. Thank you for understanding!",
+    text: "The buyable David upgrades and David's Boosts were a lot more powerful than expected, so they have been removed for tuning and will likely come back in the future; the David Dust that you spent on them has been refunded. Everyone above level 10,000 has had their level reduced to 10,000 plus the hundredth level. Everyone affected by this has been compensated with 1 billion David Dust and a special banner. Thank you for understanding!",
     button: "Okay",
     image: "images/dawnlander-overpowered.jpg",
     dust: 1e9,                    // what everyone it's shown to gets
@@ -356,6 +356,12 @@ const GAME = {
   badges: [
     { id: "dawnpocalypse", name: "Dawnpocalypse", image: "images/badges/dawnpocalypse.png" },
   ],
+  // THE REFUND ALERT: everyone else who got David Dust back sees this once, then what they got
+  refundAlert: {
+    title: "David Upgrades Removed",
+    text: "All David clicks, helpers, and boosts have been removed due to progression balancing issues. You've been reimbursed for the David Dust you spent on them. Thank you for understanding!",
+    button: "Okay",
+  },
   // David Dust refunded for each removed David upgrade a player had unlocked (what it used to cost)
   davidRefund: { d1: 1e6, d2: 1e8, d3: 5e9, d7: 2e11, d8: 1e13, d4: 1e6, d5: 1e8, d6: 5e9, d9: 2e11, d10: 1e13 },
 
@@ -381,6 +387,9 @@ const GAME = {
   /* DAVID'S BOOSTS (after Dawnos): bought once in the David Store with David Dust, then they show in the Boosts tab and stay on.
      "type": "all" = everything earns more, "click" = Dawns per click, "helpers" = helpers earn more,
      "force" = the Dawn Force earns more, "share" = each click also earns this share of your Dawns per second. */
+  // Taken out for now too (refunded). The old list is below.
+  davidBoosts: [],
+  /* the old list, kept for later:
   davidBoosts: [
     { id: "db1",  name: "David's Blessing",  icon: "sun",      type: "all",     amount: 1.5,  cost: 2e6 },
     { id: "db2",  name: "David's Knuckles",  icon: "hand",     type: "click",   amount: 3,    cost: 8e6 },
@@ -393,6 +402,9 @@ const GAME = {
     { id: "db9",  name: "David's Sunrise",   icon: "sun",      type: "all",     amount: 3,    cost: 2e12 },
     { id: "db10", name: "Endless David",     icon: "infinity", type: "all",     amount: 5,    cost: 2e13 },
   ],
+  */
+  // David Dust refunded for each removed David's Boost a player had bought (what it cost)
+  davidBoostRefund: { db1: 2e6, db2: 8e6, db3: 4e7, db4: 2e8, db5: 1e9, db6: 6e9, db7: 4e10, db8: 3e11, db9: 2e12, db10: 2e13 },
 
   /* STORE (after beating Dawnos): the items and prices are in cosmetics.js.
      The Shop sells for Dawns; the David Store sells its own animated items for David Dust. */
