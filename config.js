@@ -244,8 +244,11 @@ const GAME = {
     // THE DAWNLANDER FIGHT (dawnlander.js): before Dawn can move on from stage "at" (Donnie Butcher), she has to beat Dawnlander in a quick mini fight.
     // Click the stars on her picture to hit her ("hp" hits at 1 damage each) and dodge her eye lasers, within "time" seconds.
     // The Dawn you're clicking as decides your hearts ("hearts" + 1 for every "levelsPerHeart" of her levels, up to "mostHearts")
-    // and how hard each star hits (1 + "dmgPerLevel" for each of her levels). Losing costs nothing.
-    gate: { at: 5, name: "Dawnlander", image: "images/dawnlander.jpg", hp: 30, time: 30, hearts: 2, levelsPerHeart: 4, mostHearts: 8, dmgPerLevel: 0.08 },
+    // and how hard each star hits (1 + "dmgPerLevel" for each of her levels).
+    // LOSING (or leaving the page mid-fight): you lose "loseCd" of your Compound D and "loseDawns" of your Dawns,
+    // and she rests for "cooldown" seconds before you can fight her again.
+    gate: { at: 5, name: "Dawnlander", image: "images/dawnlander.jpg", hp: 30, time: 30, hearts: 2, levelsPerHeart: 4, mostHearts: 8, dmgPerLevel: 0.08,
+      loseCd: 0.2, loseDawns: 0.1, cooldown: 180 },
     // How much the Dawn Force earns after Dawnos (1 = full). Lower, so clicks, helpers and My Dawns matter too.
     forceTimes: 0.35,
   },
@@ -258,6 +261,10 @@ const GAME = {
   compound: {
     name: "Compound D", boost: 3e6, most: 12, dustShare: 0.25,
     syringe: 4e7, stageBonus: 0.17, inject: 1.5e7, injectGrowth: 1.6,
+    // THE SYRINGE'S SPEED LIMIT: it never fills faster than this. Right after Dawnos it takes at least "slowStart" seconds,
+    // and that shortens with every stage down to "slowEnd" seconds at the last stage. Sister Dawn's syringe ability
+    // can cut up to "abilityCut" off that (a third: 15 minutes → 10 at the end).
+    slowStart: 18000, slowEnd: 900, abilityCut: 1 / 3,
     angry: "Soldier Dawn is pissed off!",
     angryText: "The syringe is full of Compound D. Inject one of your Dawnverse Dawns from the Compound D tab when you're ready to face her. Later stages take more Compound D.",
     early: "There are still stronger Dawns to be found!",
@@ -279,7 +286,7 @@ const GAME = {
     winTimes: 2, luckyEvery: 6, luckyPower: 10,
     phases: ["Soldier", "Overheat", "Meltdown"],
     winTitle: "You beat Soldier Dawn!",
-    winText: "Congratulations! Soldier Dawn is down for good. Your whole game now earns x2, and Compound D now makes CPS Dawn show up more often and hit harder. Even more progression is coming soon!",
+    winText: "Congratulations! Soldier Dawn is down for good. Your whole game now earns x2, Compound D now makes CPS Dawn show up more often and hit harder, and the Dawn you injected is boosted by Compound D forever. Even more progression is coming soon!",
     loseTitle: "Soldier Dawn won",
     loseText: "You lost all your Compound D and half of your collectors. Refill the syringe and inject a Dawn to fight her again.",
   },
@@ -296,6 +303,11 @@ const GAME = {
      syringe (fills faster), lucky (CPS Dawn shows up more), luckyPower (her boosts are stronger), farm (stronger auras), farmCost (cheaper auras). */
   mydawns: {
     name: "Dawn Levels", xp: 60, xpGrowth: 1.4, earnXp: 0.05,
+    // HIGH LEVELS: abilities (and fight strength) grow fully up to level "soft", then level off, so no single Dawn
+    // takes over the game: past it, each level adds less (level 30 counts like 22, level 50 like 27, level 100 like 31).
+    soft: 15, softRate: 6,
+    // the Dawn who beat Soldier Dawn is boosted by Compound D forever: her ability is "boosted" times stronger
+    boosted: 1.5,
     dawns: [
       { id: "normal", name: "Normal Dawn", image: "images/dawn-normal.jpg", ability: "click", per: 0.10 },
       { id: "kid", name: "Kid Dawn", image: "images/dawn-kid.jpg", ability: "helpers", per: 0.10 },
@@ -304,12 +316,6 @@ const GAME = {
       { id: "dawnsenberg", name: "Dawnsenberg", image: "images/dawn-dawnsenberg.jpg", ability: "dust", per: 0.10 },
       { id: "temu", name: "Temu Dawn", image: "images/temu-dawn-still.jpg", ability: "farmCost", per: 0.04 },
       { id: "dawnku", name: "Dawnku", image: "images/dawnku.jpg", ability: "all", per: 0.05 },
-      { id: "super1", name: "Super Dawn", image: "images/dawnku.jpg", ability: "farm", per: 0.06 },
-      { id: "super2", name: "Super Dawn 2", image: "images/dawnku.jpg", ability: "luckyPower", per: 0.05 },
-      { id: "super3", name: "Super Dawn 3", image: "images/dawnku.jpg", ability: "lucky", per: 0.06 },
-      { id: "god", name: "Dawn God", image: "images/dawnku-red.jpg", ability: "click", per: 0.12 },
-      { id: "supergod", name: "Super Dawn God", image: "images/dawnku-blue.jpg", ability: "helpers", per: 0.12 },
-      { id: "ultra", name: "Ultra Dawn", image: "images/dawnku-galaxy.jpg", ability: "all", per: 0.06 },
       { id: "dewghie", name: "Dewghie", image: "images/dewghie.jpg", ability: "xp", per: 0.08, stage: 0 },
       { id: "milk", name: "Dawns Milk", image: "images/dawns-milk.jpg", ability: "dust", per: 0.10, stage: 1 },
       { id: "dawnchi", name: "Dawnchi", image: "images/dawnchi.jpg", ability: "force", per: 0.12, stage: 2 },

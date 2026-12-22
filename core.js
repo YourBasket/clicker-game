@@ -51,7 +51,7 @@ const Core = (() => {
     // THE DAWNVERSE (after Dawnos): the stage, Compound D, the syringe and the injection
     const vd = d.verse && typeof d.verse === "object" ? d.verse : {};
     n.verse = { stage: Math.min(V.stages.length - 1, Math.floor(num(vd.stage))), cd: num(vd.cd), syr: Math.min(CD.syringe, num(vd.syr)), angry: vd.angry === true,
-      injected: V.stages.some(x => x.name === vd.injected) ? vd.injected : "", beaten: vd.beaten === true, fight: vd.fight === true, gate: vd.gate === true, early: vd.early === true, cap: Number.isInteger(vd.cap) ? vd.cap : -1, intro: vd.intro === true };
+      injected: V.stages.some(x => x.name === vd.injected) ? vd.injected : "", beaten: vd.beaten === true, fight: vd.fight === true, gate: vd.gate === true, gateAt: num(vd.gateAt), gateTry: vd.gateTry === true, early: vd.early === true, cap: Number.isInteger(vd.cap) ? vd.cap : -1, intro: vd.intro === true };
     // MY DAWNS: each Dawn's level and XP, and the one that's equipped ("" = follow Dawn's stage)
     const md = d.mine && typeof d.mine === "object" ? d.mine : {};
     n.mine = { lv: {}, xp: {}, on: MD.dawns.some(x => x.id === md.on) ? md.on : "" };
@@ -116,9 +116,14 @@ const Core = (() => {
   function ab(type) {
     if (!verse()) return 1;
     let k = 0;
-    for (const x of MD.dawns) if (x.ability === type && mineHas(x)) k += x.per * mineLv(x.id);
+    for (const x of MD.dawns) if (x.ability === type && mineHas(x)) k += x.per * powerLv(x);
     return 1 + k;
   }
+  // how much a level counts: fully up to level "soft", then less and less (so high levels don't break the game)
+  const effLv = l => l <= MD.soft ? l : MD.soft + MD.softRate * Math.log(1 + (l - MD.soft) / MD.softRate);
+  // the Dawn who beat Soldier Dawn is boosted by Compound D forever
+  const boostedDawn = x => !!x && verse() && s.verse.beaten && x.name === s.verse.injected;
+  const powerLv = x => effLv(mineLv(x.id)) * (boostedDawn(x) ? MD.boosted : 1);
   const mineNeed = id => Math.ceil(MD.xp * MD.xpGrowth ** mineLv(id));
   const canLevelMine = id => { const x = MD.dawns.find(y => y.id === id); return verse() && !!x && mineHas(x) && s.mine.xp[id] >= mineNeed(id); };
   function levelMine(id) {
@@ -219,7 +224,7 @@ const Core = (() => {
   // A form can join once Dawn has moved on to the one after it. The last form
   // can join once she has evolved into Dawnku.
   const verseAt = name => V.stages.findIndex(x => x.name === name);
-  const clearedAt = (name, st = s) => verseAt(name) >= 0 ? (st.dawnos?.won && st.verse?.stage > verseAt(name) ? 0 : Infinity)   // Dawnverse: once Dawn moves on from that stage
+  const clearedAt = (name, st = s) => verseAt(name) >= 0 ? (st.dawnos?.won && (st.verse?.stage > verseAt(name) || (verseAt(name) === V.stages.length - 1 && st.verse?.beaten)) ? 0 : Infinity)   // (the last stage counts as cleared once Soldier Dawn is beaten)   // Dawnverse: once Dawn moves on from that stage
     : name === D.name ? (st.dawnos?.won ? 0 : Infinity)   // Dawnku: once Dawnos is beaten
     : G.forms[G.forms.findIndex(f => f.name === name) + 1]?.level ?? (st.evolved ? G.temu.level : Infinity);
   const canServe = a => s.best >= clearedAt(a.form);
@@ -428,9 +433,22 @@ const Core = (() => {
   // your strength in that fight: the Dawn you're clicking as, and her level
   const gateStats = () => {
     const d = shownDawn(), l = d ? mineLv(d.id) : 0, GT = V.gate;
-    return { dawn: d, level: l, hearts: Math.min(GT.mostHearts, GT.hearts + Math.floor(l / GT.levelsPerHeart)), dmg: 1 + GT.dmgPerLevel * l };
+    const e = effLv(l);
+    return { dawn: d, level: l, hearts: Math.min(GT.mostHearts, GT.hearts + Math.floor(e / GT.levelsPerHeart)), dmg: 1 + GT.dmgPerLevel * e };
   };
-  function gateOver(won) { if (!atGate()) return false; if (won) s.verse.gate = true; return true; }
+  // after a loss she rests for a while (real time, so it keeps counting while the game is closed)
+  const gateWait = () => Math.max(0, Math.ceil((s.verse.gateAt - Date.now()) / 1000));
+  const gateReady = () => atGate() && gateWait() === 0;
+  function gateStart() { if (!gateReady()) return false; s.verse.gateTry = true; return true; }
+  // the fight is over: win, and Dawn can move on; lose, and you lose some Compound D and Dawns, and she rests
+  function gateOver(won) {
+    s.verse.gateTry = false;
+    if (!atGate()) return false;
+    if (won) { s.verse.gate = true; return { won: true }; }
+    const GT = V.gate, cd = s.verse.cd * GT.loseCd, dawns = s.points * GT.loseDawns;
+    s.verse.cd -= cd; s.points -= dawns; s.verse.gateAt = Date.now() + GT.cooldown * 1000;
+    return { won: false, cd, dawns };
+  }
   const canStageUp = () => { if (!verse() || s.verse.stage >= lastStage || atGate()) return false; const c = stageCost(); return s.points >= c.dawns && s.verse.cd >= c.cd; };
   function stageUp() {
     if (!canStageUp()) return false;
@@ -442,6 +460,13 @@ const Core = (() => {
     return now;
   }
   const syringeFull = () => s.verse.syr >= CD.syringe;
+  // how fast the syringe fills each second: faster with more collectors and every stage, but never faster than the speed limit
+  const syringeRate = () => {
+    const limit = CD.slowStart * (CD.slowEnd / CD.slowStart) ** (s.verse.stage / lastStage);   // 5 hours at the first stage, down to 15 minutes at the last
+    const fastest = Math.max(limit * (1 - CD.abilityCut), limit / ab("syringe"));
+    return Math.min(cdRate() * (1 + CD.stageBonus * s.verse.stage) * ab("syringe"), CD.syringe / fastest);
+  };
+  const syringeLeft = () => syringeFull() ? 0 : (CD.syringe - s.verse.syr) / Math.max(1e-9, syringeRate());   // seconds until it's full
   const injectCost = i => CD.inject * CD.injectGrowth ** i;
   // you can inject once the syringe is full: any Dawnverse Dawn you've reached (after an early injection, only up to where you were)
   const canInject = i => verse() && syringeFull() && !s.verse.injected && i <= s.verse.stage && (s.verse.cap < 0 || i <= s.verse.cap) && s.verse.cd >= injectCost(i);
@@ -461,7 +486,8 @@ const Core = (() => {
   const stageLv = i => mineLv(MD.dawns.find(x => x.stage === i)?.id);
   const soldierStats = (i = V.stages.findIndex(x => x.name === s.verse.injected)) => {
     const l = stageLv(i);
-    return { level: l, hp: SD.playerHp + SD.hpPerLevel * l, hit: SD.hit * (1 + SD.hitPerLevel * l) * (1 + SD.stageBonus * Math.max(0, i)) };
+    const e = effLv(l);
+    return { level: l, hp: Math.round(SD.playerHp + SD.hpPerLevel * e), hit: SD.hit * (1 + SD.hitPerLevel * e) * (1 + SD.stageBonus * Math.max(0, i)) };
   };
   const soldierHit = () => soldierStats().hit;
   function soldierOver(won) {
@@ -481,7 +507,7 @@ const Core = (() => {
     const n = cdRate() * dt;
     s.verse.cd += n;
     if (!s.verse.injected && !s.verse.beaten && s.verse.syr < CD.syringe) {
-      s.verse.syr = Math.min(CD.syringe, s.verse.syr + n * (1 + CD.stageBonus * s.verse.stage) * ab("syringe"));
+      s.verse.syr = Math.min(CD.syringe, s.verse.syr + syringeRate() * dt);
       if (syringeFull() && !s.verse.angry) { s.verse.angry = true; C.onAngry(); }
     }
     // each kind in the Dawn Force earns XP from what it earns for you (more of them, or Aura Farming, means more XP)
@@ -565,7 +591,7 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); calc(); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { ab, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, davidTimes, davidCost, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
-    cdRate, luckyOften, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, atGate, gateStats, gateOver, stageCost, canStageUp, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+  return Object.assign(C, { ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, davidTimes, davidCost, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
+    cdRate, luckyOften, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, canStageUp, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;

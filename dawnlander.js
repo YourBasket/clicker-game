@@ -11,7 +11,7 @@ const Mini = (() => {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const rnd = (a, b) => a + Math.random() * (b - a);
 
-  function fight({ boss, dawn, level = 0, hearts = 3, dmg = 1, sound = () => {} }) {
+  function fight({ boss, dawn, level = 0, hearts = 3, dmg = 1, stakes = "", sound = () => {} }) {
     return new Promise(finish => {
       const back = el("div", "dlback"), card = el("div", "dlcard");
       card.setAttribute("role", "dialog"); card.setAttribute("aria-label", `Fight ${boss.name}`);
@@ -27,7 +27,7 @@ const Mini = (() => {
       const foot = el("div", "dlfoot"), heartRow = el("span", "dlhearts"), tip = el("span", "dltip", "Click the stars to hit her. Move out of the red lane!");
       foot.append(heartRow, tip);
       const intro = el("div", "dlintro"), go = el("button", "dlgo", "Fight!"); go.type = "button";
-      intro.append(el("h2", null, `${boss.name} is in the way!`), el("p", null, `${dawn.name}, Lv ${level}: ${hearts} hearts, ${Math.round(dmg * 10) / 10} damage per star. Beat her in ${boss.time} seconds.`), go);
+      intro.append(el("h2", null, `${boss.name} is in the way!`), el("p", null, `${dawn.name}, Lv ${level}: ${hearts} hearts, ${Math.round(dmg * 10) / 10} damage per star. Beat her in ${boss.time} seconds.`), stakes ? el("p", "dlstakes", stakes) : "", go);
       card.append(head, face, lanes, foot, intro);
       back.append(card); document.body.append(back);
       back.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
@@ -113,7 +113,7 @@ const Mini = (() => {
         stars.forEach(s => s.el.remove()); cols.forEach(c => c.classList.remove("warn", "fire")); eyes.classList.remove("on");
         sound(won ? "win" : "lose");
         const box = el("div", "dlintro " + (won ? "won" : "lost")), ok = el("button", "dlgo", "Continue"); ok.type = "button";
-        box.append(el("h2", null, won ? `You beat ${boss.name}!` : `${boss.name} won`), el("p", null, won ? "Dawn can move on now." : `${why} Level up your Dawn for more hearts and damage, then try again.`), ok);
+        box.append(el("h2", null, won ? `You beat ${boss.name}!` : `${boss.name} won`), el("p", null, won ? "Dawn can move on now." : why), ok);
         card.append(box); setTimeout(() => ok.focus(), 300);
         ok.onclick = async () => {
           await back.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }).finished;

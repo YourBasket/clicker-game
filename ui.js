@@ -110,6 +110,36 @@ function startDawnClicker() {
     document.documentElement.style.setProperty("--on-accent", light ? "#15171c" : "#ffffff");
     document.body.classList.toggle("dark", dark);
   }
+  // The Dawn who beat Soldier Dawn: while she's the one being clicked, Dawn's pane fills with bubbly blue Compound D
+  let serumOn = null;
+  function serumScene(on) {
+    if (on === serumOn) return;
+    serumOn = on;
+    const scene = $("scene");
+    scene.classList.toggle("serum", on);
+    let fx = scene.querySelector(".serumfx");
+    if (on && !fx) {
+      fx = h("div", { class: "serumfx" }, h("i", { class: "wave w1" }), h("i", { class: "wave w2" }), h("i", { class: "wave w3" }));
+      fx.append(h("i", { class: "caustic" }));
+      for (let k = 0; k < 42; k++) {
+        const b = h("i", { class: "bub" });
+        b.style.cssText = `--x:${(k * 37 % 100)}%;--s:${8 + (k * 13 % 26)}px;--d:${4 + (k * 7 % 7)}s;--w:${(k % 2 ? 1 : -1) * (10 + k % 14)}px;animation-delay:-${(k * 1.3) % 10}s`;
+        fx.append(b);
+      }
+      scene.append(fx);
+    }
+    if (fx) fx.hidden = !on;
+  }
+  // the bubbly blue Compound D behind the boosted Dawn's card in the Dawn Force
+  function cardSerum() {
+    const fx = h("div", { class: "cardserum", "aria-hidden": "true" }, h("i", { class: "caustic" }), h("i", { class: "wave" }));
+    for (let k = 0; k < 16; k++) {
+      const b = h("i", { class: "bub" });
+      b.style.cssText = `--x:${(k * 41 % 100)}%;--s:${5 + (k * 11 % 12)}px;--d:${2.5 + (k * 7 % 5) * .6}s;--w:${(k % 2 ? 1 : -1) * (4 + k % 7)}px;animation-delay:-${(k * .9) % 5}s`;
+      fx.append(b);
+    }
+    return fx;
+  }
   // After Dawnos: the Dawnverse. Dawn's stage is bought with Stage Up; the picture is the Dawn equipped in My Dawns.
   function drawMulti() {
     const st = VS[C.s.verse.stage], who = C.shownDawn(), next = VS[C.s.verse.stage + 1];
@@ -125,15 +155,19 @@ function startDawnClicker() {
       for (const [k, v] of [["--a", st.sky[0]], ["--b", st.sky[1]], ["--land", st.land]]) $("scene").style.setProperty(k, v);
       $("scene").style.setProperty("--glow", "transparent"); $("scene").classList.remove("powered");
     }
+    serumScene(C.boostedDawn(who));
     set($("stageName"), st.name);
     set($("stageOf"), `Stage ${C.s.verse.stage + 1} of ${VS.length} · ${G.dawnverse.name}`);
     dressUp();
     // the Stage Up button sits in the "next" box
     const btn = $("stageUp"); btn.hidden = !next;
     if (!next) { set($("nextLabel"), "Every Dawnverse stage reached"); set($("nextPct"), "Final stage"); $("nextBar").style.width = "100%"; return; }
-    if (C.atGate()) {   // Dawnlander is in the way
-      set($("nextLabel"), `Next: ${next.name}`); set($("nextPct"), "Fight!"); $("nextBar").style.width = "100%";
-      setPlain(btn, `Fight ${G.dawnverse.gate.name} to move on`); btn.classList.add("ready", "gate"); btn.setAttribute("aria-disabled", "false");
+    if (C.atGate()) {   // Dawnlander is in the way (after a loss, she rests for a while first)
+      const wait = C.gateWait(), mmss = `${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, "0")}`;
+      set($("nextLabel"), `Next: ${next.name}`); set($("nextPct"), wait ? mmss : "Fight!");
+      $("nextBar").style.width = (wait ? 100 - wait / G.dawnverse.gate.cooldown * 100 : 100) + "%";
+      setPlain(btn, wait ? `${G.dawnverse.gate.name} is resting · ${mmss}` : `Fight ${G.dawnverse.gate.name} to move on`);
+      btn.classList.toggle("ready", !wait); btn.classList.add("gate"); btn.setAttribute("aria-disabled", String(!!wait));
       return;
     }
     btn.classList.remove("gate");
@@ -757,8 +791,9 @@ function startDawnClicker() {
      The one you equip is the Dawn you click, and she gets the XP from your clicks. */
   const MDS = G.mydawns;
   const pct = k => `${Math.round(k * 100)}%`;
+  const dur = secs => secs < 90 ? `${Math.max(1, Math.round(secs))} seconds` : secs < 5400 ? `${Math.round(secs / 60)} minutes` : `${(secs / 3600).toFixed(1)} hours`;
   function abilityText(x, lvl) {
-    const k = x.per * lvl;
+    const k = x.per * C.effLv(lvl) * (C.boostedDawn(x) ? G.mydawns.boosted : 1);   // (high levels count less; Compound D boosts the Dawn who beat Soldier Dawn)
     return { click: `Dawns per click +${pct(k)}`, helpers: `Helpers earn +${pct(k)}`, force: `${D.armyName} earns +${pct(k)}`, xp: `XP +${pct(k)}`,
       cd: `${G.compound.name} +${pct(k)}`, dust: `${D.dust.name} +${pct(k)}`, all: `Everything earns +${pct(k)}`, stage: `Stage-ups ${pct(1 - 1 / (1 + k))} cheaper`,
       syringe: `The syringe fills +${pct(k)} faster`, lucky: `${G.lucky.name} shows up +${pct(k)} more`, luckyPower: `${G.lucky.name}'s boosts +${pct(k)}`,
@@ -792,7 +827,9 @@ function startDawnClicker() {
         if (a.distributor) acts.append(h("button", { type: "button", class: okC ? "blue" : "", "aria-disabled": !okC, onclick: () => careful(C.distCost(a), () => { if (C.promote(a)) { draw(); save(); } }) },
           free ? `Make ${D.distributor} · ${fmt(C.distCost(a))}` : C.lv(a.id) ? `All are ${D.distributor}s` : "Recruit one first"));
       }
-      return h("li", { class: "fdawn" + (on ? " on" : "") }, h("span", { class: "shot" }, photo({ image: x.image, name: x.name })), h("div", { class: "finfo" }, ...lines), acts);
+      const boosted = C.boostedDawn(x);
+      return h("li", { class: "fdawn" + (on ? " on" : "") + (boosted ? " serumcard" : ""), title: boosted ? `Boosted by ${G.compound.name} forever` : null },
+        boosted ? cardSerum() : "", h("span", { class: "shot" }, photo({ image: x.image, name: x.name })), h("div", { class: "finfo" }, ...lines), acts);
     }
     return [[title, now, field, body], () => {
       const size = C.armySize();
@@ -809,7 +846,8 @@ function startDawnClicker() {
       if (k === key) return;
       key = k;
       const me = C.shownDawn();
-      now.replaceChildren(h("span", { class: "shot" }, photo({ image: me.image, name: me.name })),
+      now.classList.toggle("serumcard", C.boostedDawn(me));
+      now.replaceChildren(...(C.boostedDawn(me) ? [cardSerum()] : []), h("span", { class: "shot" }, photo({ image: me.image, name: me.name })),
         h("div", null, h("small", null, "Clicking as"), h("b", null, `${me.name} · Lv ${C.mineLv(me.id)}`),
           h("p", null, plain("Each Dawn earns XP for her own part in your progress: the one you equip from your clicks, and each kind in the Force from what it earns for you (collectors and Aura Farming count). They level up by themselves."))));
       const have = G.mydawns.dawns.filter(x => C.mineHas(x));
@@ -840,7 +878,7 @@ function startDawnClicker() {
       setPlain(info, v.beaten ? `${SD.name} is beaten! ${CDC.name} now makes ${G.lucky.name} show up x${C.luckyOften().toFixed(2)} as often and her boosts hit harder. Collectors bring in ${fmt(C.cdRate())} a second.`
         : v.injected ? `${v.injected} has been injected. ${SD.name} is waiting for you! If you lose, you lose all your ${CDC.name} and half your collectors.`
         : full ? `The syringe is full! Pick a Dawn to inject. You have ${fmt(Math.floor(v.cd))} ${CDC.name}.`
-        : `${Math.floor(part * 100)}% full · collectors bring in ${fmt(C.cdRate())} ${CDC.name} per second${v.stage ? `, and it's filling ${pct(CDC.stageBonus * v.stage)} faster thanks to the stages you've reached` : ". It fills faster with every stage you reach"}.`);
+        : `${Math.floor(part * 100)}% full`);
       if (k === key) return;
       key = k;
       head.replaceChildren(h("div", { class: "shophead" }, h("h2", null, CDC.name), h("small", { class: "lcount cdcount" }, plain(`${fmt(Math.floor(v.cd))} ${CDC.name}`))),
@@ -889,14 +927,24 @@ function startDawnClicker() {
   // THE DAWNLANDER FIGHT (a mini fight before Dawn can move on from Donnie Butcher). Losing costs nothing.
   function tryGate() {
     if (!C.atGate() || inFight) return;
-    const GT = G.dawnverse.gate, me = C.gateStats();
-    inFight = true;
-    Mini.fight({ boss: GT, dawn: me.dawn || VS[C.s.verse.stage], level: me.level, hearts: me.hearts, dmg: me.dmg, sound: Music.sfx }).then(won => {
+    const GT = G.dawnverse.gate, me = C.gateStats(), wait = C.gateWait();
+    if (wait) return C.say(`${GT.name} is resting. Try again in ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, "0")}`);
+    if (!C.gateStart()) return;
+    inFight = true; save();   // leaving the page mid-fight counts as a loss
+    Mini.fight({ boss: GT, dawn: me.dawn || VS[C.s.verse.stage], level: me.level, hearts: me.hearts, dmg: me.dmg, sound: Music.sfx,
+      stakes: `Lose, and you lose ${pct(GT.loseCd)} of your ${CDC.name} and ${pct(GT.loseDawns)} of your ${G.currency}, and she rests for ${Math.round(GT.cooldown / 60)} minutes.` }).then(won => {
       inFight = false;
-      C.gateOver(won); save(); draw();
+      const r = C.gateOver(won); save(); draw();
       if (won) C.say(`You beat ${GT.name}! Stage up to ${VS[C.s.verse.stage + 1].name} when you're ready.`);
+      else if (r) popup(plain(`${GT.name} won`), `You lost ${fmt(r.cd)} ${CDC.name} and ${fmt(r.dawns)} ${G.currency}. She's resting now: you can fight her again in ${Math.round(GT.cooldown / 60)} minutes. Level up your Dawn for more hearts and damage.`, [["Okay", null, true]], GT.image);
     });
   }
+  function leftGate() {   // the page closed in the middle of the Dawnlander fight
+    if (!C.s.verse.gateTry) return;
+    const GT = G.dawnverse.gate, r = C.gateOver(false); save();
+    if (r) popup(plain(`${GT.name} won`), `You left in the middle of the fight, so it counts as a loss. You lost ${fmt(r.cd)} ${CDC.name} and ${fmt(r.dawns)} ${G.currency}, and she's resting for ${Math.round(GT.cooldown / 60)} minutes.`, [["Okay", null, true]], GT.image);
+  }
+  setTimeout(leftGate, 1600);
   function leftFight() {   // the page closed in the middle of the fight
     if (!C.s.verse.fight || !C.canFight()) return;
     C.soldierOver(false); save();
@@ -1318,7 +1366,7 @@ function startDawnClicker() {
   async function sendScore(name = me.name, force = false) {
     if (stopped) return;   // this tab stepped aside
     if (!lbOn || !name) return {};
-    const body = { token: me.token, name, level: C.s.level, dawns: Math.floor(C.s.points), banner: myBanner() }, key = JSON.stringify(body);
+    const body = { token: me.token, name, level: C.s.level, dawns: Math.floor(C.s.points), banner: myBanner(), profile: myProfile() }, key = JSON.stringify({ ...body, profile: { ...body.profile, sec: Math.round(Math.log10(1 + body.profile.sec)) } });
     if (!force && key === lastSent) return {};
     try {
       // Sent as plain text so the browser doesn't need to ask the server first.
@@ -1338,12 +1386,52 @@ function startDawnClicker() {
   }
   const drawBoardBtn = () => set($("boardBtn"), myRank && me.name ? `Leaderboard #${myRank}` : "Leaderboard");
 
+  // the stats your mini profile shows other players
+  function myProfile() {
+    const won = C.s.dawnos.won, who = won ? C.shownDawn() : C.form().now;
+    const gifs = C.s.look.owned.filter(id => COSMETICS.get(id)?.kind === "gif").length;
+    return { stage: won ? VS[C.s.verse.stage].name : C.form().now.name, clicking: who?.name || "Dawn", sec: Math.floor(C.rate.sec), force: C.armySize(),
+      collectors: G.army.servants.reduce((t, a) => t + C.dist(a), 0), items: C.s.look.owned.filter(id => !COSMETICS.get(id)?.free).length - gifs, gifs,
+      ...(C.s.look.equip.border && C.s.look.equip.border !== "border-none" ? { border: C.s.look.equip.border } : {}),
+      ...(won ? { dawnos: true } : {}), ...(C.beaten() ? { soldier: true } : {}) };
+  }
+  // a player's mini profile: tap their row on the leaderboard
+  const dawnPic = name => G.mydawns.dawns.find(x => x.name === name)?.image || G.forms.find(f => f.name === name)?.image || G.forms[0].image;
+  const ago = t => { const s = Math.max(0, Date.now() / 1000 - t); return s < 90 ? "just now" : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`; };
+  function showProfile(p, mine) {
+    const el = $("board"); el.querySelector(".profile")?.remove();
+    const pr = mine ? myProfile() : (p.profile || {}), bn = mine ? myBanner() : p.banner, lvl = Number(p.level).toLocaleString("en-US");
+    const stat = (label, value) => value == null ? "" : h("div", { class: "pstat" }, h("small", null, label), h("b", null, value));
+    const close = h("button", { type: "button", class: "pclose", "aria-label": "Close" }, "✕");
+    // the border from the shop goes around their Dawn picture too
+    const frame = COSMETICS.get(pr.border)?.kind === "border" && pr.border !== "border-none" ? ` borderart ${pr.border}` : "";
+    // when the player joined: from this row, or remembered from an earlier board where you were on it
+    let since = p.since;
+    try { if (mine && since) localStorage.setItem("dawn-clicker-since", since); if (mine && !since) since = Number(localStorage.getItem("dawn-clicker-since")) || 0; } catch {}
+    const joined = since ? `Playing since ${new Date(since * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}` : "";
+    const badges = [pr.dawnos ? h("span", { class: "pbadge dawnos" }, "Beat Dawnos") : "", pr.soldier ? h("span", { class: "pbadge soldier" }, "Beat Soldier Dawn") : ""].filter(Boolean);
+    const card = h("div", { class: "pcard", role: "dialog", "aria-label": `${p.name}'s profile` },
+      banner(COSMETICS.get(bn)?.kind === "banner" ? bn : "banner-none"), close,
+      h("div", { class: "phead" }, h("span", { class: "ppic" + frame }, photo({ image: dawnPic(pr.clicking), name: pr.clicking || "Dawn" })),
+        h("div", null, h("h3", null, raw(p.name)), h("span", { class: "prank" }, `#${p.rank}${mine ? " · You" : ""}`), h("span", { class: "plvl" }, h("small", null, "LVL"), lvl))),
+      badges.length ? h("div", { class: "pbadges" }, ...badges) : "",
+      h("div", { class: "pstats" },
+        stat(G.currency, fmt(p.dawns)), stat("Per Second", pr.sec != null ? fmt(pr.sec) : null), stat("Stage", pr.stage ? plain(pr.stage) : null), stat("Clicking As", pr.clicking ? plain(pr.clicking) : null),
+        stat(D.armyName, pr.force != null ? fmt(pr.force) : null), stat("Collectors", pr.collectors != null ? fmt(pr.collectors) : null),
+        stat("Store Items", pr.items != null ? fmt(pr.items) : null), stat("Chat GIFs", pr.gifs != null ? fmt(pr.gifs) : null)),
+      h("p", { class: "pfoot" }, plain([joined, !mine && p.seen ? `seen ${ago(p.seen)}` : ""].filter(Boolean).join(" · "))));
+    const wrap = h("div", { class: "profile", onclick: e => { if (e.target === wrap) wrap.remove(); } }, card);
+    close.onclick = () => wrap.remove();
+    el.append(wrap); close.focus();
+    Music.sfx("notice");
+  }
   const myBanner = () => C.s.dawnos.won && COSMETICS.get(C.s.look.equip.banner) ? C.s.look.equip.banner : "banner-none";
   // Each row: the player's banner behind it, with their level big and faded on the left
   function row(p, mine) {
     // your own row always shows the banner you have on right now
     const pick = mine ? myBanner() : p.banner, lvl = Number(p.level).toLocaleString("en-US"), bn = COSMETICS.get(pick)?.kind === "banner" ? pick : "banner-none";
-    return h("li", { class: `rank${mine ? " me" : ""}${p.rank <= 3 ? " top" + p.rank : ""}${bn !== "banner-none" ? " has-bn" : ""}` },
+    return h("li", { class: `rank${mine ? " me" : ""}${p.rank <= 3 ? " top" + p.rank : ""}${bn !== "banner-none" ? " has-bn" : ""}`, tabindex: "0", role: "button", "aria-label": `${p.name}'s profile`,
+      onclick: () => showProfile(p, mine), onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showProfile(p, mine); } } },
       banner(bn),
       h("span", { class: "place" }, `#${p.rank}`),
       h("span", { class: "who" }, h("b", null, raw(p.name)),

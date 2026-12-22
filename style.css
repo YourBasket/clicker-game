@@ -1485,3 +1485,90 @@ nav button { flex: 1 0 auto; white-space: nowrap; padding: 4px 10px; }
 /* the GIF picker: "More GIFs in the Store" gets its own full-width row under the GIFs (it used to sit on top of the last one) */
 .cgifs { grid-auto-rows: max-content; align-content: start; }   /* rows keep their full size and the picker scrolls instead of squeezing them */
 .cgifs .cmore { grid-column: 1 / -1; margin: 2px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+.dlintro .dlstakes { font-size: 13px; color: #ffb3a8; margin-top: -4px; }
+.stageup.gate[aria-disabled="true"] { opacity: .7; cursor: default; }
+
+/* ---------- the Dawn who beat Soldier Dawn: bubbly blue Compound D fills Dawn's pane while she's being clicked ---------- */
+.scene.serum { background: linear-gradient(180deg, #062a4d 0%, #0a4f8f 45%, #1286d6 78%, #3ad1ff 100%); }
+.scene.serum .sun, .scene.serum .hills, html[class*="bg-"] .scene.serum::before { display: none; }
+.serumfx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.serumfx[hidden] { display: none; }
+/* soft light rippling through the liquid */
+.serumfx::before { content: ""; position: absolute; inset: -40%; background: radial-gradient(ellipse at 30% 40%, #8ff0ff33, transparent 40%), radial-gradient(ellipse at 70% 60%, #5ad8ff2a, transparent 45%);
+  animation: serumglow 9s ease-in-out infinite alternate; }
+@keyframes serumglow { to { transform: translate(8%, -6%) rotate(8deg); } }
+/* waves of serum sloshing at the bottom */
+.serumfx .wave { position: absolute; left: -50%; width: 200%; height: 46%; bottom: -14%; border-radius: 45%; opacity: .55; }
+.serumfx .w1 { background: #2fb8ff; animation: serumwave 7s linear infinite; }
+.serumfx .w2 { background: #1a8fe6; bottom: -20%; opacity: .6; animation: serumwave 11s linear infinite reverse; }
+.serumfx .w3 { background: #7fe8ff; bottom: -26%; opacity: .25; animation: serumwave 15s linear infinite; }
+@keyframes serumwave { from { transform: translateX(0) rotate(0deg); } to { transform: translateX(-25%) rotate(360deg); } }
+/* bubbles rising and wobbling */
+.serumfx .bub { position: absolute; bottom: -30px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #ffffff 0 16%, #d9fbffaa 28%, #6ee7ff44 58%, #3ad1ff22 70%); box-shadow: inset 0 0 0 1.5px #e6fdffcc, 0 0 8px #8ff0ff66;
+  animation: serumbub var(--d) linear infinite; }
+@keyframes serumbub { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: .9; } 50% { transform: translate(var(--w), -55vh); } 100% { transform: translate(0, -110vh); opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .serumfx *, .serumfx::before { animation: none !important; } }
+/* light rippling through the serum */
+.serumfx .caustic { position: absolute; inset: -20%; opacity: .35; mix-blend-mode: screen;
+  background: repeating-radial-gradient(ellipse at 30% 20%, transparent 0 14px, #bff6ff55 16px, transparent 22px 44px),
+    repeating-radial-gradient(ellipse at 75% 65%, transparent 0 18px, #8ff0ff44 20px, transparent 27px 52px);
+  animation: serumcaustic 6s ease-in-out infinite alternate; }
+@keyframes serumcaustic { to { transform: translate(-6%, 4%) scale(1.08) rotate(4deg); opacity: .5; } }
+.serumfx .wave { height: 52%; }
+
+/* the boosted Dawn's card in the Dawn Force: the whole card is bubbly blue Compound D */
+.serumcard { position: relative; overflow: hidden; isolation: isolate; border-color: #6ee7ff !important;
+  background: linear-gradient(135deg, #073459, #0b5ea8 55%, #1a9be8) !important; box-shadow: 0 0 22px #3ad1ff55; color: #eafcff; }
+.serumcard > :not(.cardserum) { position: relative; z-index: 1; }
+.serumcard .fab, .serumcard .fearn, .serumcard .dist, .serumcard small, .serumcard p { color: #cdf6ff !important; }
+.serumcard .mbar { background: #ffffff26; }
+.cardserum { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.cardserum .caustic { position: absolute; inset: -30%; opacity: .3; mix-blend-mode: screen;
+  background: repeating-radial-gradient(ellipse at 30% 30%, transparent 0 10px, #bff6ff55 12px, transparent 17px 34px);
+  animation: serumcaustic 5s ease-in-out infinite alternate; }
+.cardserum .wave { position: absolute; left: -50%; width: 200%; height: 90%; bottom: -60%; border-radius: 45%; background: #3ad1ff; opacity: .35; animation: serumwave 8s linear infinite; }
+.cardserum .bub { position: absolute; bottom: -16px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #ffffff 0 16%, #d9fbffaa 28%, #6ee7ff44 58%, transparent 72%); box-shadow: inset 0 0 0 1px #e6fdffaa;
+  animation: cardbub var(--d) linear infinite; }
+@keyframes cardbub { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .9; } 50% { transform: translate(var(--w), -80px); } 100% { transform: translate(0, -170px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cardserum * { animation: none !important; } }
+
+/* ---------- a player's mini profile (tap their row on the leaderboard) ---------- */
+#board li.rank { cursor: pointer; transition: transform .12s, filter .12s; }
+#board li.rank:hover, #board li.rank:focus-visible { transform: translateY(-1px); filter: brightness(1.12); outline: none; }
+.profile { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: #05060acc; backdrop-filter: blur(3px); animation: pfade .2s ease-out; }
+@keyframes pfade { from { opacity: 0; } }
+.pcard { position: relative; width: min(360px, 100%); border-radius: 20px; overflow: hidden; background: var(--card); border: 1px solid var(--line); box-shadow: 0 24px 60px #000b; animation: ppop .3s cubic-bezier(.16,1,.3,1); }
+@keyframes ppop { from { transform: scale(.9) translateY(10px); opacity: 0; } }
+.pcard > .banner { position: absolute; left: 0; right: 0; top: 0; height: 104px; border-radius: 0; }
+.pcard { isolation: isolate; }   /* so the banner shows above the card's background */
+.pcard > .banner { -webkit-mask: linear-gradient(180deg, #000 45%, transparent); mask: linear-gradient(180deg, #000 45%, transparent); }
+.pclose { position: absolute; top: 10px; right: 10px; z-index: 2; width: 32px; height: 32px; border-radius: 50%; border: 0; background: #0008; color: #fff; font-size: 15px; cursor: pointer; }
+.phead { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 14px; padding: 46px 18px 8px; }
+.ppic { flex: none; width: 82px; height: 82px; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--accent), 0 8px 20px #0008; }
+.ppic img { width: 100%; height: 100%; object-fit: cover; }
+.ppic.borderart { position: relative; overflow: visible; }   /* shop border around the profile picture */
+.ppic.borderart > .photo, .ppic.borderart img { border-radius: inherit; width: 100%; height: 100%; overflow: hidden; }
+.ppic.borderart::after { padding: 6px !important; }
+.ppic.borderart[class*="border-"]:not(.border-silver):not(.border-gold):not(.border-rose):not(.border-mint):not(.border-rainbow) { box-shadow: 0 8px 20px #0008; }
+.phead h3 { margin: 0 0 4px; font-size: 22px; word-break: break-word; }
+.prank { display: inline-block; margin-right: 8px; font-weight: 800; color: var(--accent); }
+.plvl { display: inline-flex; align-items: baseline; gap: 4px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.plvl small { font-size: 10px; letter-spacing: .1em; color: var(--muted); }
+.pbadges { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 18px 0; position: relative; z-index: 1; }
+.pbadge { font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 99px; }
+.pbadge.dawnos { background: linear-gradient(90deg, #7c3aed, #c084fc); color: #fff; }
+.pbadge.soldier { background: linear-gradient(90deg, #b3260e, #ff8a3d); color: #fff; }
+.pstats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 18px; position: relative; z-index: 1; }
+.pstat { padding: 9px 11px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); min-width: 0; }
+.pstat small { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.pstat b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pfoot { margin: 0; padding: 0 18px 16px; font-size: 12px; color: var(--muted); text-align: center; position: relative; z-index: 1; }
+/* smaller rings on the little profile picture */
+.ppic.border-silver { box-shadow: 0 0 0 4px #d9dde3, 0 0 0 5px #8f96a3 !important; }
+.ppic.border-gold { box-shadow: 0 0 0 4px #f5c542, 0 0 0 5px #a87a12, 0 0 16px #f5c54266 !important; }
+.ppic.border-rose { box-shadow: 0 0 0 4px #ff9cc3, 0 0 0 5px #c2185b !important; }
+.ppic.border-mint { box-shadow: 0 0 0 4px #9ff5c9, 0 0 0 5px #2b9a66 !important; }
+.ppic.border-rainbow { box-shadow: 0 0 0 2px #ff4f7a, 0 0 0 3.5px #ffd23a, 0 0 0 5px #40c057, 0 0 0 6.5px #3ad1ff, 0 0 0 8px #9b6bff !important; }
+.ppic.borderart + div { margin-left: 4px; }
