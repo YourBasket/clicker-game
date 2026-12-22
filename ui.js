@@ -1819,7 +1819,7 @@ function startDawnClicker() {
   }
 
   /* ---------- new updates ----------
-     Every push to GitHub changes version.txt (the push steps write the time into it). The game checks it every minute;
+     Every push to GitHub changes version.txt (the push steps write the time into it). The game checks it every 15 seconds;
      when it changes, the game saves, stops, and asks the player to refresh so everyone plays the new version. */
   let version = null, updTimer = 0;
   async function checkUpdate() {
@@ -1839,6 +1839,6 @@ function startDawnClicker() {
     } catch { /* offline: try again later */ }
   }
   checkUpdate();
-  updTimer = setInterval(checkUpdate, 60000);
+  updTimer = setInterval(checkUpdate, 15000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
 }
