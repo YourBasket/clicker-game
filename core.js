@@ -68,6 +68,12 @@ const Core = (() => {
     n.badges = (Array.isArray(d.badges) ? d.badges : []).filter((id, i, a) => G.badges.some(b => b.id === id) && a.indexOf(id) === i);   // badges they've earned
     n.fixNote = d.fixNote === true;
     n.gifts = (Array.isArray(d.gifts) ? d.gifts : []).filter(id => MD.dawns.some(x => x.gift && x.id === id));   // gift Dawns from the developer
+    // THE ARCADE (after Dawnos): Dawn Tokens, the daily login streak, what you've done in the games, and the challenges you've claimed
+    const ad = d.arcade && typeof d.arcade === "object" ? d.arcade : {};
+    const counts = o => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, v]) => /^[a-z0-9_:]{1,32}$/i.test(k) && typeof v === "number" && Number.isFinite(v) && v > 0));
+    n.arcade = { tokens: Math.min(9999, Math.floor(num(ad.tokens))), day: typeof ad.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ad.day) ? ad.day : "",
+      streak: Math.floor(num(ad.streak)), days: Math.floor(num(ad.days)), stats: counts(ad.stats), claimed: (Array.isArray(ad.claimed) ? ad.claimed : []).filter((id, i, a) => typeof id === "string" && id.length < 40 && a.indexOf(id) === i),
+      earned: num(ad.earned) };
     n.davidNote = d.davidNote === true;   // the David alert (fix 6), and the David Dust it gave back
     n.davidBack = n.davidNote ? num(d.davidBack) : 0;
     n.refundNote = d.refundNote === true && !n.fixNote;   // the refund alert, for everyone else who got David Dust back

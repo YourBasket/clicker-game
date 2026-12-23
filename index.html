@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=253">
+  <link rel="stylesheet" href="style.css?v=270">
 </head>
 <body>
   <header class="top">
@@ -22,9 +22,10 @@
       <span class="evchip" id="evChip" hidden><b class="evcount"></b><small></small></span>
       <!-- David Dust (after Dawnos it's only for the Store, so it sits up here) -->
       <span class="dustchip" id="dustChip" hidden><i class="coinicon dustc" aria-hidden="true"></i><b id="dustAmt"></b><small>David Dust</small></span>
-      <!-- one bar for everything you open: Store and Locker (after Dawnos), Chat and the Leaderboard -->
+      <!-- one bar for everything you open: Arcade, Store and Locker (after Dawnos), Chat and the Leaderboard -->
       <div class="tgroup mainnav" role="group" aria-label="Menu">
         <div class="tsub" id="shopgroup" hidden>
+          <button class="small arcadebtn" id="arcadeBtn" type="button" aria-label="Arcade" title="Arcade" hidden><span>Arcade</span><i class="abadge" hidden></i></button>
           <button class="small shopbtn" id="storeBtn" type="button" aria-label="Store" title="Store" hidden><span>Store</span></button>
           <button class="small lockerbtn" id="lockerBtn" type="button" aria-label="Locker" title="Locker" hidden><span>Locker</span></button>
         </div>
@@ -103,19 +104,21 @@
   <dialog class="settings" id="settings" aria-label="Settings"></dialog>
   <dialog id="fight" aria-label="Fight"></dialog>
 
-  <script src="config.js?v=253"></script>
-  <script src="songs.js?v=253"></script>
-  <script src="cosmetics.js?v=253"></script>
-  <script src="core.js?v=253"></script>
-  <script src="icons.js?v=253"></script>
-  <script src="fight.js?v=253"></script>
-  <script src="music.js?v=253"></script>
-  <script src="dust.js?v=253"></script>
-  <script src="verse.js?v=253"></script>
-  <script src="soldier.js?v=253"></script>
-  <script src="dawnlander.js?v=253"></script>
-  <script src="poker.js?v=253"></script>
-  <script src="ui.js?v=253"></script>
-  <script src="chat.js?v=253"></script>
+  <script src="config.js?v=270"></script>
+  <script src="songs.js?v=270"></script>
+  <script src="cosmetics.js?v=270"></script>
+  <script src="core.js?v=270"></script>
+  <script src="icons.js?v=270"></script>
+  <script src="fight.js?v=270"></script>
+  <script src="music.js?v=270"></script>
+  <script src="dust.js?v=270"></script>
+  <script src="verse.js?v=270"></script>
+  <script src="soldier.js?v=270"></script>
+  <script src="dawnlander.js?v=270"></script>
+  <script src="poker.js?v=270"></script>
+  <script src="arcade-games.js?v=270"></script>
+  <script src="arcade.js?v=270"></script>
+  <script src="ui.js?v=270"></script>
+  <script src="chat.js?v=270"></script>
 </body>
 </html>

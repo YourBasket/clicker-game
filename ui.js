@@ -1396,6 +1396,7 @@ function startDawnClicker() {
     const y = $("view").getBoundingClientRect().top + scrollY - (document.querySelector(".top").offsetHeight + (document.querySelector("nav")?.offsetHeight || 0) + 20);
     scrollTo({ top: y, behavior: "smooth" });
   };
+  $("arcadeBtn").onclick = () => goTo("arcade");
   $("storeBtn").onclick = () => goTo("store");
   $("lockerBtn").onclick = () => goTo("locker");
   for (const id of Object.keys(G.tabs)) {
@@ -1407,7 +1408,7 @@ function startDawnClicker() {
     tab = id;
     const verse = C.s.dawnos.won;
     const [els, fn] = id === "army" ? (verse ? forceView() : army()) : id === "farm" ? farmView() : id === "road" ? roadView() : id === "balls" ? (verse ? compoundView() : roadView(true))
-      : id === "store" ? storeView() : id === "locker" ? lockerView() : upgrades(id);
+      : id === "store" ? storeView() : id === "locker" ? lockerView() : id === "arcade" ? Arcade.view() : upgrades(id);
     viewVerse = verse;
     $("view").replaceChildren(...els); $("view").scrollTop = 0; drawView = fn;
     draw();
@@ -1437,10 +1438,11 @@ function startDawnClicker() {
       nav[id].classList.toggle("locked", locked(id));
       nav[id].setAttribute("aria-pressed", id === tab);
     }
-    for (const [b2, id] of [["storeBtn", "store"], ["lockerBtn", "locker"]]) { $(b2).hidden = !C.s.dawnos.won; $(b2).setAttribute("aria-pressed", tab === id); }
+    for (const [b2, id] of [["arcadeBtn", "arcade"], ["storeBtn", "store"], ["lockerBtn", "locker"]]) { $(b2).hidden = !C.s.dawnos.won; $(b2).setAttribute("aria-pressed", tab === id); }
+    { const n = C.s.dawnos.won ? Arcade.badge() : 0, b = $("arcadeBtn").querySelector(".abadge"); b.hidden = !n; if (b.textContent !== String(n)) b.textContent = n; }   // daily tokens and challenges waiting
     $("shopgroup").hidden = !C.s.dawnos.won;
-    $("view").closest(".panel").classList.toggle("whole", tab === "store" || tab === "locker");   // Store and Locker: the whole pane scrolls together
-    if ((tab === "store" || tab === "locker") && !C.s.dawnos.won) return open("click");
+    $("view").closest(".panel").classList.toggle("whole", tab === "store" || tab === "locker" || tab === "arcade");   // Store, Locker and Arcade: the whole pane scrolls together
+    if ((tab === "store" || tab === "locker" || tab === "arcade") && !C.s.dawnos.won) return open("click");
     $("roadBtn").hidden = !roadOpen(); $("roadBtn").setAttribute("aria-pressed", tab === "road");
     if (tab === "road" && !roadOpen()) return open("click");
     const count = Object.values(nav).filter(b => !b.hidden).length;
@@ -1479,6 +1481,11 @@ function startDawnClicker() {
     ready: () => lbOn && C.s.dawnos.won, dust: () => C.s.product,
     take: n => { if (!(n > 0) || C.s.product < n) return false; C.s.product -= n; save(); draw(); return true; },
     give: n => { if (n > 0) { C.s.product += n; save(); draw(); } },
+  });
+  // the Arcade (arcade.js): Dawn Tokens, the daily login popup and the challenges
+  Arcade.init({
+    C, save, draw: () => draw(), say: t => C.say(t), sfx: n => Music.sfx(n), itemArt, lookChanged, openTab: () => goTo("arcade"),
+    busy: () => document.hidden || !!document.querySelector("dialog[open]") || !$("cine").hidden || !$("arena").hidden || C.fighting || document.body.classList.contains("pokeropen") || Dust.active || !!$("gauntletfx"),
   });
   let board = { players: [], total: 0 }, lbState = "loading", myRank = null, lastSent = "", editing = false, problem = "", lbTimer = 0;
 

@@ -218,7 +218,30 @@ const Music = (() => {
   }
   const timpani = (c, d, t, f, v) => { sweep(c, d, t, f, f * .7, 1.2, v); hiss(c, d, t, .15, v * .4, 900, 200); };
 
+  let flip = false, march = 0;   // the arcade's chomp and march sounds take turns
   const SFX = {
+    // ---- the arcade: short chiptune blips ----
+    "a-chomp"(c, d, t) { tone(c, d, flip = !flip ? 520 : 390, t, .06, "square", .05); return .15; },
+    "a-power"(c, d, t) { for (let k = 0; k < 6; k++) tone(c, d, 300 + k * 120, t + k * .04, .05, "square", .06); return .4; },
+    "a-ghost"(c, d, t) { sweep(c, d, t, 200, 1400, .3, .12, "square"); return .4; },
+    "a-die"(c, d, t) { sweep(c, d, t, 700, 80, .9, .14, "square"); return 1; },
+    "a-bonus"(c, d, t) { [659, 784, 988, 1319].forEach((f, k) => tone(c, d, f, t + k * .07, .12, "square", .07)); return .5; },
+    "a-level"(c, d, t) { [523, 659, 784, 1047, 784, 1047].forEach((f, k) => tone(c, d, f, t + k * .09, .14, "square", .07)); return .8; },
+    "a-shoot"(c, d, t) { sweep(c, d, t, 1300, 300, .12, .06, "square"); return .2; },
+    "a-boom"(c, d, t) { hiss(c, d, t, .22, .25, 2400, 200); return .3; },
+    "a-march"(c, d, t) { tone(c, d, [98, 87, 78, 73][march = (march + 1) % 4], t, .08, "square", .06); return .15; },
+    "a-ufo"(c, d, t) { for (let k = 0; k < 8; k++) tone(c, d, k % 2 ? 880 : 660, t + k * .07, .07, "triangle", .05); return .6; },
+    "a-catch"(c, d, t) { tone(c, d, 1180, t, .05, "triangle", .1); tone(c, d, 1760, t + .045, .07, "triangle", .08); return .2; },
+    "a-brick"(c, d, t) { tone(c, d, 660, t, .07, "square", .07); hiss(c, d, t, .08, .12, 3000, 800); return .2; },
+    "a-clink"(c, d, t) { tone(c, d, 990, t, .06, "triangle", .08); return .15; },
+    "a-wall"(c, d, t) { tone(c, d, 330, t, .04, "square", .04); return .1; },
+    "a-paddle"(c, d, t) { tone(c, d, 440, t, .06, "square", .06); return .15; },
+    "a-move"(c, d, t) { tone(c, d, 260, t, .025, "square", .025); return .08; },
+    "a-rotate"(c, d, t) { tone(c, d, 520, t, .035, "square", .035); return .08; },
+    "a-drop"(c, d, t) { tone(c, d, 140, t, .08, "square", .07); return .15; },
+    "a-line"(c, d, t) { [784, 988, 1175].forEach((f, k) => tone(c, d, f, t + k * .05, .1, "square", .07)); return .4; },
+    "a-tetris"(c, d, t) { [523, 659, 784, 1047, 1319, 1568].forEach((f, k) => tone(c, d, f, t + k * .06, .14, "square", .08)); return .8; },
+    "a-token"(c, d, t) { [988, 1319].forEach((f, k) => tone(c, d, f, t + k * .08, .16, "triangle", .12)); return .4; },
     // Dawn Poker: a card flicked onto the felt, a David Dust chip, a stack of chips
     card(c, d, t) { hiss(c, d, t, .09, .35, 5000, 1800, "bandpass"); return .2; },
     chip(c, d, t) { tone(c, d, 2900, t, .05, "triangle", .12); tone(c, d, 4100, t + .012, .04, "sine", .07); return .2; },
