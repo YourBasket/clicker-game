@@ -818,8 +818,8 @@ const ArcadeGames = (() => {
         if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N || hitSelf) { dying = 1.2; api.sfx("a-die"); sp.burst(...at(snake[0]), "#ffd23a", 30, 160); return; }
         snake.unshift(h);
         if (grow > 0) grow--; else snake.pop();
-        if (h.x === food.x && h.y === food.y) { eaten++; grow += 1; score += 10; api.dust(2); api.stat("sn_dust", 1); api.sfx("a-chomp"); food = free(); }
-        if (gold && h.x === gold.x && h.y === gold.y) { grow += 3; score += 50; api.dust(10, ...at(gold)); api.sfx("a-power"); sp.burst(...at(gold), "#ffb52e", 18); gold = null; }
+        if (h.x === food.x && h.y === food.y) { eaten++; grow += 1; score += 10; api.dust(1); api.stat("sn_dust", 1); api.sfx("a-chomp"); food = free(); }
+        if (gold && h.x === gold.x && h.y === gold.y) { grow += 3; score += 50; api.dust(4, ...at(gold)); api.sfx("a-power"); sp.burst(...at(gold), "#ffb52e", 18); gold = null; }
         api.stat("max:sn_len", snake.length);
       }
     }

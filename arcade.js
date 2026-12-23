@@ -36,8 +36,12 @@ const Arcade = (() => {
     return r;
   }
 
-  // ---------- David Dust: each speck you pick up is worth about a second of your David Dust (never less than 100K) ----------
+  // ---------- David Dust ----------
+  // daily and challenge rewards: counted in seconds of your David Dust (never less than 100K a second)
   const unit = () => Math.max(1e5, Math.round(C.productRate()));
+  // in the games, each speck is worth a fifth of a second of it (at least 20K), and less again in some games
+  const GAME_SHARE = { dawnman: 1, invaders: 1, dawnout: 1, dawntris: 1, snake: .3 };
+  const playUnit = id => Math.max(2e4, Math.round(C.productRate() * .2)) * (GAME_SHARE[id] ?? 1);
   function give(r) {
     const a = A();
     if (r.tokens) a.tokens = Math.min(9999, a.tokens + r.tokens);
@@ -146,7 +150,7 @@ const Arcade = (() => {
         c.btn.replaceChildren(a.tokens > 0 ? h("span", null, "Play") : h("span", null, "Need a Token"), h("i", { class: "dtoken" }), h("b", null, "1"));
         c.btn.classList.toggle("off", a.tokens < 1);
       }
-      body.querySelector(".arcvalue").replaceChildren(plain(`Right now each speck of David Dust you pick up is worth ${fmt(unit())} David Dust. It goes up as your David Dust per second does.`));
+      body.querySelector(".arcvalue").replaceChildren(plain(`Right now each speck of David Dust you pick up is worth about ${fmt(playUnit("dawnman"))} David Dust (less in Dawn Snake). It goes up as your David Dust per second does.`));
     }];
   }
   // the days on the 7-day track: claimed, today's, still to come
@@ -189,7 +193,7 @@ const Arcade = (() => {
   }
   function start(g) {
     if (run) stopLoop();
-    const unitNow = unit();
+    const unitNow = playUnit(g.id);
     run = { g, units: 0, dust: 0, unit: unitNow, paused: false, over: false, t: 0, last: performance.now(), saveT: 0, pops: [] };
     const api = {
       dust(units, x, y) {
