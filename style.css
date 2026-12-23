@@ -1814,7 +1814,6 @@ body.pokeropen { overflow: hidden; }
 .pback .pmark { width: 18px; height: 18px; border-radius: 5px; box-shadow: 0 0 0 2px #2a1450, 0 0 0 3px #f2b100; }
 .pback b { font-size: 9px; letter-spacing: 2px; color: #f2b100; font-weight: 900; }
 .pcard.small .pback .pmark { width: 12px; height: 12px; } .pcard.small .pback b { display: none; }
-.pcard.deal { animation: pkrdeal .38s cubic-bezier(.2, .8, .3, 1); }
 @keyframes pkrdeal { from { transform: translateY(-40px) rotate(-8deg) scale(.7); opacity: 0; } }
 
 /* David Dust chips: a coloured chip with white edge marks, a ring, and the orange David Dust mark in the middle */
@@ -1839,3 +1838,119 @@ body.pokeropen { overflow: hidden; }
 .pkrstack { display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; }
 .pkrstack .dchip { width: 15px; height: 15px; }
 .pkrstack .dchip::before { inset: 3px; } .pkrstack .dchip::after { width: 6px; height: 5px; }
+
+/* Dawn Poker: How to Play */
+.pkrhelpbtn { margin-left: auto; padding: 7px 14px; border-radius: 999px; border: 1px solid #c9a15a; background: #135c37; color: #fff4d6; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.pkrhelpbtn:hover { background: #1d7a4a; }
+.pkrhelpbtn + .pkrclose { margin-left: 0; }
+.pkrguide { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: #000b; padding: 24px; animation: pgfade .2s ease; }
+@keyframes pgfade { from { opacity: 0; } }
+.pgbox { width: min(980px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 0, #1a5a3b, #0d2a1e 60%, #0b1712); border: 1px solid #c9a15a88; box-shadow: 0 30px 80px #000c, inset 0 0 0 3px #5a331766; }
+.pghead { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid #ffffff1a; background: #0006; }
+.pghead h2 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+.pghead .pkrclose { margin-left: auto; }
+.pgbody { overflow-y: auto; padding: 8px 24px 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.pgsec { padding: 14px 0; border-bottom: 1px solid #ffffff12; min-width: 0; }
+.pgsec:nth-child(1), .pgsec:nth-child(4), .pgsec:nth-child(8) { grid-column: 1 / -1; }
+.pgsec h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: 1.4px; text-transform: uppercase; color: #ffd96b; }
+.pgsec p { margin: 0 0 8px; line-height: 1.5; color: #e9e3d6; }
+.pgsec ul, .pgsec ol { margin: 0; padding-left: 20px; line-height: 1.55; color: #e9e3d6; }
+.pgsec li { margin: 3px 0; }
+.pgnote { font-size: 14px; color: #cfc8b8 !important; }
+.pgtables { display: grid; gap: 8px; }
+.pgtable { display: grid; grid-template-columns: 1.3fr 1fr 1.4fr; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 10px; background: #0005; border: 1px solid #ffffff14; font-size: 14px; }
+.pgtable b { color: #fff4d6; }
+.pgsteps { list-style: none; padding: 0 !important; counter-reset: st; }
+.pgsteps li { counter-increment: st; display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; margin: 0 0 9px !important; }
+.pgsteps li::before { content: counter(st); grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #ffd96b; color: #1c1530; font-weight: 900; font-size: 13px; }
+.pgsteps b { color: #fff4d6; } .pgsteps span { font-size: 14px; color: #d8d1c2; }
+.pghands { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+.pghand { display: grid; grid-template-columns: 22px auto 1fr; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 12px; background: #0004; border: 1px solid #ffffff10; }
+.pgrank { font-weight: 900; color: #ffd96b; text-align: center; }
+.pgcards { display: flex; gap: 3px; }
+.pgcards .pcard { animation: none; }
+.pgtext { display: grid; gap: 2px; min-width: 0; } .pgtext b { color: #fff4d6; } .pgtext span { font-size: 13px; color: #cfc8b8; line-height: 1.35; }
+.pgmoves { display: grid; gap: 8px; } .pgmoves div { display: grid; grid-template-columns: 100px 1fr; gap: 10px; font-size: 14px; }
+.pgmoves b { color: #fff4d6; } .pgmoves span { color: #d8d1c2; line-height: 1.4; }
+.pgfaces { display: flex; gap: 14px; flex-wrap: wrap; } .pgfaces div { display: grid; justify-items: center; gap: 3px; }
+.pgfaces .pcard { animation: none; } .pgfaces b { font-size: 13px; color: #fff4d6; } .pgfaces span { font-size: 12px; color: #bdb5a4; }
+.pgchips { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; } .pgchips div { display: grid; justify-items: center; gap: 6px; }
+.pgchips b { font-size: 13px; color: #fff4d6; }
+.pkrghost { position: fixed !important; z-index: 40; pointer-events: none; margin: 0 !important; transform: translate(-50%, -50%) !important; right: auto !important; bottom: auto !important; }
+.pkrfloat { position: fixed; z-index: 45; pointer-events: none; transform: translate(-50%, -50%); font-weight: 900; font-size: 18px; white-space: nowrap;
+  text-shadow: 0 2px 6px #000, 0 0 2px #000; animation: pkrfloat 2.2s cubic-bezier(.2,.8,.3,1) both; }
+.pkrfloat.gain { color: #7dffa8; } .pkrfloat.loss { color: #ff8a7a; } .pkrfloat.big { font-size: 26px; }
+@keyframes pkrfloat { 0% { opacity: 0; translate: 0 10px; scale: .6; } 15% { opacity: 1; translate: 0 0; scale: 1.15; } 25% { scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; translate: 0 -46px; } }
+.pkrboard { perspective: 700px; }
+
+/* ---------- Dawn Poker: nicer table ---------- */
+.pkrfelt { background: radial-gradient(ellipse at 50% 40%, #35b071, #1d7d4b 42%, #0f5531 78%, #0a3f24 100%); }
+.pkrfelt::before { content: ""; position: absolute; inset: 9% 7%; border-radius: 999px; border: 2px solid #f5d27a26; pointer-events: none; }
+.pkrlogo { top: 23%; font-size: 17px; letter-spacing: 3px; color: #ffffff30; }
+.pkrlogo .pmark { width: 20px; height: 20px; }
+.pkrrail { background: linear-gradient(160deg, #7a4520, #3a1d0b 50%, #6a3818); box-shadow: 0 30px 70px #000d, inset 0 2px 3px #ffffff38, inset 0 -4px 8px #000a, 0 0 0 2px #1a0c04; }
+.pkrpot { padding: 4px 14px 4px 6px; border-radius: 999px; background: #0005; }
+.pkrpot:empty { display: none; }
+/* seat plates: a badge with the player's first letter, their name and chips, and what they just did */
+.pkrplate { display: flex; align-items: center; gap: 10px; min-width: 168px; padding: 8px 14px 8px 8px; text-align: left; border-radius: 16px;
+  background: linear-gradient(#241c30, #120d18); border: 1px solid #ffffff26; box-shadow: 0 8px 20px #000b, inset 0 1px 0 #ffffff14; }
+.pkravatar { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 17px; color: #fff;
+  background: radial-gradient(circle at 35% 30%, hsl(var(--h) 75% 62%), hsl(var(--h) 65% 32%)); box-shadow: 0 0 0 2px #0008, 0 0 0 3px hsl(var(--h) 70% 55% / .6); text-shadow: 0 1px 2px #0008; }
+.pkrwho { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pkrwho b { font-size: 14px; max-width: 120px; }
+.pkrstack { justify-content: flex-start !important; }
+.pkrtag { position: absolute; top: -11px; right: 10px; padding: 2px 9px; border-radius: 999px; font-size: 10.5px !important; font-weight: 800; letter-spacing: .6px;
+  text-transform: uppercase; min-height: 0 !important; color: #fff !important; background: #4a4258; box-shadow: 0 2px 6px #0009; animation: pkrtag .3s ease-out; }
+@keyframes pkrtag { from { transform: translateY(5px) scale(.8); opacity: 0; } }
+.pkrtag.raise { background: linear-gradient(#f5c84a, #c98a10); color: #241600 !important; }
+.pkrtag.call { background: #2f9a5e; } .pkrtag.check { background: #3a6fc4; } .pkrtag.fold { background: #5b5566; color: #ddd !important; }
+.pkrtag.allin { background: linear-gradient(#ff5d5d, #b81d2e); } .pkrtag.blind { background: #6a45c2; } .pkrtag.away { background: #333; color: #aaa !important; }
+.pkrseat.turn .pkrplate { border-color: #ffd96b; box-shadow: 0 0 0 2px #ffd96b, 0 0 30px #ffd96b77; animation: pkrturn 1.6s ease-in-out infinite; }
+@keyframes pkrturn { 50% { box-shadow: 0 0 0 2px #ffd96b, 0 0 42px #ffd96baa; } }
+.pkrseat.won .pkrplate { border-color: #ffd96b; background: linear-gradient(#4a3a12, #1d1608); box-shadow: 0 0 0 2px #ffd96b, 0 0 36px #ffd96b88; }
+.pkrseat.won .pkravatar::after { content: "👑"; position: absolute; transform: translate(14px, -20px) rotate(18deg); font-size: 16px; }
+.pkravatar { position: relative; }
+.pkrring { height: 5px; }
+.pkrseat.me .pkrplate { border-color: #ffd96baa; }
+/* the name of your best hand, by your cards */
+.pkrwhat { order: -1; margin-bottom: 4px; padding: 3px 12px; border-radius: 999px; background: #000b; border: 1px solid #ffd96b66; color: #ffe39a; font-size: 12.5px; font-weight: 800; white-space: nowrap; animation: pkrtag .3s ease-out; }
+.pkrseat.s0 .pkrwhat { order: -2; }
+.pkrdealer { background: radial-gradient(circle, #fff 55%, #e9e1cf 56%); border: 2px solid #c9a15a; color: #3a2a00; }
+/* the log */
+.pkrlog { gap: 0; padding: 12px 10px; }
+.pkrlog b { padding: 0 6px 8px; border-bottom: 1px solid #ffffff14; margin-bottom: 6px; letter-spacing: 1px; text-transform: uppercase; font-size: 12px; color: #ffd96b; }
+.pkrlog span { padding: 4px 6px; border-radius: 7px; line-height: 1.35; }
+.pkrlog span.new { background: #ffffff10; color: #fff; animation: pkrtag .35s ease-out; }
+.pkrlog span.win { color: #ffe39a; font-weight: 700; }
+.pkrlog span.hand { margin-bottom: 6px; color: #8f86a0; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid #ffffff10; border-radius: 0; }
+.pkrlog span.mine { color: #bfe9ff; }
+/* the controls */
+.pkrbar.turnbar { border-color: #ffd96b66; box-shadow: 0 0 30px #ffd96b22, inset 0 0 0 1px #ffd96b22; animation: pkrtag .3s ease-out; }
+.pkryour { font-weight: 900; color: #ffd96b; letter-spacing: 1px; text-transform: uppercase; font-size: 13px; margin-right: 6px; }
+.pkrfold, .pkrcall, .pkrraise { transition: transform .1s, filter .15s; box-shadow: 0 3px 0 #0007; }
+.pkrfold:active, .pkrcall:active, .pkrraise:active { transform: translateY(2px); box-shadow: 0 1px 0 #0007; }
+.pkrhint { display: inline-flex; align-items: center; gap: 2px; }
+.pkrdots { display: inline-flex; gap: 3px; margin-left: 6px; }
+.pkrdots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .3; animation: pkrdot 1.2s infinite; }
+.pkrdots i:nth-child(2) { animation-delay: .2s; } .pkrdots i:nth-child(3) { animation-delay: .4s; }
+@keyframes pkrdot { 30% { opacity: 1; transform: translateY(-3px); } }
+/* empty seats */
+.pkrsit { border-style: dashed; background: #0007; transition: transform .15s, background .15s; }
+.pkrsit:hover { transform: scale(1.05); background: #2b2210; border-style: solid; }
+/* lobby tables */
+.pkrtable { position: relative; overflow: hidden; }
+.pkrtable::after { content: ""; position: absolute; right: -18px; bottom: -18px; width: 90px; height: 90px; border-radius: 50%; opacity: .2;
+  background: repeating-conic-gradient(from 8deg, #fff 0 18deg, #e8590c 18deg 60deg); box-shadow: inset 0 0 0 18px #e8590c; }
+.pkrtable:nth-child(2)::after { background: repeating-conic-gradient(from 8deg, #fff 0 18deg, #7a3df0 18deg 60deg); box-shadow: inset 0 0 0 18px #7a3df0; }
+.pkrtable:nth-child(3)::after { background: repeating-conic-gradient(from 8deg, #ff7be0 0 18deg, #3b1c78 18deg 60deg); box-shadow: inset 0 0 0 18px #3b1c78; }
+.pkrtable:hover { box-shadow: 0 16px 40px #000a, inset 0 0 0 6px #5a3317, inset 0 0 0 8px #ffd96b88; }
+/* buy-in box */
+.pkrbuybox { background: linear-gradient(#251a31, #150f1c); border-color: #ffd96b44; }
+.pkrbuybox .pkrslide b { font-size: 18px; }
+/* reference fixes */
+.pgsec ul { list-style: disc; } .pgsec ul li::marker { color: #ffd96b; }
+.pgtable { grid-template-columns: 1.1fr 1.3fr 1fr; }
+.pkrfloat { padding: 2px 10px; border-radius: 999px; background: #000a; }
+/* poker cards share the "pcard" name with leaderboard profile cards: keep the profile's pop-in and border off them */
+.pkr .pcard { animation: none; border: 0; isolation: auto; }

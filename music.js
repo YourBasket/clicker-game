@@ -219,6 +219,10 @@ const Music = (() => {
   const timpani = (c, d, t, f, v) => { sweep(c, d, t, f, f * .7, 1.2, v); hiss(c, d, t, .15, v * .4, 900, 200); };
 
   const SFX = {
+    // Dawn Poker: a card flicked onto the felt, a David Dust chip, a stack of chips
+    card(c, d, t) { hiss(c, d, t, .09, .35, 5000, 1800, "bandpass"); return .2; },
+    chip(c, d, t) { tone(c, d, 2900, t, .05, "triangle", .12); tone(c, d, 4100, t + .012, .04, "sine", .07); return .2; },
+    chips(c, d, t, n = 6) { for (let k = 0; k < n; k++) { const at = t + k * .045 + Math.random() * .02; tone(c, d, 2500 + Math.random() * 1600, at, .045, "triangle", .09); } return .6; },
     // Dawnos arrives: thunder, a deep boom and a low, ominous chord
     arrive(c, d, t) { hiss(c, d, t, 1.8, .7, 3000, 120); sweep(c, d, t + .05, 90, 28, 1.6, .9);
       for (const f of [73.4, 87.3, 110, 138.6]) sweep(c, d, t + .3, f, f * .98, 2.4, .07, "sawtooth"); return 2.8; },

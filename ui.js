@@ -1475,7 +1475,7 @@ function startDawnClicker() {
   saveMe();
   // Dawn Poker (poker.js): it needs your leaderboard name, the Pi, and your David Dust
   if (typeof DawnPoker !== "undefined") DawnPoker.init({
-    token: () => me.token, name: () => me.name, url: LB?.url, fmt, say: t => C.say(t), sfx: n => Music.sfx(n),
+    token: () => me.token, name: () => me.name, url: LB?.url, fmt, say: t => C.say(t), sfx: (n, a) => Music.sfx(n, a),
     ready: () => lbOn && C.s.dawnos.won, dust: () => C.s.product,
     take: n => { if (!(n > 0) || C.s.product < n) return false; C.s.product -= n; save(); draw(); return true; },
     give: n => { if (n > 0) { C.s.product += n; save(); draw(); } },
