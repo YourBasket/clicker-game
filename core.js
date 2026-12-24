@@ -650,7 +650,7 @@ const Core = (() => {
   function verseUp() {
     if (!verseReady()) return false;
     const got = verseGives();
-    if (s.capAt) s.legacy = s.level;   // players who were past Verse 1's cap before this update: that level is their Legacy Level
+    if (s.capAt || s.level > VU.cap) s.legacy = s.level;   // players who were past Verse 1's cap before this update: that level is their Legacy Level
     s.lvHist = [...(s.lvHist || []), s.level];   // the level Verse 1 ended at counts toward the Cumulative Level
     s.product = safe(s.product + got.dust, s.product);
     s.vn = 2; s.v2 = { stage: 0, energy: got.energy, charges: {}, intro: false, craft: clean({ vn: 2, dawnos: { won: true }, evolved: true, temu: "beaten" }).v2.craft };

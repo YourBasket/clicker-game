@@ -32,12 +32,14 @@
   const list = h("ol", { class: "cmsgs", "aria-live": "polite" });
   const empty = h("p", { class: "cempty" }, plain("No messages yet. Say hi!"));
   const onlineEl = h("small");
-  const head = h("header", { class: "chead" }, h("i", { class: "cdot" }), h("b", null, "Global Chat"), onlineEl,
+  const head = h("header", { class: "chead" },
+    h("div", { class: "ctitle" }, h("h2", null, "Global Chat"), h("small", { class: "conline" }, h("i", { class: "cdot" }), onlineEl)),
     h("button", { class: "cx", type: "button", "aria-label": "Close chat", onclick: () => toggle(false) }, "×"));
   const err = h("p", { class: "cerr", role: "alert", hidden: true });
   const input = h("input", { class: "cin", maxlength: 200, placeholder: "Say something…", "aria-label": "Message", autocomplete: "off" });
   const gifBtn = h("button", { class: "cbtn", type: "button", "aria-label": "Send a Dawn GIF", title: "Dawn GIFs", "aria-expanded": "false" }, "GIF");
-  const sendBtn = h("button", { class: "csend", type: "submit" }, "Send");
+  const sendBtn = h("button", { class: "csend", type: "submit", "aria-label": "Send" });
+  sendBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-6 16-2-7z"/></svg>';
   const gifs = h("div", { class: "cgifs", role: "listbox", "aria-label": "Dawn GIFs", hidden: true });
   function fillGifs() {
     const have = mine();
@@ -88,14 +90,44 @@
 
   /* ---------- messages ---------- */
   const ago = t => { const s = Date.now() / 1000 - t; return s < 60 ? "now" : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`; };
+  // each player gets a colored circle with their first letter (the same color every time)
+  const AV = ["#ffd77a", "#7fe0ff", "#ff9ab8", "#b89bff", "#8ef0b4", "#ffb38a", "#9ab8ff", "#f5a3ff"];
+  const avColor = n => { let x = 0; for (const c of n.toLowerCase()) x = (x * 31 + c.charCodeAt(0)) >>> 0; return AV[x % AV.length]; };
+  const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const dayOf = t => new Date(t * 1000).toDateString();
+  const dayName = t => { const d = dayOf(t), now = new Date(); if (d === now.toDateString()) return "TODAY"; now.setDate(now.getDate() - 1); return d === now.toDateString() ? "YESTERDAY" : new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric" }).toUpperCase(); };
+  let lastDay = "";
+  // a player's picture is the Dawn they're clicking right now (the letter of their name until we know which)
+  const dawnOf = {};
+  function avatar(name, dawn) {
+    if (dawn) dawnOf[name.toLowerCase()] = dawn;
+    const el = h("span", { class: "cav", "data-name": name.toLowerCase(), style: `background:${avColor(name)}`, "aria-hidden": "true" });
+    paintAv(el, name);
+    return el;
+  }
+  function paintAv(el, name) {
+    const d = dawnOf[name.toLowerCase()], src = d && DawnPlayer.dawnPic(d);
+    if (src) { if (el.dataset.src !== src) { el.dataset.src = src; el.replaceChildren(h("img", { src, alt: "", loading: "lazy" })); el.classList.add("pic"); } }
+    else if (!el.firstChild) el.append(document.createTextNode((name.trim()[0] || "?").toUpperCase()));
+  }
+  // when someone switches Dawns, their picture changes on their older messages too
+  function repaint(dawns) {
+    const me = (DawnPlayer.me().name || "").toLowerCase();
+    if (me) dawns = { ...dawns, [me]: DawnPlayer.myDawn() };
+    for (const [n, d] of Object.entries(dawns || {})) { if (!d || dawnOf[n.toLowerCase()] === d) continue; dawnOf[n.toLowerCase()] = d; for (const el of list.querySelectorAll(`.cav[data-name="${CSS.escape(n.toLowerCase())}"]`)) paintAv(el, n); }
+  }
   function item(m) {
     const mine = m.name.toLowerCase() === (DawnPlayer.me().name || "").toLowerCase();
-    const li = h("li", { class: mine ? "mine" : null });
-    li.append(h("time", { "data-t": m.t }, ago(m.t)), h("b", null, document.createTextNode(m.name)));
-    if (m.text) li.append(h("span", null, document.createTextNode(m.text)));
-    else if (m.gif && gifName[m.gif]) li.append(h("img", { class: "cimg gif", src: `images/gifs/${m.gif}.gif`, alt: gifName[m.gif], loading: "lazy" }));
-    else if (m.img) li.append(h("i", { class: "cgone" }, "Picture removed"));   // players' own pictures aren't shown any more
+    let body;
+    if (m.text) body = h("div", { class: "cbub" }, document.createTextNode(m.text));
+    else if (m.gif && gifName[m.gif]) body = h("img", { class: "cimg gif", src: `images/gifs/${m.gif}.gif`, alt: gifName[m.gif], loading: "lazy" });
+    else if (m.img) body = h("i", { class: "cgone" }, "Picture removed");   // players' own pictures aren't shown any more
     else return null;
+    const li = h("li", { class: "cmsg" + (mine ? " mine" : "") },
+      avatar(m.name, mine ? DawnPlayer.myDawn() : m.dawn),
+      h("div", { class: "cwrap" }, h("div", { class: "cwho" }, h("b", null, document.createTextNode(m.name)), document.createTextNode(" · "), h("time", { "data-t": m.t }, clock(m.t))), body));
+    const day = dayOf(m.t);
+    if (day !== lastDay) { lastDay = day; return [h("li", { class: "cday" }, dayName(m.t)), li]; }
     return li;
   }
   async function poll() {
@@ -104,13 +136,15 @@
       if (!r.ok) throw 0;
       const d = await r.json();
       offline = false; online = d.online;
+      repaint(d.dawns);
       const near = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
       let added = 0;
       for (const m of d.messages) {
         if (m.id <= lastId) continue;
         lastId = m.id;
-        const li = item(m); if (!li) continue;
-        list.append(li); added++;
+        let li = item(m); if (!li) continue;
+        if (Array.isArray(li)) { list.append(...li); li = li[1]; } else list.append(li);
+        added++;
         if (!first && !open && !li.classList.contains("mine")) unread++;
       }
       while (list.children.length > 150) list.firstChild.remove();
@@ -120,9 +154,9 @@
     empty.hidden = !!list.children.length;
     if (offline && !list.children.length) empty.textContent = "The chat is offline right now.";
     else empty.textContent = "No messages yet. Say hi!";
-    onlineEl.textContent = offline ? "offline" : `${online} online`;
+    onlineEl.textContent = offline ? "Offline" : `${online} Playing Now`;
     col.classList.toggle("off", offline);
-    for (const t of list.querySelectorAll("time")) t.textContent = ago(+t.dataset.t);
+    // (message times are clock times now, so they don't need updating)
     drawBadge();
   }
   function restart() { clearTimeout(timer); const loop = async () => { await poll(); timer = setTimeout(loop, open && !document.hidden ? 2000 : 10000); }; timer = setTimeout(loop, 50); }

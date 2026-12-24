@@ -1055,6 +1055,7 @@ function startDawnClicker() {
     card.hidden = !C.verseOpen();
     if (card.hidden) return;
     const goals = C.verseGoals(), ready = C.verseReady();
+    if (ready && typeof Dawnverse !== "undefined") Dawnverse.warm();   // the Verse-Up's soundtrack gets made ahead, so it starts right away
     const k = goals.map(g => Math.floor(Math.min(1, g.have / g.need) * 200)).join() + ready;
     if (k === breakKey && card.firstChild) return;
     breakKey = k;
@@ -1071,7 +1072,7 @@ function startDawnClicker() {
     Music.sfx("notice"); save();
     popup(plain(VU.readyTitle), VU.readyText, [["Later"], ["Go to Compound D", () => goTo("balls"), true]], VS[VS.length - 1].image);
   }, 300);
-  // the Verse-Up button: what comes with it, then Verse 2
+  // the Verse-Up button: what comes with it, then the event (cracking from the button) and Verse 2
   function askVerseUp(btn) {
     if (!C.verseReady()) return C.say("Reach all three goals to Verse-Up");
     const got = C.verseGives();
@@ -1080,16 +1081,21 @@ function startDawnClicker() {
     popup(plain(VU.askTitle), "", [["Not yet"], ["Move On", () => doVerseUp(btn), true]], G.verse2.placeholder);
     $("ask").querySelector(".row").before(h("div", { class: "vask" }, h("p", null, plain(VU.askText)), list, sums));
   }
+  // players who were past Verse 1's max level: that level stays on their profile as their Legacy Level
+  function legacyNote() {
+    if (!C.s.legacy) return;
+    setTimeout(() => { Music.sfx("slot", 3); popup("Your Legacy Level", `You were level ${C.s.legacy.toLocaleString("en-US")} in Verse 1, past its max level of ${VU.need.level.toLocaleString("en-US")}. That level is now your Legacy Level, and it shows on your leaderboard profile for everyone to see.`, [["Awesome!", null, true]], G.verse2.placeholder); }, 350);
+  }
   function doVerseUp(btn) {
     const r = btn.isConnected ? btn.getBoundingClientRect() : null, from = r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
     if (!C.verseUp()) return;
     holdDraw = true; save(); sendScore(me.name, true);
-    // (for now the Verse-Up happens straight away; the event will play here again in a later update)
-    const ready = new Promise(ok => { Music.sfx("charge"); const f = h("div", { class: "vflash", "aria-hidden": "true" }); document.body.append(f); setTimeout(() => { ok(); setTimeout(() => f.remove(), 900); }, 700); });
+    // the event plays, cracking out of the button they pressed; going into the light takes them into the next verse
+    const ready = typeof Dawnverse !== "undefined" ? Dawnverse.verseUp(from, () => { holdDraw = false; shown = -2; open("click"); }) : Promise.resolve();
     ready.then(() => {
       holdDraw = false; shown = -2; open("click"); Music.release(3);
       C.s.v2.intro = true; save();
-      setTimeout(() => { Music.sfx("notice"); popup(plain(G.verse2.title), G.verse2.message, [["Let's Go", null, true]], G.verse2.placeholder); }, 400);
+      setTimeout(() => { Music.sfx("notice"); popup(plain(G.verse2.title), G.verse2.message, [["Let's Go", legacyNote, true]], G.verse2.placeholder); }, 400);
     });
   }
 
@@ -1919,7 +1925,18 @@ function startDawnClicker() {
   // gifts from the developer, given by leaderboard name: checked when the game loads and when a name is set.
   // (If another popup is up, the gift waits until it's closed.)
   function checkGifts() {
-    const g = (G.gifts || []).find(g => me.name && me.name.toLowerCase() === g.to.toLowerCase() && !C.s.gifts.includes(g.dawn));
+    // store items from the developer (like the Developer banner): given, equipped, and shown once
+    const lk = (G.gifts || []).find(g => g.look && me.name && me.name.toLowerCase() === g.to.toLowerCase() && !C.s.look.owned.includes(g.look));
+    if (lk) {
+      if ($("ask").open || boardEl.open) return setTimeout(checkGifts, 800);
+      const c = COSMETICS.get(lk.look); if (!c) return;
+      C.s.look.owned.push(lk.look); C.equip(lk.look); save(); lookChanged(c);
+      popup(plain(lk.title), lk.text, [["Awesome!", null, true]]);
+      $("ask").querySelector("h2").after(h("span", { class: "bnart cbn devbn" }, banner(lk.look)));
+      Music.sfx("slot", 3);
+      return setTimeout(checkGifts, 1500);
+    }
+    const g = (G.gifts || []).find(g => g.dawn && me.name && me.name.toLowerCase() === g.to.toLowerCase() && !C.s.gifts.includes(g.dawn));
     if (!g) return;
     if ($("ask").open || boardEl.open) return setTimeout(checkGifts, 800);
     if (!C.giveGift(g.dawn)) return;
@@ -2037,12 +2054,12 @@ function startDawnClicker() {
       banner(COSMETICS.get(bn)?.kind === "banner" ? bn : "banner-none"), close,
       h("div", { class: "phead" }, h("span", { class: "ppic" + frame }, photo({ image: dawnPic(pr.clicking), name: pr.clicking || "Dawn" })),
         h("div", null, h("h3", null, raw(p.name)), h("span", { class: "prank" }, `#${p.rank}${mine ? " · You" : ""}`),
-          pr.verse ? h("span", { class: "pverse" }, `Verse ${Math.floor(pr.verse)}`) : "", h("span", { class: "plvl" }, h("small", null, "LVL"), lvl))),
+          pr.verse >= 2 ? h("span", { class: "pverse" }, `Verse ${Math.floor(pr.verse)}`) : "", h("span", { class: "plvl" }, h("small", null, "LVL"), lvl))),
       pr.legacy ? h("div", { class: "plegacy" }, h("small", null, "Legacy Level"), h("b", null, Number(pr.legacy).toLocaleString("en-US"))) : "",
       h("div", { class: "pbadgebox" }, h("h4", null, "Badges"),
         coins.length ? h("div", { class: "pcoins", role: "list", "aria-label": "Badges" }, ...coins) : h("p", { class: "pnone" }, "No badges yet")),
       h("div", { class: "pstats" },
-        stat("Verse", pr.verse ? `Verse ${Math.floor(pr.verse)}` : null), stat(G.currency, fmt(p.dawns)), stat("Per Second", pr.sec != null ? fmt(pr.sec) : null), stat("Phase", pr.stage ? plain(pr.stage) : null), stat("Clicking As", pr.clicking ? plain(pr.clicking) : null),
+        stat(G.currency, fmt(p.dawns)), stat("Per Second", pr.sec != null ? fmt(pr.sec) : null), stat("Phase", pr.stage ? plain(pr.stage) : null), stat("Clicking As", pr.clicking ? plain(pr.clicking) : null),
         stat(D.armyName, pr.force != null ? fmt(pr.force) : null), stat("Collectors", pr.collectors != null ? fmt(pr.collectors) : null),
         stat("Store Items", pr.items != null ? fmt(pr.items) : null), stat("Chat GIFs", pr.gifs != null ? fmt(pr.gifs) : null)),
       h("p", { class: "pfoot" }, plain([joined, !mine && p.seen ? `seen ${ago(p.seen)}` : ""].filter(Boolean).join(" · "))));
@@ -2051,7 +2068,7 @@ function startDawnClicker() {
     el.append(wrap); close.focus();
     Music.sfx("notice");
   }
-  const myBanner = () => C.s.dawnos.won && COSMETICS.get(C.s.look.equip.banner) ? C.s.look.equip.banner : "banner-none";
+  const myBanner = () => (C.s.dawnos.won || C.s.look.equip.banner === "banner-dev") && COSMETICS.get(C.s.look.equip.banner) ? C.s.look.equip.banner : "banner-none";
   // Each row: the player's banner behind it, with their level big and faded on the left
   function row(p, mine) {
     // your own row always shows the banner you have on right now
@@ -2092,8 +2109,7 @@ function startDawnClicker() {
         h("small", null, plain("Your name is public, so use a nickname.")));
     } else {
       you = h("div", { class: "you" },
-        h("span", null, "Playing as ", h("b", null, raw(me.name)), myRank ? ` · #${myRank}` : ""),
-        h("button", { class: "link", type: "button", onclick: () => { showBoard(false); openSettings(); } }, "Change Name"));
+        h("span", null, "Playing as ", h("b", null, raw(me.name)), myRank ? ` · #${myRank}` : ""));   // (names are changed in Settings only)
     }
     const list = board.players.map(p => row(p, me.name && p.name.toLowerCase() === me.name.toLowerCase()));
     if (me.name && myRank > board.players.length && board.players.length)
@@ -2106,7 +2122,7 @@ function startDawnClicker() {
     el.replaceChildren(h("div", { class: "binner" },   // padding lives in here, so a click on the dialog itself means outside
       h("div", { class: "bhead tabhead" }, h("h2", null, "Leaderboard"),
         myRank && me.name ? h("span", { class: "ranktag" }, `You Are #${myRank} · ${fmt(board.total || board.players.length)} Players`) : h("span"),
-        me.name && !editing ? h("button", { class: "small", type: "button", onclick: () => { showBoard(false); openSettings(); } }, "Change Name") : h("span")),
+        h("span")),
       me.name && !editing ? "" : you,
       h("div", { class: "bbody" }, podium(), h("ol", { class: "ranks" }, ...list)),
       h("p", { class: `bnote${lbState === "offline" ? " off" : ""}` }, plain(note))));
@@ -2126,6 +2142,8 @@ function startDawnClicker() {
   window.DawnPlayer = {
     me: () => ({ name: me.name, token: me.token }),
     settings: () => openSettings(),   // the only place a name is picked or changed
+    dawnPic: name => dawnPic(name),   // a Dawn's picture, by her name (for players' pictures in the chat)
+    myDawn: () => myProfile().clicking,
     async join(name) {
       const d = await sendScore(name, true);
       if (d.ok) { me.name = d.name; saveMe(); drawBoardBtn(); }

@@ -1261,7 +1261,7 @@ const Dawnverse = (() => {
         if (me !== run) return;
         // loading for more than 3.5 seconds: "Event will begin shortly." shows under the timer.
         // Once it's all ready, the text goes away and the event starts 1 second later.
-        if (!ready && t > 3.5 && noteOn === null) noteOn = t;
+        if (!ready && t > 1 && noteOn === null) noteOn = t;   // still getting ready after a second: "Preparing Verse 2" shows
         if (ready && readyAt === null) readyAt = t;
         const gone = noteOn === null ? readyAt : readyAt + 1;   // when the event can start
         if (ready && u >= 0 && t >= gone) return done();
@@ -1343,7 +1343,7 @@ const Dawnverse = (() => {
           const size = Math.max(15, Math.min(22, W / 40));
           ctx.save(); ctx.globalAlpha = note; ctx.fillStyle = "rgba(8,4,20,.55)"; ctx.fillRect(0, 0, W, H);
           ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `600 ${size}px ${font}`; ctx.fillStyle = "#e4d9ff"; ctx.shadowColor = "#000"; ctx.shadowBlur = 8;
-          ctx.fillText("Event will begin shortly.", W / 2, H / 2); ctx.restore();
+          ctx.fillText("Preparing Verse 2", W / 2, H / 2); ctx.restore();
         }
         requestAnimationFrame(step);
       };

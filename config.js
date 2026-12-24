@@ -346,7 +346,7 @@ const GAME = {
     askTitle: "Move On to Verse 2?",
     askText: "Here's what comes with a Verse-Up:",
     perks: [
-      "Your level goes back to 1, and Verse 2 shows on your profile",
+      "You begin Verse 2 at level 1",
       "10% of your Dawns become David Dust, then your Dawns start over",
       "30% of your Compound D goes into the Power Chamber, a new way to boost your Dawns",
       "Dawn's phase, your upgrades, helpers and the Dawn Force start over",
@@ -507,6 +507,8 @@ const GAME = {
   gifts: [
     { dawn: "pearl", to: "Tom Pearl", title: "A Gift From the Developer",
       text: "The developer sent you a gift: Dawn Pearl, a one-of-a-kind Dawn that only you have! She's yours to keep, and you can equip her in Dawn Force." },
+    { look: "banner-dev", to: "Cade", title: "Developer Banner",
+      text: "You made Dawn Clicker, so you get a banner nobody else can have: I AM DAWN CLICKER. It's equipped on the leaderboard now." },
   ],
 
   /* DAVID STORE UPGRADES (after Dawnos): bought with David Dust, again and again. Each level multiplies

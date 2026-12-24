@@ -141,6 +141,9 @@ const COSMETICS = (() => {
     { id: "banner-storm", kind: "banner", name: "Thunderstorm", dust: 3e8, david: true, anim: "zap", bg: "linear-gradient(90deg, #0b1b4d, #1d3b8a 60%, #7fd8ff)", emoji: "⚡" },
     { id: "banner-david", kind: "banner", name: "David's Gold", dust: 1e9, david: true, anim: "shine", bg: "linear-gradient(110deg, #6b4a00, #f5c542 50%, #fff6c8 60%, #f5c542 70%, #b8860b)", img: "images/david.png" },
     // a gift, never sold: for the players whose Dawns went infinite before the David upgrades were taken out
+    // the developer's own banner: only the player named in GAME.gifts gets it (and the Pi only lets that name show it)
+    { id: "banner-dev", kind: "banner", name: "Developer", gift: true, anim: "shine", text: "I AM DAWN CLICKER", emoji: "👑",
+      bg: "linear-gradient(110deg, #2a0a5e 0%, #6a3df0 30%, #ffd77a 45%, #fff6c8 50%, #ffd77a 55%, #6a3df0 70%, #2a0a5e 100%)" },
     { id: "banner-dawnpocalypse", kind: "banner", name: "Dawnpocalypse", gift: true, anim: "flicker", text: "I Caused the Dawnpocalypse",
       bg: "radial-gradient(ellipse at 70% 130%, #ffd27a 0, #ff6a00 18%, transparent 45%), radial-gradient(ellipse at 95% -30%, #ff3b1f99, transparent 50%), linear-gradient(90deg, #120202, #4a0703 40%, #a3160a 68%, #ff4d00 88%, #ffb400)" },
     { id: "gif-dawnslayer", kind: "gif", name: "DawnSlayer", gif: "dawnslayer", dust: 8e7, david: true },
