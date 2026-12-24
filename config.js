@@ -198,9 +198,10 @@ const GAME = {
     { id: "again",  name: "A second chance",        text: "Get one rematch if you lose." },
   ],
 
-  tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm", balls: "David Balls", store: "Store" },
+  tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm", balls: "David Balls", mine: "Mine", store: "Store" },
   // after Dawnos these tabs take the place of Boosts and David Balls
-  dawnverseTabs: { balls: "Compound D" },   // (Boosts goes away: each Dawn's level and ability are in the Dawn Force)
+  dawnverseTabs: { balls: "Compound D" },
+  verse2Tabs: { balls: "Power Chamber", mine: "Mine" },   // (Boosts goes away: each Dawn's level and ability are in the Dawn Force)
 
   /* CPS DAWN: pops up somewhere on the clicker screen every so often ("every": between this many seconds)
      and leaves after "stay" seconds. Click her for a random boost that lasts "seconds". */
@@ -228,12 +229,14 @@ const GAME = {
   /* THE DAWNVERSE: after Dawnos. Dawn's stage no longer follows her level: Stage Up costs Dawns and
      Compound D (each stage costs "growth" times more). The Dawn she leaves can join the Dawn Force
      (and so the Aura Farm). The pictures and colours of each stage are below. */
-  // the countdown to the live event (3:35am EST on December 24th), shown on the top bar and in the Compound D tab
-  event: { at: "2026-12-24T08:35:00Z", name: "Into the Dawnverse", over: false },
+  // the countdown to the live event (4pm EST on December 28th), shown on the top bar and in the Compound D tab.
+  // When it ends, the Into the Dawnverse event plays (event.js); anyone who opens the game afterwards sees its final screen.
+  // Set over: true when the next Dawnverse comes out, so the game plays normally again.
+  event: { at: "2026-12-28T21:00:00Z", name: "Into the Dawnverse", over: false },
   dawnverse: {
     name: "The Dawnverse",
     title: "The Dawnverse takes over!",
-    message: "With Dawnos gone, the Dawnverse has taken over. Dawn's stage no longer follows her level: stage her up with Dawns and Compound D, the blue serum your collectors now search for. Level up every Dawn you've collected in My Dawns, and fill the syringe in the Compound D tab...",
+    message: "With Dawnos gone, the Dawnverse has taken over. Dawn's phase no longer follows her level: Phase Up with Dawns and Compound D, the blue serum your collectors now search for. Level up every Dawn you've collected in My Dawns, and fill the syringe in the Compound D tab...",
     stageUp: { dawns: 1e19, dawnsGrowth: 5.3, cd: 4e7, cdGrowth: 3 },
     stages: [
       { name: "Dewghie",        image: "images/dewghie.jpg",        accent: "#c98a4a", sky: ["#1a120a", "#6b4a2a"], land: "#2a1c10" },
@@ -288,7 +291,7 @@ const GAME = {
       mad: "Soldier Dawn is pissed off again!",
       madText: "She saw you inject another Dawn and she's coming for you. Beat her to finish the injection. If you lose, the injection is lost." },
     angry: "Soldier Dawn is pissed off!",
-    angryText: "The syringe is full of Compound D. Inject one of your Dawnverse Dawns from the Compound D tab when you're ready to face her. Later stages take more Compound D.",
+    angryText: "The syringe is full of Compound D. Inject one of your Dawnverse Dawns from the Compound D tab when you're ready to face her. Later phases take more Compound D.",
     early: "There are still stronger Dawns to be found!",
     earlyText: "You haven't reached Dawnlander yet. You can inject now, but any Dawn you reach after this can't be injected after the Soldier Dawn fight.",
   },
@@ -322,6 +325,136 @@ const GAME = {
     nextText: "Compound D now works a little differently since you've beaten Soldier Dawn. Go to the Compound D tab to see how it works now.",
     loseTitle: "Soldier Dawn won",
     loseText: "You lost all your Compound D and half of your collectors. Refill the syringe and inject a Dawn to fight her again.",
+  },
+
+  /* VERSE 1'S FINISH LINE (after Soldier Dawn): reach all three goals to Verse-Up to Verse 2.
+     "cap" is Verse 1's level cap (the level goal). Players who were already above it before this update keep their level
+     (it stops there), and it becomes their Legacy Level when they Verse-Up.
+     A VERSE-UP: level back to 1, Dawn's stage, upgrades, helpers and the Dawn Force start over, "dust" of your Dawns
+     become David Dust (the rest are gone), "chamber" of your Compound D goes into the Power Chamber (the rest is gone).
+     Your Dawns keep their levels, but they're held back in Verse 2 (see verse2.suppress). Store items, badges, the arcade
+     and David Dust all stay. */
+  verseUp: {
+    cap: 5100,
+    need: { level: 5100, dawns: 1e33, cd: 1e15 },
+    dust: 0.10, chamber: 0.30,
+    readyTitle: "You're Ready for Verse 2!",
+    readyText: "You've reached every goal to break into the next Dawnverse. Go to the Compound D tab when you're ready to Verse-Up.",
+    cardTitle: "Break Into Verse 2",
+    cardText: "The Dawnverse is cracked. Reach all three goals and Dawn can break through into the next one.",
+    button: "Move On to Verse 2",
+    askTitle: "Move On to Verse 2?",
+    askText: "Here's what comes with a Verse-Up:",
+    perks: [
+      "Your level goes back to 1, and Verse 2 shows on your profile",
+      "10% of your Dawns become David Dust, then your Dawns start over",
+      "30% of your Compound D goes into the Power Chamber, a new way to boost your Dawns",
+      "Dawn's phase, your upgrades, helpers and the Dawn Force start over",
+      "Your Dawns keep their levels, but they're held back until you get further in Verse 2",
+      "You keep your store items, badges, arcade progress and David Dust",
+    ],
+  },
+  /* VERSE 2: Dawn's phases here work like the Dawnverse's (Phase Up costs Dawns and Compound D, each phase "growth" times more).
+     YOUR DAWNS ARE HELD BACK: in Verse 2 their abilities count "suppress.start" as much at the first stage, rising to full strength
+     at the last stage (an overcharged Dawn in the Power Chamber isn't held back). */
+  verse2: {
+    name: "Verse 2",
+    stageUp: { dawns: 2e21, dawnsGrowth: 13, cd: 3e8, cdGrowth: 4.6 },
+    suppress: { start: 0.2 },
+    // VERSE 2, STAGE 1: DAWNCRAFT. Its 11 Dawns, in order (the pictures are in images/v2/dawncraft).
+    // After the last one, beat the Ender Dragdawn (see "dawncraft" below) to clear the stage.
+    stages: [
+      { name: "Dawnlager",    image: "images/v2/dawncraft/dawnlager.jpg",    accent: "#b87a4a", sky: ["#2a1a0e", "#c8a06b"], land: "#5a3a1e" },
+      { name: "Deve",         image: "images/v2/dawncraft/deve.jpg",         accent: "#2ec4c4", sky: ["#1a3a6b", "#7fb8ff"], land: "#3f7a22" },
+      { name: "Dawnex",       image: "images/v2/dawncraft/dawnex.jpg",       accent: "#ff8a2e", sky: ["#1a2a4a", "#e08a4a"], land: "#3a6b22" },
+      { name: "Dawnbie",      image: "images/v2/dawncraft/dawnbie.jpg",      accent: "#7fbf5a", sky: ["#0c1408", "#3f5a2a"], land: "#2a3a1a" },
+      { name: "Deeper",       image: "images/v2/dawncraft/deeper.jpg",       accent: "#5fe04a", sky: ["#0a1a08", "#2f6b22"], land: "#1d3a14" },
+      { name: "Dawnlaten",    image: "images/v2/dawncraft/dawnlaten.jpg",    accent: "#e8e2d6", sky: ["#14141a", "#55556a"], land: "#3a3a44" },
+      { name: "Spawn",        image: "images/v2/dawncraft/spawn.jpg",        accent: "#ff4a4a", sky: ["#14080a", "#4a1d22"], land: "#2a1a14" },
+      { name: "Ender Dawn",   image: "images/v2/dawncraft/ender-dawn.jpg",   accent: "#c45cff", sky: ["#0e0618", "#4b1d6b"], land: "#d8d29a" },
+      { name: "Dawnpy",       image: "images/v2/dawncraft/dawnpy.jpg",       accent: "#ffa62e", sky: ["#2a1606", "#a8621c"], land: "#3b2410" },
+      { name: "DawnularMMOs", image: "images/v2/dawncraft/dawnularmmos.jpg", accent: "#43e3e0", sky: ["#120d26", "#4a3a8a"], land: "#2a2a36" },
+      { name: "DawnTDM",      image: "images/v2/dawncraft/dawntdm.jpg",      accent: "#49c6ff", sky: ["#061426", "#1d4f8a"], land: "#0b1a2e" },
+    ],
+    // Verse 2's stages (more come later): which phases each one has, and the boss that clears it
+    parts: [
+      { name: "Dawncraft", from: 0, to: 10, boss: "dragon" },
+    ],
+    placeholder: "images/v2/dawncraft/dawnlager.jpg",
+    title: "Welcome to Verse 2!",
+    message: "You broke through into Verse 2! Its first stage is Dawncraft: your collectors become miners, so send them into the Mine, dig out the ores they find, and craft gear at the Crafting Table to get ready for the Ender Dragdawn at the end. Your level, Dawns and upgrades start over here, and your Dawns are held back until you get further. Use the Power Chamber to overcharge them.",
+  },
+  /* THE POWER CHAMBER (Verse 2, replaces the Compound D tab): it holds energy (the Compound D put in at the Verse-Up, and any more
+     you pour in). OVERCHARGE a Dawn: for "minutes" she isn't held back and her ability is "power" times stronger, and her kind in the
+     Dawn Force earns "force" times more. Then she cools down for "cooldown" minutes. The energy it costs grows with her level
+     ("cost" x "costGrowth" per level). It overcharges one Dawn at a time at first: one more at each stage in "slots" (Verse 2 stage numbers, from 0). */
+  chamber: {
+    name: "Power Chamber",
+    minutes: 10, cooldown: 30, power: 3, force: 3,
+    cost: 2e10, costGrowth: 1.15,
+    slots: [0, 3, 6],
+    pour: 0.5,   // the Pour button puts this much of your Compound D in
+    intro: "Overcharge a Dawn to unleash her for a while: she isn't held back, her ability is stronger, and her kind in the Dawn Force earns more. Then she needs to cool down.",
+  },
+
+  /* DAWNCRAFT (Verse 2, stage 1): YOUR COLLECTORS BECOME MINERS.
+     In the Mine tab you choose how many to send into the mine. Miners in the mine don't bring in Compound D,
+     but they find ores: each ore is found about once every "every" seconds with a full crew ("crew" miners gets about 63% of that,
+     more miners get closer to full speed). A found ore waits in the mine until you dig it out ("hits" clicks, fewer with a better
+     pickaxe); at most "waiting" can wait at once, then the miners stop finding more until you dig some out.
+     THE CRAFTING TABLE turns ores into gear. Everything you craft helps for good:
+       pickaxes: ores are found faster ("find") and dug out in fewer clicks ("dig")
+       swords:   clicks earn "clicks" times more; in the dragon fight they hit for "damage" and give "hearts" more health
+       armor:    everything earns +"earn"; in the dragon fight its "armor" points give health and block damage
+       golden apples: eaten in the dragon fight (E) to heal "heal" hearts (you can carry "most")
+     In the fight you use the best sword and the best piece of each kind of armor you own. */
+  dawncraft: {
+    name: "Dawncraft", miner: "miner",
+    crew: 40, waiting: 6,
+    ores: [
+      { id: "iron",    name: "Iron",    every: 240, hits: 8,  color: "#d8d8d8", dark: "#a8a8a8" },
+      { id: "gold",    name: "Gold",    every: 480, hits: 11, color: "#ffd84a", dark: "#d8a020" },
+      { id: "diamond", name: "Diamond", every: 1200, hits: 15, color: "#5ff0ff", dark: "#1fb8c8" },
+    ],
+    items: [
+      { id: "pick-iron",    kind: "pickaxe", tier: "iron",    name: "Iron Pickaxe",    cost: { iron: 3 },    find: 1.3, dig: 1.4 },
+      { id: "pick-gold",    kind: "pickaxe", tier: "gold",    name: "Golden Pickaxe",  cost: { gold: 3 },    find: 1.5, dig: 2 },
+      { id: "pick-diamond", kind: "pickaxe", tier: "diamond", name: "Diamond Pickaxe", cost: { diamond: 3 }, find: 2, dig: 2.5 },
+      { id: "sword-iron",    kind: "sword", tier: "iron",    name: "Iron Sword",    cost: { iron: 2 },    clicks: 1.2, damage: 6, hearts: 1 },
+      { id: "sword-gold",    kind: "sword", tier: "gold",    name: "Golden Sword",  cost: { gold: 2 },    clicks: 1.4, damage: 4, hearts: 1 },
+      { id: "sword-diamond", kind: "sword", tier: "diamond", name: "Diamond Sword", cost: { diamond: 2 }, clicks: 1.3, damage: 9, hearts: 2 },
+      { id: "helmet-iron",     kind: "helmet",     tier: "iron",    name: "Iron Helmet",          cost: { iron: 5 },    armor: 2, earn: .04 },
+      { id: "chest-iron",      kind: "chestplate", tier: "iron",    name: "Iron Chestplate",      cost: { iron: 8 },    armor: 6, earn: .06 },
+      { id: "legs-iron",       kind: "leggings",   tier: "iron",    name: "Iron Leggings",        cost: { iron: 7 },    armor: 5, earn: .05 },
+      { id: "boots-iron",      kind: "boots",      tier: "iron",    name: "Iron Boots",           cost: { iron: 4 },    armor: 2, earn: .03 },
+      { id: "helmet-gold",     kind: "helmet",     tier: "gold",    name: "Golden Helmet",        cost: { gold: 5 },    armor: 2, earn: .07 },
+      { id: "chest-gold",      kind: "chestplate", tier: "gold",    name: "Golden Chestplate",    cost: { gold: 8 },    armor: 5, earn: .11 },
+      { id: "legs-gold",       kind: "leggings",   tier: "gold",    name: "Golden Leggings",      cost: { gold: 7 },    armor: 3, earn: .09 },
+      { id: "boots-gold",      kind: "boots",      tier: "gold",    name: "Golden Boots",         cost: { gold: 4 },    armor: 1, earn: .05 },
+      { id: "helmet-diamond",  kind: "helmet",     tier: "diamond", name: "Diamond Helmet",       cost: { diamond: 5 }, armor: 3, earn: .05 },
+      { id: "chest-diamond",   kind: "chestplate", tier: "diamond", name: "Diamond Chestplate",   cost: { diamond: 8 }, armor: 8, earn: .08 },
+      { id: "legs-diamond",    kind: "leggings",   tier: "diamond", name: "Diamond Leggings",     cost: { diamond: 7 }, armor: 6, earn: .06 },
+      { id: "boots-diamond",   kind: "boots",      tier: "diamond", name: "Diamond Boots",        cost: { diamond: 4 }, armor: 3, earn: .03 },
+      { id: "apple", kind: "apple", tier: "gold", name: "Golden Apple", cost: { gold: 4 }, heal: 4, most: 5 },
+    ],
+    /* THE ENDER DAWN DRAGON: the boss at the end of Dawncraft (after its last phase).
+       YOUR HEALTH (in hearts): "baseHearts", +1 for every "levelsPerHeart" levels (up to "mostLevelHearts"), +1 for every 2 phases you've reached,
+       + your sword's hearts, + 1 for every "armorPerHeart" armor points. Armor also blocks "block" of the damage per point (up to 20 points).
+       YOUR DAMAGE: arrows hit for "arrow" + your level / "levelPerDamage"; sword strikes (click her while she's perched and you're under her)
+       hit for your sword's damage (your fists: "fist") x (1 + your level / "levelPerSword").
+       Her "hp"; each End Crystal still standing heals her "heal" a second. She's angrier below half her health.
+       LOSING: you lose "loseDawns" of your Dawns and she rests "rest" seconds before you can fight again.
+       WINNING: everything earns "winTimes" times more for good, and Dawncraft is cleared. */
+    dragon: {
+      name: "Ender Dragdawn", image: "images/v2/dawncraft/ender-dragdawn.jpg",
+      hp: 900, crystals: 6, heal: 0.5,
+      baseHearts: 6, levelsPerHeart: 250, mostLevelHearts: 6, armorPerHeart: 4, block: 0.03,
+      arrow: 2, fist: 1, levelPerDamage: 1600, levelPerSword: 3000,
+      loseDawns: 0.05, rest: 180, winTimes: 2,
+      winTitle: "The End!", winText: "You beat the Ender Dragdawn and cleared Dawncraft! Here's what you get:",
+      winRewards: ["Everything earns x2 for good", "The Ender Dragdawn badge", "Dawncraft is cleared on The Dawnverse"],
+      loseTitle: "You Died!", loseText: "The Ender Dragdawn won this time. Craft better gear, then try again.",
+    },
   },
 
   /* YOUR DAWNS' LEVELS (after Dawnos, in the Dawn Force tab; Boosts goes away): every Dawn you've collected
@@ -400,7 +533,15 @@ const GAME = {
     { id: "dawnlander",    name: "Lander Down",       image: "images/badges/dawnlander.png",    how: "Beat Dawnlander" },
     { id: "injected",      name: "Serum Shot",        image: "images/badges/injected.png",      how: "Inject a Dawn with Compound D" },
     { id: "soldier",       name: "Soldier Down",      image: "images/badges/soldier.png",       how: "Beat Soldier Dawn" },
-    { id: "dawnverse",     name: "End of the Dawnverse", image: "images/badges/dawnverse.png",  how: "Reach the last Dawnverse stage" },
+    { id: "dragon",        name: "The End",           image: "images/badges/dragon.png",        how: "Beat the Ender Dragdawn" },
+    { id: "first-ore",     name: "Strike the Earth",  image: "images/badges/first-ore.png",     how: "Dig an ore out of the Mine" },
+    { id: "diamonds",      name: "Diamonds!",         image: "images/badges/diamonds.png",      how: "Dig out a diamond" },
+    { id: "crafter",       name: "Crafter",           image: "images/badges/crafter.png",       how: "Craft something at the Crafting Table" },
+    { id: "full-diamond",  name: "Suit Up",           image: "images/badges/full-diamond.png",  how: "Craft a full set of diamond armor" },
+    { id: "deep-dawncraft", name: "Into the Deep",    image: "images/badges/deep-dawncraft.png", how: "Reach the last Dawncraft phase" },
+    { id: "shareholder",   name: "Shareholder",       image: "images/badges/shareholder.png",   how: "Buy shares on the Dawn Stock Exchange" },
+    { id: "dawn-street",   name: "Wolf of Dawn Street", image: "images/badges/dawn-street.png", how: "Sell shares for a profit 10 times" },
+    { id: "dawnverse",     name: "End of the Dawnverse", image: "images/badges/dawnverse.png",  how: "Reach the last Dawnverse phase" },
     { id: "level-500",     name: "Level 500",         image: "images/badges/level-500.png",     how: "Reach level 500" },
     { id: "level-1000",    name: "Level 1,000",       image: "images/badges/level-1000.png",    how: "Reach level 1,000" },
     { id: "level-5000",    name: "Level 5,000",       image: "images/badges/level-5000.png",    how: "Reach level 5,000" },
@@ -408,6 +549,15 @@ const GAME = {
     { id: "force",         name: "Army of Dawns",     image: "images/badges/force.png",         how: "Have 1,000 Dawns in the Dawn Force" },
     { id: "collectors",    name: "Big Collector",     image: "images/badges/collectors.png",    how: "Make 500 collectors" },
     { id: "style",         name: "Dressed to Impress", image: "images/badges/style.png",        how: "Own 10 items from the Store" },
+    // the Arcade
+    { id: "arcade-coin",      name: "Insert Coin",       image: "images/badges/arcade-coin.png",      how: "Play a game in the Arcade" },
+    { id: "arcade-dawnman",   name: "Dawn-Man Master",   image: "images/badges/arcade-dawnman.png",   how: "Clear 3 boards in Dawn-Man" },
+    { id: "arcade-ghosts",    name: "Ghostbuster",       image: "images/badges/arcade-ghosts.png",    how: "Eat 50 Dawn Ghosts in Dawn-Man" },
+    { id: "arcade-invaders",  name: "Earth Defender",    image: "images/badges/arcade-invaders.png",  how: "Clear 5 waves in Dawn Invaders" },
+    { id: "arcade-dawnout",   name: "Brick Breaker",     image: "images/badges/arcade-dawnout.png",   how: "Clear 3 walls in Dawnout" },
+    { id: "arcade-dawntris",  name: "Dawntris Pro",      image: "images/badges/arcade-dawntris.png",  how: "Clear 100 lines in Dawntris" },
+    { id: "arcade-snake",     name: "Longest Dawn",      image: "images/badges/arcade-snake.png",     how: "Grow Dawn Snake to 40 long" },
+    { id: "arcade-champion",  name: "Arcade Champion",   image: "images/badges/arcade-champion.png",  how: "Finish every Arcade challenge" },
     { id: "dawnpocalypse", name: "Dawnpocalypse",     image: "images/badges/dawnpocalypse.png", how: "Was there when the Dawns went infinite", gift: true },
   ],
   // THE REFUND ALERT: everyone else who got David Dust back sees this once, then what they got

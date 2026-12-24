@@ -14,7 +14,7 @@
 const Soldier = (() => {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const JUNK = ["Store", "Locker", "Chat", "Boosts", "Dawn Force", "Level Up", "Click", "Helpers", "+1 Dawn", "Leaderboard", "Aura Farm", "Stage Up"];
+  const JUNK = ["Store", "Locker", "Chat", "Boosts", "Dawn Force", "Level Up", "Click", "Helpers", "+1 Dawn", "Leaderboard", "Aura Farm", "Phase Up"];
   // how far point (px, py) is from the line through (x, y) at angle a (only in front of it)
   const fromLine = (px, py, x, y, a) => { const dx = px - x, dy = py - y, along = dx * Math.cos(a) + dy * Math.sin(a); return along < 0 ? Infinity : Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)); };
 

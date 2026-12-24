@@ -54,14 +54,9 @@
   // your name: the chat uses your leaderboard name, so you pick one here if you don't have one yet
   function drawFoot() {
     if (DawnPlayer.me().name) { if (foot.firstChild !== form) foot.replaceChildren(form); return; }
-    const name = h("input", { class: "cin", maxlength: 16, placeholder: "Pick a nickname", "aria-label": "Your name", autocomplete: "nickname" });
-    const go = h("button", { class: "csend", type: "submit" }, "Join");
-    foot.replaceChildren(h("form", { class: "cform", onsubmit: async e => {
-      e.preventDefault(); if (!name.value.trim()) return;
-      go.setAttribute("aria-disabled", true);
-      const d = await DawnPlayer.join(name.value.trim());
-      if (d.ok) drawFoot(); else { say(d.error || "That didn't work. Try again."); go.removeAttribute("aria-disabled"); }
-    } }, name, go), h("small", { class: "cnote" }, plain("To chat, pick a name. It's the same as your leaderboard name, so use a nickname.")));
+    // names are only picked and changed in Settings
+    foot.replaceChildren(h("div", { class: "cform" }, h("button", { class: "csend", type: "button", onclick: () => DawnPlayer.settings() }, "Pick a Name in Settings")),
+      h("small", { class: "cnote" }, plain("To chat, pick a name in Settings. It's the same as your leaderboard name, so use a nickname.")));
   }
 
   /* ---------- opening and closing ---------- */

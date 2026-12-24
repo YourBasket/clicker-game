@@ -186,6 +186,41 @@ GAME.songs = {
     drums: ["kkskkhsk", "kkskksss"],
   },
 
+  // Dawncraft (Verse 2, stage 1): slow, soft and dreamy, like a quiet morning in a blocky world
+  "Dawncraft": {
+    tempo: 76, lead: "sine", bass: "triangle",
+    notes: [
+      "E5 . . G5 . . D5 .", "C5 - - - . . . .", "A4 . C5 . E5 . D5 .", "B4 - - - . . G4 .",
+      "C5 . E5 . G5 . A5 .", "G5 - . E5 . . D5 .", "E5 . D5 . C5 . B4 .", "C5 - - - . . . .",
+      "A5 . . G5 . . E5 .", "F5 - - - . . . .", "D5 . F5 . A5 . G5 .", "E5 - - - . . C5 .",
+      "F5 . E5 . D5 . C5 .", "D5 - . G4 . . B4 .", "C5 . . E5 . . G5 .", "C6 - - - . . . .",
+    ],
+    bassNotes: [
+      "C3 . G3 . C4 . G3 .", "A2 . E3 . A3 . E3 .", "F2 . C3 . F3 . C3 .", "G2 . D3 . G3 . D3 .",
+      "C3 . G3 . C4 . G3 .", "E2 . B2 . E3 . B2 .", "F2 . C3 . G2 . D3 .", "C3 . G3 . C4 . . .",
+      "F2 . C3 . F3 . C3 .", "D2 . A2 . D3 . A2 .", "G2 . D3 . G3 . D3 .", "C3 . G3 . C4 . G3 .",
+      "F2 . C3 . F3 . C3 .", "G2 . D3 . G3 . D3 .", "A2 . E3 . F2 . C3 .", "C3 . G3 . C3 . . .",
+    ],
+    drums: ["........"],
+  },
+  // the Ender Dragdawn's fight: fast, dark and big
+  "Ender Dragdawn": {
+    tempo: 176, lead: "sawtooth", bass: "square",
+    notes: [
+      "D5 . D5 F5 . D5 A5 .", "G5 F5 E5 . D5 . C5 D5", "D5 . D5 F5 . G5 A5 .", "Bb5 . A5 G5 A5 - - .",
+      "F5 . F5 G5 . F5 E5 .", "D5 . C5 D5 E5 . A4 .", "D5 F5 A5 D6 C6 A5 G5 E5", "D5 - - - D4 . A4 .",
+      "A5 . A5 Bb5 . A5 G5 .", "F5 . E5 F5 G5 . E5 .", "D5 . F5 . A5 . D6 .", "C#6 - - - A5 - - .",
+      "Bb5 A5 G5 F5 E5 F5 G5 A5", "Bb5 . A5 . G5 . F5 .", "E5 F5 G5 A5 Bb5 A5 G5 E5", "D5 - - - . . . .",
+    ],
+    bassNotes: [
+      "D2 D2 D3 D2 D2 D3 D2 D3", "C2 C2 C3 C2 C2 C3 C2 C3", "Bb1 Bb1 Bb2 Bb1 Bb1 Bb2 Bb1 Bb2", "A1 A1 A2 A1 A1 A2 A1 A2",
+      "D2 D2 D3 D2 D2 D3 D2 D3", "Bb1 Bb1 Bb2 Bb1 C2 C2 C3 C2", "Bb1 Bb1 Bb2 Bb1 A1 A1 A2 A1", "D2 D2 D3 D2 D2 D3 D2 D3",
+      "F2 F2 F3 F2 F2 F3 F2 F3", "C2 C2 C3 C2 C2 C3 C2 C3", "D2 D2 D3 D2 D2 D3 D2 D3", "A1 A1 A2 A1 A1 A2 A1 A2",
+      "G1 G1 G2 G1 G1 G2 G1 G2", "Bb1 Bb1 Bb2 Bb1 Bb1 Bb2 Bb1 Bb2", "A1 A1 A2 A1 A1 A2 A1 A2", "D2 D2 D3 D2 D2 D3 D2 D3",
+    ],
+    drums: ["kkskkhsk", "kkskksss", "kkskkhsk", "kskskkss"],
+  },
+
   "Temu Dawn": {
     tempo: 168, lead: "square", bass: "sawtooth",
     notes: [

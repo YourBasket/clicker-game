@@ -1680,7 +1680,9 @@ html[class*="bg-"] .scene.serum::before, html[class*="bg-"] .scene.serum::after 
 .evchip[hidden] { display: none; }
 .evchip .evcount { font-size: 15px; font-variant-numeric: tabular-nums; letter-spacing: .3px; }
 .evchip small, .evbox small { font-size: 10px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #c9b3ff; }
-.evbox { display: flex; width: fit-content; margin: 0 auto 14px; padding: 10px 26px; }
+.evrow { display: flex; justify-content: center; margin: 0 0 14px; }
+.evbox { display: flex; padding: 10px 26px; }
+.dvsnap, .dvsnap * { scrollbar-width: none !important; }
 .evbox .evcount { font-size: 26px; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px #9b7bff99; }
 .evbox small { font-size: 12px; margin-top: 3px; }
 @media (max-width: 520px) { .evchip { min-height: 38px; padding: 2px 7px; border-radius: 12px; } .evchip .evcount { font-size: 12px; } .evchip small { font-size: 8px; letter-spacing: .2px; } }
@@ -2031,8 +2033,8 @@ dialog.arcplay::backdrop { background: #000; }
 .arcbtns { display: flex; gap: 8px; }
 .arcsmall { min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #ffffff2a; background: #ffffff10; color: inherit; font-weight: 700; }
 .arcsmall:hover { background: #ffffff1c; }
-.arcstage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; }
-.arccanvas { max-width: 100%; max-height: 100%; width: auto; height: 100%; border-radius: 12px; box-shadow: 0 0 0 2px #8a5cff55, 0 20px 60px #000c, 0 0 60px #8a5cff33; touch-action: none; background: #000; }
+.arcstage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.arccanvas { display: block; border-radius: 12px; box-shadow: 0 0 0 2px #8a5cff55, 0 20px 60px #000c, 0 0 60px #8a5cff33; touch-action: none; background: #000; }
 .arcover { position: absolute; inset: 0; display: grid; place-items: center; background: #0008; backdrop-filter: blur(2px); border-radius: 12px; }
 .arcpanel { width: min(400px, 92%); padding: 24px; border-radius: 20px; background: linear-gradient(#251a3a, #120c1d); border: 1px solid #8a5cff66; box-shadow: 0 20px 60px #000; display: grid; gap: 14px; text-align: center; animation: popin .25s var(--ease); }
 .arcpanel h2 { font-size: 26px; color: #fff; }
@@ -2151,3 +2153,112 @@ dialog.arcdlg .row button.main, .arcclaimbtn.main { background: linear-gradient(
   .top .tgroup .chatbtn, .top .tgroup .trophy { width: 40px; padding: 0 !important; justify-content: center; font-size: 0; gap: 0; }
   .top .tgroup .chatbtn span { display: none; }
 }
+
+/* ---------- VERSE 2 ---------- */
+/* the verse chip next to "Level" */
+.box.level .verseline { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.box.level .vchip { font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 2px 7px; border-radius: 6px; background: linear-gradient(90deg, #5b2bd6, #9b6bff); color: #fff; text-transform: uppercase; }
+/* profiles: their verse and Legacy Level */
+.pverse { display: inline-block; margin-right: 8px; font-weight: 800; color: #c9b3ff; }
+.plegacy { position: relative; z-index: 1; margin: 6px 16px 0; padding: 8px 12px; border-radius: 12px; border: 1px solid #c9a24a66; background: linear-gradient(90deg, #3a2a0a66, #1b1406aa); display: flex; justify-content: space-between; align-items: center; }
+.plegacy small { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #e8c26a; }
+.plegacy b { font-size: 18px; color: #ffe3a1; font-variant-numeric: tabular-nums; }
+/* the way into Verse 2 (Compound D tab, after Soldier Dawn) */
+.breakcard { position: relative; overflow: hidden; margin: 0 0 14px; padding: 18px; border-radius: 18px; border: 1px solid #9b6bff66; background: radial-gradient(120% 140% at 80% 0%, #5b2bd655, transparent 60%), linear-gradient(160deg, #120b26, #0b0f1c); color: #eef0f6; }
+.breakcard[hidden] { display: none; }
+.breakcard h3 { margin: 0 0 4px; font-size: 20px; }
+.breakcard > p { margin: 0 0 12px; color: #b8b2d6; font-size: 13px; line-height: 1.45; }
+.breakcard .bcrack { position: absolute; right: -10px; top: -10px; width: 140px; height: 140px; opacity: .5; pointer-events: none;
+  background: conic-gradient(from 20deg, transparent 0 8%, #c9a8ff 8.4% 9%, transparent 9.4% 31%, #c9a8ff 31.3% 31.8%, transparent 32.2% 58%, #c9a8ff 58.3% 58.8%, transparent 59.2% 83%, #c9a8ff 83.3% 83.8%, transparent 84.2%);
+  -webkit-mask: radial-gradient(circle, #000 0 55%, transparent 72%); mask: radial-gradient(circle, #000 0 55%, transparent 72%); }
+.req { margin: 10px 0; }
+.req .rtop { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 700; }
+.req .rtop span { color: #b8b2d6; font-weight: 600; font-variant-numeric: tabular-nums; }
+.req .rb { height: 9px; border-radius: 5px; background: #ffffff1a; margin-top: 5px; overflow: hidden; }
+.req .rb i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #6a3df0, #b89bff); transition: width .4s; }
+.req.done .rb i { background: linear-gradient(90deg, #2ea86b, #7ee0a8); }
+.req.done .rtop b::after { content: " ✓"; color: #7ee0a8; }
+/* the Verse-Up button: it stands out once you're ready */
+.versebtn { position: relative; width: 100%; margin-top: 14px; padding: 15px; border: 0; border-radius: 14px; font: 800 16px Inter, system-ui, sans-serif; letter-spacing: .02em; color: #fff; cursor: pointer;
+  background: #2a2340; color: #8e88a8; }
+.versebtn.ready { color: #fff; background: linear-gradient(100deg, #5b2bd6, #b36bff 45%, #ff7ad9 70%, #5b2bd6); background-size: 220% 100%; animation: vshine 3.2s linear infinite, vpulse 1.8s ease-in-out infinite;
+  box-shadow: 0 0 0 2px #ffffff22 inset, 0 0 26px #b36bffaa, 0 0 60px #8a4dff55; text-shadow: 0 1px 4px #0008; }
+.versebtn.ready:hover { filter: brightness(1.12); }
+.versebtn[aria-disabled="true"] { cursor: not-allowed; }
+@keyframes vshine { to { background-position: -220% 0; } }
+@keyframes vpulse { 50% { box-shadow: 0 0 0 2px #ffffff33 inset, 0 0 40px #d08bffdd, 0 0 90px #8a4dff88; transform: scale(1.015); } }
+.breakcard .stay { margin: 10px 0 0; font-size: 12px; color: #8e88a8; text-align: center; }
+/* the Verse-Up popup */
+.vask { text-align: left; }
+.vask > p { margin: 0 0 6px; }
+.vperks { margin: 0 0 10px; padding-left: 20px; line-height: 1.5; color: var(--muted); }
+.vperks li::marker { color: #b36bff; }
+.vsums { margin: 0 0 6px; font-weight: 700; color: #d9c8ff; }
+/* Dawns held back or overcharged (Dawn Force) */
+.fheld, .fcharged { display: block; font-size: 12px; font-weight: 700; }
+.fheld { color: #a89cc8; }
+.fcharged { color: #ffd36b; }
+/* THE POWER CHAMBER */
+.chtop .chcount { color: #ffd36b; }
+.chpour { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 4px; padding: 10px 12px; border-radius: 12px; background: #0e1a2a; border: 1px solid #3ad1ff33; }
+.chpour small { color: #7fdcff; font-weight: 700; }
+.chcore { position: relative; height: 120px; margin: 8px 0; border-radius: 18px; overflow: hidden; background: radial-gradient(60% 90% at 50% 50%, #3b1d7a, #0b0718 70%); border: 1px solid #9b6bff44; }
+.chcore i { position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; border: 2px solid #c9a8ff88; box-shadow: 0 0 22px #9b6bff99, inset 0 0 18px #9b6bff66; animation: chring 3s ease-in-out infinite; }
+.chcore i:nth-child(2) { animation-delay: -1s; } .chcore i:nth-child(3) { animation-delay: -2s; }
+.chcore.busy i { border-color: #ffd36bcc; box-shadow: 0 0 26px #ffb84acc, inset 0 0 18px #ffd36b88; animation-duration: 1.4s; }
+.chcore::after { content: ""; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: radial-gradient(circle, #fff, #d9b8ff 45%, transparent 70%); box-shadow: 0 0 30px #c9a8ff; }
+.chcore.busy::after { background: radial-gradient(circle, #fff, #ffd36b 45%, transparent 70%); box-shadow: 0 0 40px #ffb84a; }
+@keyframes chring { 0% { transform: scale(.4); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(2.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .chcore i, .versebtn.ready { animation: none; } }
+.chinfo { margin: 0 0 10px; color: var(--muted); font-size: 13px; text-align: center; }
+.chgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.chcard { display: flex; flex-direction: column; padding: 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--card); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.chcard .rart { display: block; aspect-ratio: 1; overflow: hidden; }
+.chcard .rart img, .chcard .rart .photo { width: 100%; height: 100%; object-fit: cover; }
+.chcard .strip { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; }
+.chcard .flvl { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+.chcard .chstate { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; font-weight: 800; font-size: 13px; color: #ffd36b; }
+.chcard .chstate.on { color: #fff3c4; }
+.chcard .chstate.cool { color: #7fdcff; }
+.chcard .bolt { width: 10px; height: 14px; background: #ffd36b; clip-path: polygon(60% 0, 0 58%, 42% 58%, 30% 100%, 100% 38%, 56% 38%); }
+.chcard.can { border-color: #ffd36b88; box-shadow: 0 0 16px #ffb84a33; }
+.chcard.can:hover { filter: brightness(1.1); }
+.chcard[aria-disabled="true"]:not(.on):not(.cooling) { opacity: .6; }
+.chcard.on { border-color: #ffd36b; box-shadow: 0 0 22px #ffb84a77; }
+.chcard.on .rart { animation: chglow 1.2s ease-in-out infinite; }
+.chcard.cooling .rart { filter: saturate(.3) brightness(.8); }
+@keyframes chglow { 50% { filter: brightness(1.25) saturate(1.3); } }
+/* the leaderboard: each player's verse next to their level */
+.rank .who .vlvl { display: flex; align-items: baseline; gap: 8px; }
+.vlabel { display: inline-flex; align-items: baseline; gap: 3px; font-size: 12px; font-weight: 800; color: #c9b3ff; text-shadow: 0 1px 3px #000c; }
+.vlabel small { font-size: 9px; letter-spacing: .14em; font-weight: 800; }
+
+/* ---------- DAWNCRAFT store items ---------- */
+.border-grass { box-shadow: 0 0 0 4px #5fae3a, 0 0 0 7px #3f8f2a, 0 0 0 10px #8b5a2b, 0 0 0 12px #5a3a1a !important; }
+.border-obsidian { box-shadow: 0 0 0 6px #1a0f2a, 0 0 0 8px #3b2560, 0 0 0 10px #120a1f, 0 0 22px #7a2bff66 !important; }
+.border-enchanted::after, .border-endportal::after {
+  content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; padding: 10px; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.rart.border-enchanted::after, .rart.border-endportal::after { padding: 7px; }
+.border-enchanted::after { background: linear-gradient(120deg, #4ae3e0 10%, #a57bff 25%, #ffffff 32%, #c45cff 40%, #4ae3e0 55%, #a57bff 75%, #4ae3e0 90%); background-size: 300% 300%; animation: glint 2.6s linear infinite; box-shadow: 0 0 28px #a57bffaa; }
+.border-enchanted { box-shadow: 0 0 30px #a57bff88 !important; }
+.border-endportal::after { background: radial-gradient(1.5px 1.5px at 20% 30%, #9fffe0, transparent), radial-gradient(1px 1px at 70% 60%, #fff, transparent), radial-gradient(2px 2px at 40% 80%, #46d6a6, transparent), radial-gradient(1px 1px at 85% 20%, #c9fff0, transparent), #031a16; background-size: 60px 60px; animation: portal 3s linear infinite; box-shadow: 0 0 26px #46d6a688; }
+@keyframes glint { from { background-position: 0% 0%; } to { background-position: 300% 300%; } }
+@keyframes portal { from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; } to { background-position: 60px 60px, -60px 60px, 60px -60px, -60px -60px, 0 0; } }
+html.bg-overworld .scene { background: linear-gradient(180deg, #7fc4ff 0%, #a9d8ff 62%, #5fae3a 62.4%, #5fae3a 66%, #8b5a2b 66.4%, #6b4423 100%); }
+html.bg-mineshaft .scene { background: repeating-linear-gradient(90deg, transparent 0 46%, #6b4a2a 46% 50%, transparent 50% 100%), repeating-linear-gradient(0deg, #2a2a30 0 24px, #34343c 24px 48px), radial-gradient(circle at 50% 30%, #ffb35a55, transparent 45%), #1d1d22; background-size: 180px 100%, 48px 48px, 100% 100%; }
+html.bg-diamondcave .scene, html.bg-theend .scene { isolation: isolate; }
+html.bg-diamondcave .scene::before, html.bg-theend .scene::before { content: ""; position: absolute; z-index: -1; pointer-events: none; will-change: transform; }
+html.bg-diamondcave .scene { background: radial-gradient(ellipse at 50% 120%, #0b3a44, #06141a 60%, #020608); }
+html.bg-diamondcave .scene::before { inset: -300px 0 0; background: radial-gradient(3px 3px at 15% 25%, #c9fffb, transparent), radial-gradient(2px 2px at 65% 55%, #4ae3e0, transparent), radial-gradient(3px 3px at 80% 15%, #fff, transparent), radial-gradient(2px 2px at 35% 75%, #4ae3e0, transparent), radial-gradient(2.5px 2.5px at 50% 40%, #9ff5ff, transparent); background-size: 220px 220px; animation: sparkle 9s linear infinite; }
+html.bg-theend .scene { background: linear-gradient(180deg, #06020e 0%, #1a0630 60%, #d8d29a 60.4%, #bdb57a 100%); }
+html.bg-theend .scene::before { inset: -300px 0 40%; background: radial-gradient(1.5px 1.5px at 10% 20%, #fff, transparent), radial-gradient(1px 1px at 60% 70%, #e9c8ff, transparent), radial-gradient(2px 2px at 85% 30%, #fff, transparent), radial-gradient(1px 1px at 35% 85%, #c45cff, transparent), linear-gradient(90deg, transparent 18%, #c45cff22 19%, transparent 20%, transparent 78%, #c45cff22 79%, transparent 80%); background-size: 260px 260px, 260px 260px, 260px 260px, 260px 260px, 100% 100%; animation: stars 50s linear infinite; }
+@keyframes sparkle { 0% { transform: translateY(0); opacity: .7; } 50% { opacity: 1; } 100% { transform: translateY(220px); opacity: .7; } }
+.rart.bgart[data-bg="bg-overworld"] { background: linear-gradient(180deg, #7fc4ff 60%, #5fae3a 60%, #5fae3a 68%, #8b5a2b 68%); }
+.rart.bgart[data-bg="bg-mineshaft"] { background: repeating-linear-gradient(0deg, #2a2a30 0 10px, #34343c 10px 20px), #1d1d22; box-shadow: inset 18px 0 0 #6b4a2a, inset -18px 0 0 #6b4a2a; }
+.rart.bgart[data-bg="bg-diamondcave"] { background: radial-gradient(2px 2px at 25% 30%, #c9fffb, transparent), radial-gradient(2px 2px at 70% 60%, #4ae3e0, transparent), radial-gradient(2px 2px at 45% 80%, #fff, transparent), radial-gradient(ellipse at 50% 120%, #0b3a44, #020608); }
+.rart.bgart[data-bg="bg-theend"] { background: radial-gradient(1.5px 1.5px at 20% 20%, #fff, transparent), radial-gradient(1.5px 1.5px at 70% 35%, #e9c8ff, transparent), linear-gradient(180deg, #06020e 60%, #d8d29a 60%); }
+.ppic.borderart.border-grass, .ppic.borderart.border-obsidian { box-shadow: 0 8px 20px #0008; }
+@media (prefers-reduced-motion: reduce) { .border-enchanted::after, .border-endportal::after, html.bg-diamondcave .scene::before, html.bg-theend .scene::before { animation: none; } }
+.rart.border-grass, .rart.border-obsidian { transform: scale(.86); }

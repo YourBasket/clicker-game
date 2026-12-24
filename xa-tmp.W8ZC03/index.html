@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawn Clicker</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preload" href="fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=289">
+  <link rel="stylesheet" href="redesign.css?v=289">
+</head>
+<body>
+  <!-- the side rail: the Hub around the big GAME button -->
+  <aside class="rail" id="rail" role="navigation" aria-label="Hub">
+    <span class="mark" aria-hidden="true"></span>
+    <div class="orb">
+      <button class="sat" id="storeBtn" type="button" aria-label="Store" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><span>Store</span></button>
+      <button class="sat" id="lockerBtn" type="button" aria-label="Locker" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 3v18M9 11v2M15 11v2"/></svg><span>Locker</span></button>
+      <button class="sat chatbtn" id="chatBtn" type="button" aria-controls="chat" aria-expanded="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Chat</span><i class="cbadge" hidden></i></button>
+      <button class="gamebtn" id="gameBtn" type="button" aria-label="Game"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11V5a2 2 0 0 1 4 0v6m0-2a2 2 0 0 1 4 0v3m-8-1.5a2 2 0 0 0-4 0V14a7 7 0 0 0 14 0v-2"/></svg><span>GAME</span></button>
+      <button class="sat arcadebtn" id="arcadeBtn" type="button" aria-label="Arcade" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8 11v3M6.5 12.5h3M15 12h.01M17.5 13.5h.01"/></svg><span>Arcade</span><i class="abadge" hidden></i></button>
+      <!-- Dawn Poker (computer browsers only) -->
+      <button class="sat pokerbtn" id="pokerBtn" type="button" aria-label="Dawn Poker" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4c1.8 0 3 1.4 3 3 0 .6-.2 1.2-.5 1.7 2-.6 4.5.6 4.5 3.1 0 2-1.6 3.2-3.3 3.2-1 0-1.9-.4-2.5-1L14 19h-4l.8-5c-.6.6-1.5 1-2.5 1C6.6 15 5 13.8 5 11.8c0-2.5 2.5-3.7 4.5-3.1C9.2 8.2 9 7.6 9 7c0-1.6 1.2-3 3-3z"/></svg><span>Poker</span></button>
+      <button class="sat stocksbtn" id="stocksBtn" type="button" aria-label="Stocks" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Stocks</span></button>
+      <button class="sat" id="boardBtn" type="button" aria-haspopup="dialog" aria-label="Leaderboard" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM5 5H3v1a4 4 0 0 0 4 4M19 5h2v1a4 4 0 0 1-4 4M12 13v4M8 21h8"/></svg><span>Ranks</span></button>
+    </div>
+    <div class="railtools">
+      <button class="small square" id="music" type="button"></button>
+      <button class="small square" id="settingsBtn" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg></button>
+    </div>
+  </aside>
+
+  <header class="top">
+    <div class="brandrow">
+      <h1 class="brand"><span class="mark" aria-hidden="true"></span><span id="title"></span></h1>
+      <span class="vchip" id="verseChip" hidden></span>
+      <button class="dvbtn" id="dvBtn" type="button" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/></svg><span>The Dawnverse</span></button>
+    </div>
+    <div class="btns">
+      <!-- currencies sit up here once they're spent in the Store or on phases (after Dawnos) -->
+      <span class="pill cdchip" id="cdChip" hidden><i class="cdicon" aria-hidden="true"></i><span><b id="cdAmt"></b><small>Compound D</small></span></span>
+      <span class="pill dustchip" id="dustChip" hidden><i class="coinicon dustc" aria-hidden="true"></i><span><b id="dustAmt"></b><small>David Dust</small></span></span>
+      <button class="rankbtn" id="rankBtn" type="button" aria-haspopup="dialog" hidden></button>
+    </div>
+  </header>
+
+  <div class="tabsrow">
+    <nav id="nav" aria-label="Game"></nav>
+    <button class="road" id="roadBtn" type="button" hidden>ROAD TO DAWNOS</button>
+  </div>
+
+  <main class="game">
+    <section class="stage" aria-label="Dawn">
+      <!-- your Dawns, and anything else you're making that isn't a currency yet (Product, then David Dust) -->
+      <div class="score">
+        <div class="wallet">
+          <p class="money"><strong id="points">0</strong> <span id="currency"></span></p>
+          <p class="luckychip" id="luckyChip" hidden></p>
+        </div>
+        <p class="product" id="productBox" hidden><span id="productIcon"></span><b id="product"></b><span id="productRate"></span></p>
+        <p class="product cdline" id="cdBox" hidden><span class="cdicon" aria-hidden="true"></span><b id="cd"></b><span id="cdRate"></span></p>
+      </div>
+
+      <div class="dawncard">
+        <div class="scene" id="scene" aria-hidden="true">
+          <i class="sun"></i>
+          <svg class="hills" viewBox="0 0 600 300" preserveAspectRatio="none">
+            <path class="far" d="M0 130Q90 60 190 118T390 92T600 120V300H0Z"/>
+            <path class="mid" d="M0 190Q130 110 270 176T600 150V300H0Z"/>
+            <path class="near" d="M0 246Q170 180 330 232T600 214V300H0Z"/>
+          </svg>
+        </div>
+        <div class="cardchips"><span class="cchip" id="stageOf"></span><span class="cchip hot" id="cardChip" hidden></span></div>
+        <div class="pad" id="pad">
+          <!-- Dawn. The photos for each form are set in config.js -->
+          <button class="clicker" id="clicker" type="button"></button>
+        </div>
+        <div class="market" id="market" hidden>
+          <p><span id="marketText"></span><b id="marketShare"></b></p>
+          <div class="bar"><i id="marketBar"></i></div>
+          <button class="fightbtn" id="fightBtn" type="button"></button>
+        </div>
+        <button class="evolve" id="evolve" type="button" hidden>Evolve</button>
+        <div class="cardfoot">
+          <small class="eyebrow" id="phaseLabel">Dawn's Phase</small>
+          <b id="stageName"></b>
+          <p class="rates"><span id="perClick"></span> <span id="perSec"></span></p>
+        </div>
+      </div>
+
+      <div class="lvpanel">
+        <div class="lvtop"><small class="eyebrow">Level</small><b id="levelNum"></b></div>
+        <div class="bar xpbar"><i id="levelBar"></i></div>
+        <div class="lvxp"><span id="levelXp"></span><span id="levelToGo"></span></div>
+        <div class="nextrow">
+          <div class="nextinfo">
+            <div class="nl"><span id="nextLabel"></span><b id="nextPct"></b></div>
+            <div class="bar"><i id="nextBar"></i></div>
+            <small id="nextCost" hidden></small>
+          </div>
+          <button class="stageup" id="stageUp" type="button" hidden></button>
+        </div>
+      </div>
+      <div class="box dawnosbox" id="dawnosBox" hidden></div>
+    </section>
+
+    <section class="panel" aria-label="Upgrades">
+      <div class="view" id="view"></div>
+    </section>
+    <aside class="chatcol" id="chat" aria-label="Global chat" hidden></aside>
+  </main>
+
+  <div class="toasts" id="toasts" role="status"></div>
+  <div class="cine" id="cine" hidden></div>
+  <div class="arena" id="arena" hidden></div>
+  <div class="stonefx" id="stonefx" aria-hidden="true"></div>
+  <dialog class="board" id="board" aria-label="Leaderboard"></dialog>
+
+  <dialog id="ask"></dialog>
+  <dialog class="settings" id="settings" aria-label="Settings"></dialog>
+  <dialog id="fight" aria-label="Fight"></dialog>
+
+  <script src="config.js?v=289"></script>
+  <script src="songs.js?v=289"></script>
+  <script src="cosmetics.js?v=289"></script>
+  <script src="core.js?v=289"></script>
+  <script src="icons.js?v=289"></script>
+  <script src="fight.js?v=289"></script>
+  <script src="music.js?v=289"></script>
+  <script src="dust.js?v=289"></script>
+  <script src="verse.js?v=289"></script>
+  <script src="dawncraft.js?v=289"></script>
+  <script src="soldier.js?v=289"></script>
+  <script src="dragon.js?v=289"></script>
+  <script src="dawnlander.js?v=289"></script>
+  <script src="poker.js?v=289"></script>
+  <script src="stocks.js?v=289"></script>
+  <script src="arcade-games.js?v=289"></script>
+  <script src="arcade.js?v=289"></script>
+  <script src="event.js?v=289"></script>
+  <script src="ui.js?v=289"></script>
+  <script src="chat.js?v=289"></script>
+</body>
+</html>

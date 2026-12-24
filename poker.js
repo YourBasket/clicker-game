@@ -86,7 +86,7 @@ const DawnPoker = (() => {
   }
   function openRoom() {
     if (!desktop()) return host.say("Dawn Poker is only on computer browsers");
-    if (!host.token() || !host.name()) return host.say("Pick a leaderboard name first, then you can play Dawn Poker");
+    if (!host.token() || !host.name()) return host.say("Pick a name in Settings first, then you can play Dawn Poker");
     if (!el) build();
     el.hidden = false;
     document.body.classList.add("pokeropen");

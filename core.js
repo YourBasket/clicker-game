@@ -1,7 +1,7 @@
 /* The rules of the game: no drawing in here. Names and numbers are in config.js. */
 "use strict";
 const Core = (() => {
-  const G = GAME, D = G.dawnku, X = G.dawnos, B = G.balls, M = G.multiverse, V = G.dawnverse, CD = G.compound, MD = G.mydawns, SD = G.soldier, C = { say() {}, onAngry() {}, onForm() {}, onTakeover() {}, onAura() {}, onDawnos() {}, onStone() {}, onSnap() {}, fighting: false, G };   // ui.js fills these in
+  const G = GAME, D = G.dawnku, X = G.dawnos, B = G.balls, M = G.multiverse, V = G.dawnverse, CD = G.compound, MD = G.mydawns, SD = G.soldier, VU = G.verseUp, V2 = G.verse2, CH = G.chamber, DC = G.dawncraft, DR = G.dawncraft.dragon, C = { say() {}, onAngry() {}, onForm() {}, onTakeover() {}, onAura() {}, onDawnos() {}, onStone() {}, onSnap() {}, fighting: false, G };   // ui.js fills these in
   const LOOKS = ["skin", "style", "border", "fx", "bg", "cursor", "banner", "music"];   // (chat GIFs are only owned, not equipped)   // the store's slots
   const num = v => typeof v === "number" && isFinite(v) && v >= 0 ? v : 0;
   let s, rate = {};
@@ -24,6 +24,32 @@ const Core = (() => {
     // Dawnos: whether her warning was shown, whether she's been beaten, and the second-chance rematch.
     const dn = d.dawnos && typeof d.dawnos === "object" ? d.dawnos : {};
     n.dawnos = { warned: dn.warned === true, seen: dn.seen === true, won: dn.won && n.evolved ? true : false, rematch: dn.rematch === true };
+    // VERSE 2: which verse they're in, and (for players already above Verse 1's cap before this update) their own cap and Legacy Level
+    n.vn = d.vn === 2 && n.dawnos.won ? 2 : 1;
+    n.capAt = Number.isInteger(d.capAt) && d.capAt > VU.cap ? d.capAt : 0;
+    if (d.vmark !== true && n.vn === 1 && n.level > VU.cap && d.level) n.capAt = n.level;   // a game from before this update, above the cap: it keeps its level
+    n.vmark = true;
+    n.legacy = Math.floor(num(d.legacy));
+    const v2 = d.v2 && typeof d.v2 === "object" ? d.v2 : {};
+    n.v2 = { stage: Math.min(V2.stages.length - 1, Math.floor(num(v2.stage))), energy: num(v2.energy), charges: {}, intro: v2.intro === true };
+    for (const [id, c] of Object.entries(v2.charges && typeof v2.charges === "object" ? v2.charges : {}))
+      if (MD.dawns.some(x => x.id === id) && c && typeof c === "object") n.v2.charges[id] = { left: Math.min(CH.minutes * 60, num(c.left)), cool: Math.min(CH.cooldown * 60, num(c.cool)) };
+    n.vready = d.vready === true;   // the "ready for Verse 2" popup was shown
+    // DAWNCRAFT: miners in the mine, ores you have, ores waiting to be dug out, what you've crafted, and the dragon
+    const cr = v2.craft && typeof v2.craft === "object" ? v2.craft : {};
+    n.v2.craft = { miners: Math.floor(num(cr.miners)), ores: {}, found: {}, waiting: [], items: {}, apples: 0,
+      won: cr.won === true, wins: Math.floor(num(cr.wins)), rest: Math.min(DR.rest, num(cr.rest)), dug: {} };
+    for (const o of DC.ores) { n.v2.craft.dug[o.id] = Math.floor(num(cr.dug?.[o.id])); n.v2.craft.ores[o.id] = Math.floor(num(cr.ores?.[o.id])); n.v2.craft.found[o.id] = Math.min(.999, num(cr.found?.[o.id])); }
+    n.v2.craft.waiting = (Array.isArray(cr.waiting) ? cr.waiting : []).filter(w => w && DC.ores.some(o => o.id === w.ore)).slice(0, DC.waiting)
+      .map(w => ({ ore: w.ore, left: Math.max(1, Math.min(DC.ores.find(o => o.id === w.ore).hits, Math.floor(num(w.left)) || 1)), id: Math.floor(num(w.id)) || Math.floor(Math.random() * 1e9) }));
+    for (const it of DC.items) if (it.kind !== "apple" && cr.items?.[it.id] === true) n.v2.craft.items[it.id] = true;
+    n.v2.craft.apples = Math.min(DC.items.find(i => i.kind === "apple").most, Math.floor(num(cr.apples)));
+    // the level each finished verse ended at (for the Cumulative Level on The Dawnverse)
+    n.lvHist = (Array.isArray(d.lvHist) ? d.lvHist : []).map(x => Math.floor(num(x))).filter(x => x > 0).slice(0, n.vn - 1);
+    if (n.vn === 2 && !n.lvHist.length) n.lvHist = [Math.max(VU.need.level, Math.floor(num(d.legacy)))];
+    // lifetime stats for The Dawnverse: clicks, seconds played and every Dawn ever earned
+    const st = d.stats && typeof d.stats === "object" ? d.stats : {};
+    n.stats = { clicks: Math.floor(num(st.clicks)), time: num(st.time), earned: Math.max(num(st.earned), n.points) };
     const top = maxLevel(n);
     n.level = Math.min(n.level, top);
     n.best = Math.min(top, Math.max(n.level, Math.floor(num(d.best))));   // the highest level ever reached
@@ -74,6 +100,12 @@ const Core = (() => {
     n.arcade = { tokens: Math.min(9999, Math.floor(num(ad.tokens))), day: typeof ad.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ad.day) ? ad.day : "",
       streak: Math.floor(num(ad.streak)), days: Math.floor(num(ad.days)), stats: counts(ad.stats), claimed: (Array.isArray(ad.claimed) ? ad.claimed : []).filter((id, i, a) => typeof id === "string" && id.length < 40 && a.indexOf(id) === i),
       earned: num(ad.earned) };
+    // THE DAWN STOCK EXCHANGE (stocks.js): shares owned, the David Dust paid for them, recent trades, and what selling has made
+    const sk = d.stocks && typeof d.stocks === "object" ? d.stocks : {}, SYMS = ["DAWN", "DVID", "CMPD", "MINE", "TEMU", "DNOS"];
+    const symNums = o => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, v]) => SYMS.includes(k) && typeof v === "number" && Number.isFinite(v) && v > 0));
+    n.stocks = { hold: symNums(sk.hold), cost: symNums(sk.cost), made: Number.isFinite(sk.made) ? sk.made : 0, trades: Math.floor(num(sk.trades)), wins: Math.floor(num(sk.wins)),
+      log: (Array.isArray(sk.log) ? sk.log : []).filter(e => e && SYMS.includes(e.sym) && (e.side === "buy" || e.side === "sell") && [e.t, e.shares, e.price, e.dust].every(Number.isFinite)).slice(0, 30)
+        .map(e => ({ t: e.t, sym: e.sym, side: e.side, shares: e.shares, price: e.price, dust: e.dust })) };
     n.davidNote = d.davidNote === true;   // the David alert (fix 6), and the David Dust it gave back
     n.davidBack = n.davidNote ? num(d.davidBack) : 0;
     n.refundNote = d.refundNote === true && !n.fixNote;   // the refund alert, for everyone else who got David Dust back
@@ -116,13 +148,15 @@ const Core = (() => {
   const dist = a => s.distributors[a.id] || 0;
   // The level cap: 160 until Dawn evolves into Dawnku, then 200 (when Dawnos snaps).
   // no cap once Dawnos is beaten (the multiverse)
-  const maxLevel = (st = s) => st.dawnos?.won ? Infinity : st.evolved ? G.levels.max : X.warnAt;
+  // after Dawnos: Verse 1 stops at its cap (or, for players who were already past it, where they were); no cap in Verse 2
+  const maxLevel = (st = s) => st.dawnos?.won ? (st.vn === 2 ? Infinity : Math.max(VU.cap, st.capAt || 0)) : st.evolved ? G.levels.max : X.warnAt;
   // Collectors out searching for David Balls don't earn anything until they come back.
   const away = a => s.search && s.search.who === a.id ? s.search.n : 0;
 
   /* ---------- what you earn ---------- */
   /* ---------- My Dawns and the David Store upgrades (after Dawnos) ---------- */
   const verse = () => s.dawnos.won;
+  const v2 = () => verse() && s.vn === 2;   // in Verse 2
   const beaten = () => verse() && s.verse.beaten;   // Soldier Dawn is beaten
   const formLevel = name => G.forms.find(f => f.name === name)?.level;
   function mineHas(x, st = s) {
@@ -148,8 +182,11 @@ const Core = (() => {
   // the Dawn who beat Soldier Dawn is boosted by Compound D forever
   // boosted by Compound D: the Dawn who beat Soldier Dawn, and every Dawn injected after that
   const boostedDawn = x => !!x && verse() && s.verse.boosted.includes(x.name);
-  const boostKind = a => boostedDawn(mineOf(a.form)) ? CD.again.force : 1;   // her kind in the Dawn Force earns more
-  const powerLv = x => effLv(mineLv(x.id)) * (boostedDawn(x) ? MD.boosted : 1);
+  const boostKind = a => (boostedDawn(mineOf(a.form)) ? CD.again.force : 1) * (charged(mineOf(a.form)) ? CH.force : 1);   // her kind in the Dawn Force earns more
+  // in Verse 2 your Dawns are held back (less at every stage), unless they're overcharged in the Power Chamber
+  const held = () => v2() ? V2.suppress.start + (1 - V2.suppress.start) * s.v2.stage / Math.max(1, V2.stages.length - 1) : 1;
+  const charged = x => !!x && v2() && (s.v2.charges[x.id]?.left || 0) > 0;
+  const powerLv = x => effLv(mineLv(x.id)) * (boostedDawn(x) ? MD.boosted : 1) * (charged(x) ? CH.power : held());
   const mineNeed = id => Math.ceil(MD.xp * MD.xpGrowth ** mineLv(id));
   const canLevelMine = id => { const x = MD.dawns.find(y => y.id === id); return verse() && !!x && mineHas(x) && s.mine.xp[id] >= mineNeed(id); };
   function levelMine(id) {
@@ -179,9 +216,13 @@ const Core = (() => {
     return { dawns, cd: d * (a.dust || 0) * farmBoost(a) * boostKind(a) * ab("cd") };
   }
   // the Dawn you click: the one you equipped, or Dawn's stage
-  const stageDawn = () => MD.dawns.find(x => x.stage === s.verse.stage);
+  const v2Dawn = i => ({ id: "v2-" + i, name: V2.stages[i].name, image: V2.stages[i].image || V2.placeholder, v2: true });
+  const stageDawn = () => v2() ? v2Dawn(s.v2.stage) : MD.dawns.find(x => x.stage === s.verse.stage);
   const shownDawn = () => { const x = MD.dawns.find(y => y.id === s.mine.on); return x && mineHas(x) ? x : stageDawn(); };
-  function equipDawn(id) { const x = MD.dawns.find(y => y.id === id); if (!verse() || !x || !mineHas(x)) return false; s.mine.on = x.stage === s.verse.stage && !s.mine.on ? "" : id; return true; }
+  function equipDawn(id) {
+    if (v2() && /^v2-/.test(id)) { s.mine.on = ""; return true; }   // back to the stage's Dawn
+    const x = MD.dawns.find(y => y.id === id); if (!verse() || !x || !mineHas(x)) return false; s.mine.on = !v2() && x.stage === s.verse.stage && !s.mine.on ? "" : id; return true;
+  }
   const mineOf = name => MD.dawns.find(x => x.name === name);
   // a gift Dawn from the developer: true if it's new
   function giveGift(id) { if (s.gifts.includes(id) || !MD.dawns.some(x => x.gift && x.id === id)) return false; s.gifts.push(id); calc(); return true; }
@@ -212,7 +253,7 @@ const Core = (() => {
       if (b.type === "helper") each[b.target] = (each[b.target] || 1) * b.amount;
     }
     // after Dawnos: My Dawns' abilities and the David Store upgrades; the Dawn Force earns less on its own
-    all *= ab("all") * dbTimes("all") * (beaten() ? SD.winTimes : 1); click *= ab("click") * davidTimes("click") * dbTimes("click"); share += dbShare();
+    all *= ab("all") * dbTimes("all") * (beaten() ? SD.winTimes : 1) * gearAll(); click *= ab("click") * davidTimes("click") * dbTimes("click") * gearClick(); share += dbShare();
     const helpTimes = ab("helpers") * davidTimes("helpers") * dbTimes("helpers"), forceTimes = forceAll();
     share += G.click.reduce((t, u) => t + lv(u.id) * (u.share || 0), 0) * ab("click");   // Dawnverse clicks
     const army = G.army.servants.reduce((t, a) => t + (lv(a.id) - away(a) + (dist(a) - away(a)) * (G.distributors.times - 1)) * a.perSecond * farmBoost(a) * boostKind(a), 0) * forceTimes;
@@ -251,6 +292,7 @@ const Core = (() => {
     if (s.level === first) return;
     s.best = Math.max(best, s.level);
     if (s.level >= s.rebuild) s.rebuild = 0;
+    if (verse()) return;   // (everything below is from before Dawnos: none of it happens again after a Verse-Up)
     for (const a of G.army.servants) if (clearedAt(a.form) > best && canServe(a)) C.say(`Dawn moved on from ${a.form}, so ${a.form}s can join the Dawn Army!`);
     const i = formAt(s.level);
     if (i > formAt(first)) { C.say(`${G.forms[i].how} complete: ${G.forms[i].name}!`); C.onForm(); }
@@ -265,7 +307,10 @@ const Core = (() => {
   // A form can join once Dawn has moved on to the one after it. The last form
   // can join once she has evolved into Dawnku.
   const verseAt = name => V.stages.findIndex(x => x.name === name);
-  const clearedAt = (name, st = s) => verseAt(name) >= 0 ? (st.dawnos?.won && (st.verse?.stage > verseAt(name) || (verseAt(name) === V.stages.length - 1 && st.verse?.beaten)) ? 0 : Infinity)   // (the last stage counts as cleared once Soldier Dawn is beaten)   // Dawnverse: once Dawn moves on from that stage
+  // in Verse 2, the Dawnverse's things open up again as Dawn moves through Verse 2's stages: Dawnverse stage i opens at this Verse 2 stage
+  const v2At = i => Math.ceil(i * (V2.stages.length - 1) / (V.stages.length - 1));
+  const clearedAt = (name, st = s) => verseAt(name) >= 0 ? (st.dawnos?.won && (st.vn === 2 ? st.v2.stage > v2At(verseAt(name)) || (verseAt(name) === V.stages.length - 1 && st.v2.stage >= V2.stages.length - 1)
+      : st.verse?.stage > verseAt(name) || (verseAt(name) === V.stages.length - 1 && st.verse?.beaten)) ? 0 : Infinity)   // (the last stage counts as cleared once Soldier Dawn is beaten)   // Dawnverse: once Dawn moves on from that stage
     : name === D.name ? (st.dawnos?.won ? 0 : Infinity)   // Dawnku: once Dawnos is beaten
     : G.forms[G.forms.findIndex(f => f.name === name) + 1]?.level ?? (st.evolved ? G.temu.level : Infinity);
   const canServe = a => s.best >= clearedAt(a.form);
@@ -273,10 +318,10 @@ const Core = (() => {
 
   /* ---------- Product and distributors ---------- */
   const productAt = G.forms.find(f => f.name === G.product.form).level;
-  const making = () => s.level >= productAt;
+  const making = () => v2() || s.level >= productAt;
   const xpTimes = () => verse() ? (beaten() ? 1 : Math.min(CD.most, 1 + s.verse.cd / CD.boost)) * ab("xp") * boonTimes("xp")   // the Dawnverse: Compound D multiplies XP
     : (!making() || s.building ? 1 : s.evolved ? Math.min(D.dust.most, 1 + s.product / D.dust.boost) : Math.min(G.product.most, 1 + s.product / G.product.boost)) * boonTimes("xp");
-  const collected = () => G.army.servants.reduce((t, a) => t + (dist(a) - away(a)) * (a.dust || 0) * farmBoost(a) * boostKind(a), 0);
+  const collected = () => G.army.servants.reduce((t, a) => t + (dist(a) - away(a)) * (a.dust || 0) * farmBoost(a) * boostKind(a), 0) * (1 - minerShare());
   // before Dawnos collectors make David Dust; after, they search for Compound D and bring back a little David Dust
   const dustRate = () => !s.evolved ? 0 : verse() ? collected() * CD.dustShare * ab("dust") : collected();
   const cdRate = () => verse() ? collected() * ab("cd") * support() * boostTimes("cd") * boostTimes("force") * dbTimes("force") : 0;
@@ -361,7 +406,8 @@ const Core = (() => {
   const owns = id => s.look.owned.includes(id);
   const priceOf = c => { const k = G.store.priceTimes || 1; return c.dust ? { n: c.dust * k, cur: "dust" } : { n: (c.dawns || 0) * k, cur: "dawns" }; };
   // some items only show up later: the new Dawns' GIFs, once Dawn has moved on from that Dawn's stage (or won that fight)
-  const lookOpen = c => !c || (c.clears == null && !c.after) || (verse() && (c.after === "gate" ? s.verse.gate || s.verse.stage > V.gate.at : c.after === "soldier" ? s.verse.beaten : s.verse.stage > c.clears));
+  const afterV2 = a => typeof a !== "string" ? null : (a.startsWith("v2:") ? v2() && s.v2.stage >= +a.slice(3) : a === "dragon" ? !!s.v2?.craft?.won : a === "stocks" ? (s.stocks?.trades || 0) > 0 : null);
+  const lookOpen = c => !c || (c.clears == null && !c.after) || (afterV2(c.after) ?? (verse() && (c.after === "gate" ? s.verse.gate || s.verse.stage > V.gate.at : c.after === "soldier" ? s.verse.beaten : s.verse.stage > c.clears)));
   const canBuyLook = id => { const c = COSMETICS.get(id); if (!c || c.gift || owns(id) || !s.dawnos.won || !COSMETICS.inSeason(c) || !lookOpen(c)) return false; const p = priceOf(c); return (p.cur === "dust" ? s.product : s.points) >= p.n; };
   function buyLook(id) {
     if (!canBuyLook(id)) return false;
@@ -468,9 +514,10 @@ const Core = (() => {
 
   /* ---------- the Dawnverse: stage-ups, the syringe and the injection ---------- */
   const lastStage = V.stages.length - 1;
-  const stageCost = () => { const k = s.verse.stage, off = ab("stage"); return { dawns: V.stageUp.dawns * V.stageUp.dawnsGrowth ** k / off, cd: V.stageUp.cd * V.stageUp.cdGrowth ** k / off }; };
+  // (in Verse 2, Dawn's stage is a Verse 2 stage)
+  const stageCost = () => { const U = v2() ? V2.stageUp : V.stageUp, k = v2() ? s.v2.stage : s.verse.stage, off = ab("stage"); return { dawns: U.dawns * U.dawnsGrowth ** k / off, cd: U.cd * U.cdGrowth ** k / off }; };
   // THE DAWNLANDER FIGHT: Dawn can't move on from the gate stage (Donny Butcher) until she beats Dawnlander
-  const atGate = () => verse() && s.verse.stage === V.gate.at && !s.verse.gate;
+  const atGate = () => verse() && !v2() && s.verse.stage === V.gate.at && !s.verse.gate;
   // your strength in that fight: the Dawn you're clicking as, and her level
   const gateStats = () => {
     const d = shownDawn(), l = d ? mineLv(d.id) : 0, GT = V.gate;
@@ -490,9 +537,10 @@ const Core = (() => {
     s.verse.cd -= cd; s.points -= dawns; s.verse.gateAt = Date.now() + GT.cooldown * 1000;
     return { won: false, cd, dawns };
   }
-  const canStageUp = () => { if (!verse() || s.verse.stage >= lastStage || atGate()) return false; const c = stageCost(); return s.points >= c.dawns && s.verse.cd >= c.cd; };
+  const canStageUp = () => { if (!verse() || (v2() ? s.v2.stage >= V2.stages.length - 1 : s.verse.stage >= lastStage) || atGate()) return false; const c = stageCost(); return s.points >= c.dawns && s.verse.cd >= c.cd; };
   function stageUp() {
     if (!canStageUp()) return false;
+    if (v2()) { const c = stageCost(); s.points -= c.dawns; s.verse.cd -= c.cd; s.v2.stage++; calc(); return V2.stages[s.v2.stage].name; }
     const c = stageCost(), was = V.stages[s.verse.stage].name;
     s.points -= c.dawns; s.verse.cd -= c.cd; s.verse.stage++;
     const now = V.stages[s.verse.stage].name;
@@ -538,7 +586,7 @@ const Core = (() => {
     return true;
   }
   // SOLDIER DAWN'S FIGHT: you can fight her once a Dawn is injected
-  const canFight = () => verse() && (s.verse.beaten ? !!s.verse.pending : !!s.verse.injected);
+  const canFight = () => verse() && !v2() && (s.verse.beaten ? !!s.verse.pending : !!s.verse.injected);
   // damage per click: your Dawns' levels and the injected Dawn's stage make it stronger
   // your strength in the fight comes from the level of the Dawn you inject (stage i)
   const stageLv = i => mineLv(MD.dawns.find(x => x.stage === i)?.id);
@@ -569,6 +617,8 @@ const Core = (() => {
     if (!verse()) return;
     const n = cdRate() * dt;
     s.verse.cd = safe(s.verse.cd + n, s.verse.cd);
+    if (v2()) { chamberTick(dt); mineTick(dt); if (s.v2.craft.rest > 0) s.v2.craft.rest = Math.max(0, s.v2.craft.rest - dt); }
+    else {
     if (!s.verse.injected && !s.verse.beaten && s.verse.syr < CD.syringe) {
       s.verse.syr = Math.min(CD.syringe, s.verse.syr + syringeRate() * dt);
       if (syringeFull() && !s.verse.angry) { s.verse.angry = true; C.onAngry(); }
@@ -576,12 +626,148 @@ const Core = (() => {
       s.verse.syr = Math.min(CD.syringe, s.verse.syr + syringeRate() * dt);
       if (syringeFull()) C.onRefill?.();
     }
+    if (verseReady() && !s.vready) { s.vready = true; C.onVerseReady?.(); }
+    }
     // each kind in the Dawn Force earns XP from what it earns for you (more of them, or Aura Farming, means more XP)
     for (const a of G.army.servants) {
       if (!lv(a.id)) continue;
       const e = kindEarns(a);
       mineXp(mineOf(a.form)?.id, mineRate(a, e) * dt);
     }
+  }
+
+  /* ---------- VERSE 1's finish line and the Verse-Up ---------- */
+  // each goal: what you have and what it takes
+  const verseGoals = () => [
+    { id: "level", name: "Level", have: s.level, need: s.capAt ? Math.min(s.capAt, VU.need.level) : VU.need.level },
+    { id: "dawns", name: G.currency, have: s.points, need: VU.need.dawns },
+    { id: "cd", name: CD.name, have: s.verse.cd, need: VU.need.cd },
+  ];
+  const verseOpen = () => beaten() && !v2();   // the card shows once Soldier Dawn is beaten
+  const verseReady = () => verseOpen() && verseGoals().every(g => g.have >= g.need);
+  // what the Verse-Up will give: David Dust and Power Chamber energy
+  const verseGives = () => ({ dust: s.points * VU.dust, energy: s.verse.cd * VU.chamber });
+  function verseUp() {
+    if (!verseReady()) return false;
+    const got = verseGives();
+    if (s.capAt) s.legacy = s.level;   // players who were past Verse 1's cap before this update: that level is their Legacy Level
+    s.lvHist = [...(s.lvHist || []), s.level];   // the level Verse 1 ended at counts toward the Cumulative Level
+    s.product = safe(s.product + got.dust, s.product);
+    s.vn = 2; s.v2 = { stage: 0, energy: got.energy, charges: {}, intro: false, craft: clean({ vn: 2, dawnos: { won: true }, evolved: true, temu: "beaten" }).v2.craft };
+    s.points = 0; s.level = 1; s.xp = 0; s.rebuild = 0;
+    s.verse.cd = 0; s.verse.syr = 0; s.verse.pending = ""; s.verse.angry = false;
+    for (const u of [...G.click, ...G.helpers, ...G.boosts, ...G.army.servants, ...G.davidUps]) s.levels[u.id] = 0;
+    for (const a of G.army.servants) s.distributors[a.id] = 0;
+    s.farm = s.farm.map(() => ({ who: "", left: 0, rest: 0 }));
+    s.boon = { id: "", left: 0 }; s.lucky = { id: "", left: 0 };
+    s.mine.on = "";
+    calc();
+    return got;
+  }
+
+  /* ---------- DAWNCRAFT (Verse 2, stage 1): miners, ores, the crafting table and the dragon ---------- */
+  const crafting = () => v2();
+  const collectorsAll = () => G.army.servants.reduce((t, a) => t + dist(a), 0);
+  const miners = () => crafting() ? Math.max(0, Math.min(s.v2.craft.miners, collectorsAll())) : 0;
+  const minerShare = () => { const all = collectorsAll(); return all ? miners() / all : 0; };   // the part of your collectors down in the mine
+  function setMiners(n) { if (!crafting()) return 0; s.v2.craft.miners = Math.max(0, Math.min(collectorsAll(), Math.floor(n))); calc(); return s.v2.craft.miners; }
+  const itemOf = id => DC.items.find(i => i.id === id);
+  const hasItem = id => !!s.v2?.craft?.items[id];
+  const ownedItems = () => crafting() ? DC.items.filter(i => i.kind !== "apple" && hasItem(i.id)) : [];
+  // the best of a kind: swords by damage, armor by armor points, pickaxes by speed
+  const bestOf = kind => ownedItems().filter(i => i.kind === kind).sort((a, b) => (b.damage || b.armor || b.find || 0) - (a.damage || a.armor || a.find || 0))[0] || null;
+  const findTimes = () => bestOf("pickaxe")?.find || 1, digTimes = () => bestOf("pickaxe")?.dig || 1;
+  const gearAll = () => (crafting() ? 1 + ownedItems().reduce((t, i) => t + (i.earn || 0), 0) : 1) * (s.v2?.craft?.won ? DR.winTimes : 1);
+  const gearClick = () => crafting() ? ownedItems().reduce((t, i) => t * (i.clicks || 1), 1) : 1;
+  const hitsFor = ore => Math.max(2, Math.ceil(DC.ores.find(o => o.id === ore).hits / digTimes()));
+  // every second: miners in the mine get closer to finding each ore; a found ore waits to be dug out
+  function mineTick(dt) {
+    const m = miners(), cr = s.v2.craft;
+    if (!m) return;
+    const crew = 1 - Math.exp(-m / DC.crew);
+    for (const o of DC.ores) {
+      if (cr.waiting.length >= DC.waiting) { cr.found[o.id] = Math.min(cr.found[o.id], .999); continue; }
+      cr.found[o.id] += dt / o.every * crew * findTimes();
+      while (cr.found[o.id] >= 1 && cr.waiting.length < DC.waiting) {
+        cr.found[o.id] -= 1;
+        cr.waiting.push({ ore: o.id, left: hitsFor(o.id), id: Math.floor(Math.random() * 1e9) });
+        C.onOre?.(o);
+      }
+      if (cr.waiting.length >= DC.waiting) cr.found[o.id] = Math.min(cr.found[o.id], .999);   // (full: the next one waits for room)
+    }
+  }
+  // one swing of your pickaxe at a waiting ore: "hit", or "got" when it comes out (then it's yours)
+  function dig(id) {
+    const cr = s.v2.craft, k = cr.waiting.findIndex(w => w.id === id);
+    if (!crafting() || k < 0) return "";
+    const w = cr.waiting[k];
+    if (--w.left > 0) return "hit";
+    cr.waiting.splice(k, 1); cr.ores[w.ore]++; cr.dug[w.ore] = (cr.dug[w.ore] || 0) + 1;   // (dug counts every ore ever dug out, for badges)
+    return "got";
+  }
+  const apple = () => DC.items.find(i => i.kind === "apple");
+  const canCraft = id => { const it = itemOf(id), cr = s.v2?.craft; if (!crafting() || !it) return false;
+    if (it.kind === "apple" ? cr.apples >= it.most : hasItem(id)) return false;
+    return Object.entries(it.cost).every(([o, n]) => cr.ores[o] >= n); };
+  function craft(id) {
+    if (!canCraft(id)) return false;
+    const it = itemOf(id), cr = s.v2.craft;
+    for (const [o, n] of Object.entries(it.cost)) cr.ores[o] -= n;
+    if (it.kind === "apple") cr.apples++; else cr.items[id] = true;
+    calc();
+    return true;
+  }
+  // the dragon fight: your health, armor and damage come from your progression and your gear
+  function dragonStats() {
+    const sword = bestOf("sword"), armor = ["helmet", "chestplate", "leggings", "boots"].reduce((t, k) => t + (bestOf(k)?.armor || 0), 0);
+    const lvH = Math.min(DR.mostLevelHearts, Math.floor(s.level / DR.levelsPerHeart)), phH = Math.floor((s.v2.stage + 1) / 2), arH = Math.floor(armor / DR.armorPerHeart), swH = sword?.hearts || 0;
+    const extra = s.level / DR.levelPerDamage;
+    return { hearts: DR.baseHearts + lvH + phH + arH + swH, parts: { base: DR.baseHearts, level: lvH, phases: phH, armor: arH, sword: swH },
+      armor, block: Math.min(20, armor) * DR.block, sword, arrow: DR.arrow + extra, melee: (sword?.damage || DR.fist) * (1 + s.level / DR.levelPerSword), apples: s.v2.craft.apples, appleHeal: apple().heal,
+      best: Object.fromEntries(["sword", "helmet", "chestplate", "leggings", "boots"].map(k => [k, bestOf(k)])) };
+  }
+  const dragonAt = () => v2() && s.v2.stage >= V2.stages.length - 1;   // she shows up after Dawncraft's last phase
+  const dragonWait = () => Math.ceil(s.v2?.craft?.rest || 0);
+  const canFightDragon = () => dragonAt() && !s.v2.craft.won && !dragonWait();
+  function eatApple() { if (!s.v2.craft.apples) return false; s.v2.craft.apples--; return true; }
+  function dragonOver(won) {
+    const cr = s.v2.craft;
+    if (won) { cr.won = true; cr.wins++; calc(); badgeCheck(); return "won"; }
+    s.points = Math.floor(s.points * (1 - DR.loseDawns)); cr.rest = DR.rest;
+    return "lost";
+  }
+
+  /* ---------- THE POWER CHAMBER (Verse 2) ---------- */
+  const chargeCost = x => CH.cost * CH.costGrowth ** mineLv(x.id);
+  const chargeSlots = () => v2() ? CH.slots.filter(at => s.v2.stage >= at).length : 0;
+  const chargingNow = () => Object.values(s.v2.charges).filter(c => c.left > 0).length;
+  const chargeState = x => { const c = s.v2.charges[x.id]; return c?.left > 0 ? "on" : c?.cool > 0 ? "cooling" : "ready"; };
+  const canCharge = x => v2() && !!x && mineHas(x) && !x.gift && chargeState(x) === "ready" && chargingNow() < chargeSlots() && s.v2.energy >= chargeCost(x);
+  function charge(id) {
+    const x = MD.dawns.find(y => y.id === id);
+    if (!canCharge(x)) return false;
+    s.v2.energy -= chargeCost(x); s.v2.charges[id] = { left: CH.minutes * 60, cool: 0 }; calc();
+    return true;
+  }
+  // pour Compound D into the chamber (part = how much of it)
+  function pour(part = CH.pour) {
+    if (!v2() || s.verse.cd < 1) return 0;
+    const n = s.verse.cd * Math.min(1, Math.max(0, part));
+    s.verse.cd -= n; s.v2.energy = safe(s.v2.energy + n, s.v2.energy);
+    return n;
+  }
+  function chamberTick(dt) {
+    let changed = false;
+    for (const [id, c] of Object.entries(s.v2.charges)) {
+      if (c.left > 0) {
+        c.left -= dt;
+        if (c.left <= 0) { c.left = 0; c.cool = CH.cooldown * 60; changed = true; const x = MD.dawns.find(y => y.id === id); C.say(`${x.name}'s overcharge wore off. She's cooling down`); }
+      } else if (c.cool > 0) {
+        c.cool -= dt;
+        if (c.cool <= 0) { delete s.v2.charges[id]; const x = MD.dawns.find(y => y.id === id); C.say(`${x.name} can be overcharged again`); }
+      }
+    }
+    if (changed) calc();
   }
 
   /* ---------- Dawnku and her auras ---------- */
@@ -626,7 +812,7 @@ const Core = (() => {
   const costOf = u => once(u) ? u.cost : Math.ceil(u.cost * u.growth ** lv(u.id));
   const owned = u => once(u) && lv(u.id) > 0;
   // Dawnverse helpers and clicks ("verse") show up once Dawn reaches that stage
-  const reached = u => u.verse == null || (verse() && s.verse.stage >= u.verse);
+  const reached = u => u.verse == null || (verse() && (v2() ? s.v2.stage >= v2At(u.verse) : s.verse.stage >= u.verse));
   const canBuy = u => !owned(u) && reached(u) && (!u.form || canServe(u)) && costOf(u) <= s.points;
   function buy(u) {
     if (!canBuy(u)) return false;
@@ -634,11 +820,32 @@ const Core = (() => {
     calc();
     return true;
   }
+  // buying several levels at once (x10 or Max on the Click and Helpers tabs): what n levels cost, and how many you can afford (up to "most")
+  function costFor(u, n) {
+    if (once(u)) return u.cost;
+    let t = 0; const L = lv(u.id);
+    for (let k = 0; k < n; k++) t += Math.ceil(u.cost * u.growth ** (L + k));
+    return t;
+  }
+  function affordable(u, most = 1000) {
+    if (once(u)) return canBuy(u) ? 1 : 0;
+    if (!reached(u) || (u.form && !canServe(u))) return 0;
+    let t = 0, n = 0; const L = lv(u.id);
+    while (n < most) { const c = Math.ceil(u.cost * u.growth ** (L + n)); if (t + c > s.points) break; t += c; n++; }
+    return n;
+  }
+  function buyMany(u, n) {
+    let got = 0;
+    while (got < n && canBuy(u)) { s.points -= costOf(u); s.levels[u.id] = lv(u.id) + 1; got++; }
+    if (got) calc();
+    return got;
+  }
 
   // Every click, Dawn earned and Product made is 1 XP.
-  function click() { s.points = safe(s.points + rate.click, s.points); addXp(1 + rate.click); if (verse()) mineXp(shownDawn()?.id, MD.clickXp); return rate.click; }
+  function click() { s.stats.clicks++; s.stats.earned = safe(s.stats.earned + rate.click, s.stats.earned); s.points = safe(s.points + rate.click, s.points); addXp(1 + rate.click); if (verse()) mineXp(shownDawn()?.id, MD.clickXp); return rate.click; }
   function tick(dt) {
     const dawns = rate.sec * dt, product = productRate() * dt;
+    s.stats.time += dt; s.stats.earned = safe(s.stats.earned + dawns, s.stats.earned);
     s.points = safe(s.points + dawns, s.points); s.product = safe(s.product + product, s.product); addXp(dawns + product);
     farmTick(dt); searchTick(dt); buildTick(dt); boonTick(dt); luckyTick(dt); verseTick(dt);
     if (s.temu === "on" && !C.fighting) temuTakes(G.temu.perMinute / 60 * dt);
@@ -738,6 +945,24 @@ const Core = (() => {
     force: () => armySize() >= 1000,
     collectors: () => G.army.servants.reduce((t, a) => t + dist(a), 0) >= 500,
     style: () => s.look.owned.filter(id => { const c = COSMETICS.get(id); return c && !c.free && !c.gift; }).length >= 10,
+    // the Arcade (arcade.js)
+    "arcade-coin": () => (s.arcade.stats.played || 0) >= 1,
+    dragon: () => !!s.v2?.craft?.won,
+    // Dawncraft and the Dawn Stock Exchange
+    "first-ore": () => Object.values(s.v2?.craft?.dug || {}).some(n => n > 0),
+    diamonds: () => (s.v2?.craft?.dug?.diamond || 0) > 0,
+    crafter: () => Object.keys(s.v2?.craft?.items || {}).length > 0,
+    "full-diamond": () => ["helmet-diamond", "chest-diamond", "legs-diamond", "boots-diamond"].every(id => s.v2?.craft?.items?.[id]),
+    "deep-dawncraft": () => v2() && s.v2.stage >= V2.parts[0].to,
+    shareholder: () => (s.stocks?.trades || 0) > 0,
+    "dawn-street": () => (s.stocks?.wins || 0) >= 10,
+    "arcade-dawnman": () => (s.arcade.stats.pm_levels || 0) >= 3,
+    "arcade-ghosts": () => (s.arcade.stats.pm_ghosts || 0) >= 50,
+    "arcade-invaders": () => (s.arcade.stats.si_waves || 0) >= 5,
+    "arcade-dawnout": () => (s.arcade.stats.bo_levels || 0) >= 3,
+    "arcade-dawntris": () => (s.arcade.stats.tt_lines || 0) >= 100,
+    "arcade-snake": () => (s.arcade.stats["max:sn_len"] || 0) >= 40,
+    "arcade-champion": () => typeof Arcade !== "undefined" && Arcade.CHALLENGES.every(c => s.arcade.claimed.includes(c.id)),
   };
   // quiet = no "badge earned" message (when a save loads with badges it already earned before badges existed)
   function badgeCheck(quiet) {
@@ -748,7 +973,7 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); repair(d); calc(); badgeCheck(true); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
+  return Object.assign(C, { crafting, collectorsAll, miners, minerShare, setMiners, hasItem, ownedItems, bestOf, findTimes, digTimes, gearAll, gearClick, hitsFor, dig, canCraft, craft, apple, dragonStats, dragonAt, dragonWait, canFightDragon, eatApple, dragonOver, costFor, affordable, buyMany, v2At, v2, held, charged, v2Dawn, verseGoals, verseOpen, verseReady, verseGives, verseUp, chargeCost, chargeSlots, chargingNow, chargeState, canCharge, charge, pour, canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
     cdRate, mineRate, luckyOften, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, canStageUp, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;

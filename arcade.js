@@ -140,9 +140,11 @@ const Arcade = (() => {
       wallet.replaceChildren(
         h("span", { class: "coin tok" }, h("i", { class: "dtoken" }), h("b", null, fmt(a.tokens)), h("small", null, "Dawn Tokens")),
         h("span", { class: "coin dust" }, h("b", null, fmt(C.s.product)), h("small", null, "David Dust")));
-      dailyBox.replaceChildren(h("div", { class: "arcdots" }, DAILY.map((_, i) => h("i", { class: dotClass(i) }))),
-        dailyDue() ? h("button", { class: "arcclaim", onclick: () => showDaily(true) }, "Claim Today's Tokens")
-          : h("span", { class: "arcwait" }, h("small", null, `Day ${dayIndex() + 1} of 7 claimed · next tokens in `), h("b", { class: "arcnext" }, untilTomorrow())));
+      // the daily login: all seven days across the top (claimed, today, still to come)
+      dailyBox.replaceChildren(h("div", { class: "arcdayhead" }, h("b", null, `Daily Login · ${a.streak || 0} Day Streak`),
+          dailyDue() ? h("button", { class: "arcclaim", onclick: () => showDaily(true) }, "Claim Today's Tokens")
+            : h("span", { class: "arcwait" }, h("small", null, "Next tokens in "), h("b", { class: "arcnext" }, untilTomorrow()))),
+        dayTiles(false));
       chBtn.replaceChildren(h("span", null, "Challenges"), readyCount() ? h("i", { class: "arcbadge" }, String(readyCount())) : "");
       for (const c of cards) {
         const b = st("max:" + { dawnman: "pm_score", invaders: "si_score", dawnout: "bo_score", dawntris: "tt_score", snake: "sn_len" }[c.g.id]);
@@ -163,7 +165,7 @@ const Arcade = (() => {
   // ---------- playing a game ----------
   let dlg = null, run = null;
   const KEYS = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
-    Space: "fire", Enter: "action", KeyX: "rotate", KeyZ: "rotateleft", KeyC: "hold" };
+    Space: "fire", Enter: "action", KeyX: "rotate", KeyZ: "rotateleft", ControlLeft: "rotateleft", ControlRight: "rotateleft", KeyC: "hold", ShiftLeft: "hold", ShiftRight: "hold" };
   function build() {
     dlg = h("dialog", { class: "arcplay", "aria-label": "Arcade game" });
     dlg.oncancel = e => e.preventDefault();   // Escape pauses instead (below), it never just closes the game
@@ -210,10 +212,8 @@ const Arcade = (() => {
     };
     run.game = g.make(api);
     const cv = h("canvas", { class: "arccanvas", width: run.game.W, height: run.game.H });
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    cv.width = run.game.W * dpr; cv.height = run.game.H * dpr;
     cv.style.aspectRatio = `${run.game.W} / ${run.game.H}`;
-    run.cv = cv; run.ctx = cv.getContext("2d"); run.ctx.scale(dpr, dpr);
+    run.cv = cv; run.ctx = cv.getContext("2d");
     run.hud = h("div", { class: "archud" });
     const stage = h("div", { class: "arcstage" }, cv, h("div", { class: "arcover", hidden: true }));
     dlg.replaceChildren(
@@ -228,6 +228,7 @@ const Arcade = (() => {
       pad(g.pad));
     pointers(cv);
     if (!dlg.open) dlg.showModal();
+    fit();
     Music.hold(null, .4);
     drawHud(true);
     loop();
@@ -266,6 +267,19 @@ const Arcade = (() => {
       from = null;
     };
   }
+  // draw at the size the game is shown, in real screen pixels, so it stays sharp
+  function fit() {
+    if (!run) return;
+    // the biggest size that fits the space, keeping the game's shape
+    const box = run.cv.parentElement.getBoundingClientRect(), z = Math.min(box.width / run.game.W, box.height / run.game.H) || 1;
+    run.cv.style.width = Math.floor(run.game.W * z) + "px"; run.cv.style.height = Math.floor(run.game.H * z) + "px";
+    const k = Math.max(1, Math.min(4, z * Math.min(2, devicePixelRatio || 1)));
+    const w = Math.round(run.game.W * k), hh = Math.round(run.game.H * k);
+    if (run.cv.width !== w || run.cv.height !== hh) { run.cv.width = w; run.cv.height = hh; }
+    run.ctx.setTransform(k, 0, 0, k, 0, 0);
+    ArcadeGames.setRes(k);
+  }
+  addEventListener("resize", () => requestAnimationFrame(fit));
   let raf = 0;
   function loop() {
     cancelAnimationFrame(raf);

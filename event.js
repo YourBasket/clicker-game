@@ -140,6 +140,13 @@ const Dawnverse = (() => {
     snap = null;
   }
 
+  /* ---------- where the cracks start: the middle of the screen, or (at a Verse-Up) the button the player pressed ---------- */
+  let org = null;
+  function C0() {
+    const cx = org ? org.x : W / 2, cy = org ? org.y : H / 2;
+    const R = org ? Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(x - cx, y - cy))) : Math.hypot(W, H) / 2;
+    return { cx, cy, R };
+  }
   /* ---------- the screen ---------- */
   let beamCv = null;
   let wrap, cv, ctx, W = 0, H = 0, chip = null, font = "system-ui, sans-serif", box = null;
@@ -376,7 +383,7 @@ const Dawnverse = (() => {
   const slide = (s, t) => t <= s.done ? 0 : easeOut(clamp((t - s.done) / 2.5)) * (2 + 5 * prog(t, ...T.crack)) + 14 * inOut(prog(t, T.glow[0], T.shatter));
   // the game screen cracks: light shines through the cracks, and the pieces start to come apart
   function cracks(t) {
-    const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2, k = prog(t, ...T.crack), glow = inOut(prog(t, ...T.glow));
+    const { cx, cy, R } = C0(), k = prog(t, ...T.crack), glow = inOut(prog(t, ...T.glow));
     const shake = 4 * easeIn(k) + 4 * glow;
     ctx.save(); ctx.translate(Math.sin(t * 53) * shake, Math.cos(t * 47) * shake);
     if (snap) { ctx.fillStyle = "#0b0d12"; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.drawImage(snap, 0, 0, snapW, H); }   // without a picture, the real screen shows through underneath
@@ -429,7 +436,7 @@ const Dawnverse = (() => {
     ctx.restore();
   }
   function poly(s, dx, dy, rot, scale) {
-    const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2, p = new Path2D(), c = Math.cos(rot), sn = Math.sin(rot);
+    const { cx, cy, R } = C0(), p = new Path2D(), c = Math.cos(rot), sn = Math.sin(rot);
     s.poly.forEach(([x, y], i) => {
       const X = x * R * scale, Y = y * R * scale, px = cx + X * c - Y * sn + dx, py = cy + X * sn + Y * c + dy;
       i ? p.lineTo(px, py) : p.moveTo(px, py);
@@ -534,16 +541,16 @@ const Dawnverse = (() => {
       drawHole(r, t, ringA, () => { farStars(cam, f, 1); nearStars(t, f); });
       ctx.restore();
       // the light that was shining through the cracks fades as the glass flies apart
-      const lf = 1 - smooth(T.shatter, T.shatter + 1.1, t);
+      const lf = 1 - smooth(T.shatter, T.shatter + 1.1, t), o = C0();
       if (lf > 0) {
-        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+        const g = ctx.createRadialGradient(o.cx, o.cy, 0, o.cx, o.cy, o.R);
         g.addColorStop(0, `rgba(255,250,255,${lf})`); g.addColorStop(.3, `rgba(200,155,255,${lf})`); g.addColorStop(1, `rgba(95,45,195,${lf})`);
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       }
       shatter(t);
       // the burst of light when the glass explodes
       const b = prog(t, T.shatter, T.shatter + .9);
-      if (b < 1) { ctx.save(); ctx.globalCompositeOperation = "lighter"; glowDot(cx, cy, R * lerp(.6, 1.8, easeOut(b)), `rgba(255,248,255,${(1 - b) ** 2 * .8})`, "rgba(180,120,255,0)"); ctx.restore(); }
+      if (b < 1) { ctx.save(); ctx.globalCompositeOperation = "lighter"; glowDot(o.cx, o.cy, o.R * lerp(.6, 1.8, easeOut(b)), `rgba(255,248,255,${(1 - b) ** 2 * .8})`, "rgba(180,120,255,0)"); ctx.restore(); }
       return;
     }
 
@@ -770,7 +777,8 @@ const Dawnverse = (() => {
   const fallOrder = shards.map((s, i) => i).sort((a, b) => shards[a].delay - shards[b].delay);
   fallOrder.forEach((i, n) => { shards[i].fall = T.near + .3 + n / shards.length * 2.6; });   // when each piece starts falling in
   function shatter(t) {
-    const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2, hr = holeR(t);
+    const { cx: ox, cy: oy, R } = C0(), hr = holeR(t), mv = inOut(prog(t, T.shatter, T.near + 1.5));
+    const cx = lerp(ox, W / 2, mv), cy = lerp(oy, H / 2, mv);   // (at a Verse-Up they drift from the button toward the middle, where the black hole is)
     const list = [];
     for (const s of shards) {
       const k1 = prog(t, T.shatter, T.near), k2 = prog(t, s.fall, s.fall + 1.9);
@@ -797,7 +805,7 @@ const Dawnverse = (() => {
       ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(sc, sc);
       const path = new Path2D(); s.poly.forEach(([px, py], i) => { const X = (px - s.cx) * R, Y = (py - s.cy) * R; i ? path.lineTo(X, Y) : path.moveTo(X, Y); }); path.closePath();
       ctx.save(); ctx.clip(path);
-      if (snap) ctx.drawImage(snap, -s.cx * R - cx, -s.cy * R - cy, snapW, H); else { ctx.fillStyle = "#151326"; ctx.fill(path); }
+      if (snap) ctx.drawImage(snap, -s.cx * R - ox, -s.cy * R - oy, snapW, H); else { ctx.fillStyle = "#151326"; ctx.fill(path); }
       // darker and more purple as it's pulled in
       ctx.fillStyle = `rgba(8,4,20,${.65 + .2 * p.k2})`; ctx.fill(path);
       if (p.k2 > 0) { ctx.fillStyle = `rgba(120,60,230,${.25 * smooth(0, .6, p.k2)})`; ctx.fill(path); }
@@ -1204,7 +1212,7 @@ const Dawnverse = (() => {
   let playing = false, run = 0, liveAc = null;
   // take the event off the screen so it can be played again (the soundtrack stays made, so the next play starts right away)
   function reset() {
-    run++; playing = false;
+    run++; playing = false; org = null;
     try { liveAc && liveAc.close(); } catch { /* already closed */ } liveAc = null;
     if (wrap) { try { wrap.close(); } catch { /* not open */ } wrap.remove(); wrap = null; }
     document.body.inert = false; removeEventListener("resize", size);
@@ -1219,8 +1227,7 @@ const Dawnverse = (() => {
     const musOn = Music.on === false ? 0 : 1;
     let ac = null, all = null;
     try {
-      ac = liveAc = window.__dawnAc || new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
-      const wake = () => { try { ac.resume(); } catch { /* */ } }; addEventListener("pointerdown", wake, true); addEventListener("keydown", wake, true);   // (browsers only allow sound after a click or key)
+      ac = liveAc = new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
       all = ac.createGain(); all.gain.value = .9 * v("all") / .8;
       const lim = ac.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = .003; lim.release.value = .2;
       all.connect(lim); lim.connect(ac.destination);   // a limiter at the end: never distorts
@@ -1301,6 +1308,88 @@ const Dawnverse = (() => {
       step();
     });
   }
+  /* THE VERSE-UP: the event for one player. It starts with the screen cracking from the button they pressed (from = its middle,
+     in page pixels), runs as normal, and ends in the light at the heart of the new universe, which fades to show the game in Verse 2.
+     covered() is called once the game can't be seen (so it can change underneath); the promise resolves when it's all over. */
+  async function verseUp(from, covered = () => {}) {
+    if (playing) return; playing = true;
+    const me = ++run;
+    try { Music.hold(null, 2.5); } catch { /* no music */ }
+    mount(); org = from ? { x: from.x, y: from.y } : null;
+    const v = k => { try { return Music.volume(k); } catch { return .8; } };
+    const musOn = Music.on === false ? 0 : 1, sfxVol = v("sfx") / .8;
+    let ac = null, all = null;
+    try {
+      ac = liveAc = new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+      all = ac.createGain(); all.gain.value = .9 * v("all") / .8;
+      const lim = ac.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = .003; lim.release.value = .2;
+      all.connect(lim); lim.connect(ac.destination);
+    } catch { ac = null; }
+    let ready = false;
+    Promise.race([Promise.all([preload(), snapshot(), ac ? warm() : null]), new Promise(ok => setTimeout(ok, 60000))]).then(() => { ready = true; }, () => { ready = true; });
+    // while it gets ready the game stays as it is (after 3.5 seconds, "Event will begin shortly." shows; it goes 1 second before the start)
+    const L0 = performance.now();
+    let noteOn = null, readyAt = null;
+    await new Promise(done => {
+      const step = () => {
+        if (me !== run) return;
+        const t = (performance.now() - L0) / 1000;
+        if (!ready && t > 3.5 && noteOn === null) noteOn = t;
+        if (ready && readyAt === null) readyAt = t;
+        if (ready && t >= (noteOn === null ? readyAt : readyAt + 1)) return done();
+        ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); ctx.clearRect(0, 0, W, H);
+        const note = noteOn === null || readyAt !== null ? 0 : Math.min(1, (t - noteOn) / .3);
+        if (note > 0) {
+          const size = Math.max(15, Math.min(22, W / 40));
+          ctx.save(); ctx.globalAlpha = note; ctx.fillStyle = "rgba(8,4,20,.55)"; ctx.fillRect(0, 0, W, H);
+          ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `600 ${size}px ${font}`; ctx.fillStyle = "#e4d9ff"; ctx.shadowColor = "#000"; ctx.shadowBlur = 8;
+          ctx.fillText("Event will begin shortly.", W / 2, H / 2); ctx.restore();
+        }
+        requestAnimationFrame(step);
+      };
+      step();
+    });
+    if (me !== run) return;
+    const START = T.crack[0], END2 = T.light + .5;   // from the first crack to the light
+    const start = performance.now() - START * 1000, now = () => (performance.now() - start) / 1000;
+    if (ac) {
+      let begun = false;
+      const begin = () => {
+        if (begun || ac.state !== "running") return;
+        begun = true;
+        const at = now(), t0 = ac.currentTime + .02;
+        if (trackBuf) { const src = ac.createBufferSource(); src.buffer = trackBuf; src.connect(all); src.start(t0, at); }
+        else {
+          const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.knee.value = 10; comp.ratio.value = 3.5; comp.attack.value = .005; comp.release.value = .3; comp.connect(all);
+          const sfx = ac.createGain(); sfx.gain.value = sfxVol; sfx.connect(comp);
+          const mus = ac.createGain(); mus.gain.value = musOn * v("music") / .8; mus.connect(comp);
+          sound(ac, sfx, mus, t0 - at);
+        }
+        // the sound fades away as the light fades into Verse 2
+        const end = t0 + (END2 - at); all.gain.setValueAtTime(all.gain.value, end); all.gain.linearRampToValueAtTime(0, end + 2.6);
+      };
+      ac.onstatechange = begin; begin();
+      if (!begun) { const kick = () => ac.resume().then(begin); addEventListener("pointerdown", kick, { once: true }); addEventListener("keydown", kick, { once: true }); }
+    }
+    let told = false;
+    await new Promise(done => {
+      const step = () => {
+        if (me !== run) return done();
+        const t = now();
+        if (!told && t > T.shatter + 1.2) { told = true; try { covered(); } catch (e) { console.error(e); } }
+        if (t >= END2) return done();
+        frame(t);
+        requestAnimationFrame(step);
+      };
+      step();
+    });
+    if (me !== run) return;
+    // all white, then it fades away to show Verse 2
+    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); ctx.fillStyle = "rgb(250,244,255)"; ctx.fillRect(0, 0, W, H);
+    wrap.style.transition = "opacity 1.8s ease"; void wrap.offsetWidth; wrap.style.opacity = "0";
+    await new Promise(ok => setTimeout(ok, 1900));
+    const old = liveAc; liveAc = null; reset(); setTimeout(() => { try { old && old.close(); } catch { /* closed */ } }, 1200);
+  }
   // for anyone who comes after the event: the final screen, quietly
   function ended() {
     if (playing) return; playing = true;
@@ -1322,5 +1411,5 @@ const Dawnverse = (() => {
   }
   // for the preview video: set everything up, then draw any moment
   async function prepare() { mount(); await preload(); await snapshot(); }
-  return { play, ended, reset, prepare, frame, sound, ambient, warm, END, T };
+  return { play, verseUp, ended, reset, prepare, frame, sound, ambient, warm, END, T };
 })();
