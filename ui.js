@@ -13,12 +13,17 @@ function startDawnClicker() {
   const C = Core, G = GAME, fmt = C.fmt;
   // the Into the Dawnverse countdown: every .evcount on the page ticks once a second
   $("evChip").querySelector("small").textContent = G.event.name;
+  // when the countdown ends the event plays; anyone who comes later sees its final screen
+  const evAt = Date.parse(G.event.at), evLate = !G.event.over && Date.now() >= evAt;
   const evTick = () => {
+    if (G.event.over) return;
+    if (Date.now() >= evAt && typeof Dawnverse !== "undefined") { clearInterval(evTimer); evLate ? Dawnverse.ended() : Dawnverse.play(); return; }
+    if (evAt - Date.now() < 150000 && typeof Dawnverse !== "undefined") Dawnverse.warm();   // the last 2½ minutes: the event's soundtrack gets made ahead, so it starts on time
     const t = evLeft();
     $("evChip").hidden = false;
     document.querySelectorAll(".evcount").forEach(e => { if (e.textContent !== t) e.textContent = t; });
   };
-  evTick(); const evTimer = setInterval(evTick, 1000);
+  let evTimer = 0; evTimer = setInterval(evTick, 1000); evTick();
   const set = (el, text) => { text = title(String(text)); if (el.textContent !== text) el.textContent = text; };
   const setPlain = (el, text) => { if (el.textContent !== text) el.textContent = text; };   // for explanations
   const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");

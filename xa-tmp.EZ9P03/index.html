@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawn Clicker</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css?v=272">
+</head>
+<body>
+  <header class="top">
+    <div class="brandrow">
+      <h1 class="brand"><span class="mark" aria-hidden="true"></span><span id="title"></span></h1>
+      <!-- Dawn Poker (computer browsers only) -->
+      <button class="pokerbtn" id="pokerBtn" type="button" title="Dawn Poker" aria-label="Dawn Poker" hidden></button>
+    </div>
+    <div class="btns">
+      <!-- the countdown to the Into the Dawnverse event -->
+      <span class="evchip" id="evChip" hidden><b class="evcount"></b><small></small></span>
+      <!-- David Dust (after Dawnos it's only for the Store, so it sits up here) -->
+      <span class="dustchip" id="dustChip" hidden><i class="coinicon dustc" aria-hidden="true"></i><b id="dustAmt"></b><small>David Dust</small></span>
+      <!-- one bar for everything you open: Arcade, Store and Locker (after Dawnos), Chat and the Leaderboard -->
+      <div class="tgroup mainnav" role="group" aria-label="Menu">
+        <div class="tsub" id="shopgroup" hidden>
+          <button class="small arcadebtn" id="arcadeBtn" type="button" aria-label="Arcade" title="Arcade" hidden><span>Arcade</span><i class="abadge" hidden></i></button>
+          <button class="small shopbtn" id="storeBtn" type="button" aria-label="Store" title="Store" hidden><span>Store</span></button>
+          <button class="small lockerbtn" id="lockerBtn" type="button" aria-label="Locker" title="Locker" hidden><span>Locker</span></button>
+        </div>
+        <button class="small chatbtn" id="chatBtn" type="button" aria-controls="chat" aria-expanded="false" hidden><span>Chat</span><i class="cbadge" hidden></i></button>
+        <button class="small trophy" id="boardBtn" type="button" title="Leaderboard" aria-haspopup="dialog" hidden></button>
+      </div>
+      <!-- settings -->
+      <div class="tgroup tools" role="group" aria-label="Settings">
+        <button class="small square" id="music" type="button"></button>
+        <button class="small square" id="settingsBtn" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.3 7.3 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.3 7.3 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.3 7.3 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.3 7.3 0 0 0 1.7-1l2.4 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="game">
+    <section class="stage" aria-label="Dawn">
+      <div class="scene" id="scene" aria-hidden="true">
+        <i class="sun"></i>
+        <svg class="hills" viewBox="0 0 600 300" preserveAspectRatio="none">
+          <path class="far" d="M0 130Q90 60 190 118T390 92T600 120V300H0Z"/>
+          <path class="mid" d="M0 190Q130 110 270 176T600 150V300H0Z"/>
+          <path class="near" d="M0 246Q170 180 330 232T600 214V300H0Z"/>
+        </svg>
+      </div>
+
+      <!-- your Dawns (and Product / David Dust) sit on Dawn's stage, as part of the game -->
+      <div class="score">
+        <div class="wallet">
+          <p class="money"><strong id="points">0</strong> <span id="currency"></span></p>
+          <p class="rates"><span id="perClick"></span> <span id="perSec"></span></p>
+          <p class="luckychip" id="luckyChip" hidden></p>
+        </div>
+        <p class="product" id="productBox" hidden><span id="productIcon"></span><b id="product"></b><span id="productRate"></span></p>
+        <!-- Compound D, the blue serum (after Dawnos) -->
+        <p class="product cdline" id="cdBox" hidden><span class="cdicon" aria-hidden="true"></span><b id="cd"></b><span id="cdRate"></span></p>
+      </div>
+
+      <div class="status">
+        <div class="box now"><small>Dawn's stage</small><b id="stageName"></b><small id="stageOf"></small></div>
+        <div class="box level"><small>Level</small><b id="levelNum"></b><div class="bar"><i id="levelBar"></i></div><small id="levelXp"></small></div>
+        <div class="box next"><small id="nextLabel"></small><b id="nextPct"></b><div class="bar"><i id="nextBar"></i></div>
+          <button class="stageup" id="stageUp" type="button" hidden></button></div>
+        <div class="box dawnosbox" id="dawnosBox" hidden></div>
+      </div>
+
+      <div class="pad" id="pad">
+        <!-- Dawn. The photos for each form are set in config.js -->
+        <button class="clicker" id="clicker" type="button"></button>
+        <!-- Dawnku's aura goes behind her picture, and its lightning in front -->
+      </div>
+
+
+      <div class="market" id="market" hidden>
+        <p><span id="marketText"></span><b id="marketShare"></b></p>
+        <div class="bar"><i id="marketBar"></i></div>
+        <button class="fightbtn" id="fightBtn" type="button"></button>
+      </div>
+      <button class="evolve" id="evolve" type="button" hidden>Evolve</button>
+    </section>
+
+    <section class="panel" aria-label="Upgrades">
+      <button class="road" id="roadBtn" type="button" hidden>ROAD TO DAWNOS</button>
+      <nav id="nav" aria-label="Upgrade types"></nav>
+      <div class="view" id="view"></div>
+    </section>
+  <aside class="chatcol" id="chat" aria-label="Global chat" hidden></aside>
+  </main>
+
+  <div class="toasts" id="toasts" role="status"></div>
+  <div class="cine" id="cine" hidden></div>
+  <div class="arena" id="arena" hidden></div>
+  <div class="stonefx" id="stonefx" aria-hidden="true"></div>
+  <dialog class="board" id="board" aria-label="Leaderboard"></dialog>
+
+  <dialog id="ask"></dialog>
+  <dialog class="settings" id="settings" aria-label="Settings"></dialog>
+  <dialog id="fight" aria-label="Fight"></dialog>
+
+  <script src="config.js?v=272"></script>
+  <script src="songs.js?v=272"></script>
+  <script src="cosmetics.js?v=272"></script>
+  <script src="core.js?v=272"></script>
+  <script src="icons.js?v=272"></script>
+  <script src="fight.js?v=272"></script>
+  <script src="music.js?v=272"></script>
+  <script src="dust.js?v=272"></script>
+  <script src="verse.js?v=272"></script>
+  <script src="soldier.js?v=272"></script>
+  <script src="dawnlander.js?v=272"></script>
+  <script src="poker.js?v=272"></script>
+  <script src="arcade-games.js?v=272"></script>
+  <script src="arcade.js?v=272"></script>
+  <script src="event.js?v=272"></script>
+  <script src="ui.js?v=272"></script>
+  <script src="chat.js?v=272"></script>
+</body>
+</html>

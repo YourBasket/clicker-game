@@ -228,8 +228,8 @@ const GAME = {
   /* THE DAWNVERSE: after Dawnos. Dawn's stage no longer follows her level: Stage Up costs Dawns and
      Compound D (each stage costs "growth" times more). The Dawn she leaves can join the Dawn Force
      (and so the Aura Farm). The pictures and colours of each stage are below. */
-  // the countdown to the live event (4pm EST on December 28th), shown on the top bar and in the Compound D tab
-  event: { at: "2026-12-28T21:00:00Z", name: "Into the Dawnverse" },
+  // the countdown to the live event (3:30am EST on December 24th), shown on the top bar and in the Compound D tab
+  event: { at: "2026-12-24T08:30:00Z", name: "Into the Dawnverse", over: false },
   dawnverse: {
     name: "The Dawnverse",
     title: "The Dawnverse takes over!",
