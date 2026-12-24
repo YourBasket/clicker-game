@@ -10,7 +10,7 @@
      sword (it hits much harder than arrows). Her breath sweeps one side while she's perched: stay on the other side, or right under her.
    - ENDERMEN show up. Don't keep your cursor on one, or it gets angry and comes for you. Click an angry one
      a few times (up close) to get rid of it; it drops an orb that heals you.
-   - Press E (or the apple button) to eat a Golden Apple and heal.
+   - Press E (or the apple button) to eat a Glawn Apple and heal.
    Below half her health she gets angry: faster, more fireballs, shorter perches.
    Dragon.fight({ dragon, dawn, stats, sound, eatApple, fmt }) gives back a promise: true if you won.
    ===================================================================== */
@@ -87,7 +87,7 @@ const Dragon = (() => {
         if (heartsRow.childElementCount !== n) heartsRow.replaceChildren(...Array.from({ length: n }, () => el("i", "drheart")));
         [...heartsRow.children].forEach((h, k) => { h.className = "drheart" + (k < full ? "" : k === full && half ? " half" : " empty"); });
         heartsRow.classList.toggle("low", me.hp <= 4);
-        appleBtn.replaceChildren(Object.assign(img(Pix.item("apple")), { alt: "" }), el("span", null, `Golden Apple ×${me.apples}`), el("kbd", null, "E"));
+        appleBtn.replaceChildren(Object.assign(img(Pix.item("apple")), { alt: "" }), el("span", null, `Glawn Apple ×${me.apples}`), el("kbd", null, "E"));
         appleBtn.disabled = !me.apples || me.eat > 0 || me.hp >= MAXHP;
       }
       function setHint(t) { if (hint.textContent !== t) { hint.textContent = t; hint.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 300 }); } }
@@ -100,12 +100,12 @@ const Dragon = (() => {
       const how = el("ul", "drhow");
       for (const t of ["Move with your mouse (or A/D). Jump with Space.", "Click to shoot arrows. Break the End Crystals first: they heal her.",
         "When she perches in the middle, get under her and click her to strike with your sword.", "Dodge her fireballs, her breath and her dives. Don't stare at the Endermen.",
-        "Press E to eat a Golden Apple."]) how.append(el("li", null, t));
+        "Press E to eat a Glawn Apple."]) how.append(el("li", null, t));
       const st = el("div", "drstats");
       const stat = (k, v) => { const d = el("div"); d.append(el("small", null, k), el("b", null, v)); st.append(d); };
       stat("Health", `${stats.hearts} hearts`); stat("Armor", `${stats.armor} (blocks ${Math.round(stats.block * 100)}%)`);
       stat("Sword", `${stats.sword ? stats.sword.name : "Your fists"} · ${fmt(stats.melee)}`); stat("Arrows", `${fmt(stats.arrow)} damage`);
-      stat("Golden Apples", String(stats.apples));
+      stat("Glawn Apples", String(stats.apples));
       const why = el("p", "drwhy", `Your hearts: ${stats.parts.base} to start, +${stats.parts.level} from your level, +${stats.parts.phases} from your phases, +${stats.parts.armor} from armor, +${stats.parts.sword} from your sword.`);
       const go = el("button", "drgo", "Enter The End"); go.type = "button";
       intro.append(pic, title, who, how, st, why, go);
@@ -289,7 +289,7 @@ const Dragon = (() => {
             : D.mode === "warn" ? "She's about to dive! Get away from the red marker"
             : men.some(m => m.angry) ? "An angry Enderman! Click it up close"
             : crystalsLeft() ? "Shoot the End Crystals on the pillars: they heal her"
-            : me.hp <= 6 && me.apples ? "Low health! Press E to eat a Golden Apple" : "Shoot her as she flies, and wait for her to perch");
+            : me.hp <= 6 && me.apples ? "Low health! Press E to eat a Glawn Apple" : "Shoot her as she flies, and wait for her to perch");
         }
       }
       const G_APPLE = stats.appleHeal || 4;

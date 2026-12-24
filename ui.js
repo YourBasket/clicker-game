@@ -171,10 +171,12 @@ function startDawnClicker() {
     set($("stageOf"), C.v2() ? `Phase ${C.s.v2.stage + 1} of ${V2S.length}` : `Phase ${C.s.verse.stage + 1} of ${VS.length}`);
     set($("phaseLabel"), other ? `Clicking As · Phase: ${st.name}` : "Dawn's Phase");
     // the chip on her card: a Dawn overcharging in the Power Chamber, or the Dawn boosted by Compound D
-    const hot = C.v2() ? G.mydawns.dawns.find(x => C.chargeState(x) === "on") : null, chip = $("cardChip");
+    // (only when the Dawn you're clicking as is the one overcharged; then her scene crackles with energy too)
+    const hot = C.v2() && G.mydawns.dawns.some(x => x.id === who.id) && C.chargeState(who) === "on" ? who : null, chip = $("cardChip");
+    $("scene").classList.toggle("overcharged", !!hot);
     if (hot) { chip.hidden = false; chip.className = "cchip hot"; set(chip, `${hot.name} Overcharged · ${clock(C.s.v2.charges[hot.id].left)}`); }
     else if (C.boostedDawn(who)) { chip.hidden = false; chip.className = "cchip serum"; set(chip, `Boosted by ${G.compound.name}`); }
-    else if (C.crafting() && C.s.v2.craft.waiting.length) { const n = C.s.v2.craft.waiting.length; chip.hidden = false; chip.className = "cchip ore"; set(chip, `${n} Ore${n > 1 ? "s" : ""} to Dig Out`); }
+    else if (C.crafting() && C.s.v2.craft.waiting.some(w => !w.dig)) { const n = C.s.v2.craft.waiting.filter(w => !w.dig).length; chip.hidden = false; chip.className = "cchip ore"; set(chip, `${n} Ore${n > 1 ? "s" : ""} to Dig Out`); }
     else chip.hidden = true;
     dressUp();
     // the Phase Up button sits in the "next" row, with what it costs under the bar
@@ -190,7 +192,7 @@ function startDawnClicker() {
       return;
     }
     if (!next) { set($("nextLabel"), C.v2() ? "Every Verse 2 Phase Reached" : "Every Dawnverse Phase Reached"); set($("nextPct"), "Final Phase"); $("nextBar").style.width = "100%"; return; }
-    set($("nextLabel"), "Next Dawn Phase: ???");
+    set($("nextLabel"), `Next Dawn Phase: ${next.name}`);
     if (C.atGate()) {   // Dawnlander is in the way (after a loss, she rests for a while first)
       const wait = C.gateWait(), mmss = `${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, "0")}`;
       set($("nextPct"), wait ? mmss : "Fight!");
@@ -201,12 +203,17 @@ function startDawnClicker() {
       return;
     }
     btn.classList.remove("gate");
-    const c = C.stageCost(), part = Math.min(1, C.s.points / c.dawns, C.s.verse.cd / c.cd), can = C.canStageUp();
+    // progress is what you've EARNED since this phase began, so spending never takes it back
+    const c = C.stageCost(), part = C.stagePart(), can = C.canStageUp(), pg = C.s.verse.prog;
     set($("nextPct"), Math.floor(part * 100) + "%");
     $("nextBar").style.width = part * 100 + "%";
-    setPlain(cost, `${fmt(c.dawns)} ${G.currency} + ${fmt(c.cd)} ${G.compound.name}`);
-    setPlain(btn, "Phase Up");
-    btn.classList.toggle("ready", can); btn.setAttribute("aria-disabled", !can);
+    // in Dawncraft the mine has to keep up: if it's below the level this phase needs, that's what the button says
+    const needMine = C.shaftNeed() > C.shaftLevel();
+    setPlain(cost, [`${fmt(Math.min(pg.dawns, c.dawns))} / ${fmt(c.dawns)} ${G.currency}`, `${fmt(Math.min(pg.cd, c.cd))} / ${fmt(c.cd)} ${G.compound.name}`,
+      ...(C.crafting() || needMine ? [`Dawn Mine Lv ${Math.min(C.shaftLevel(), C.shaftNeed())} / ${C.shaftNeed()}`] : [])].join(" · "));
+    setPlain(btn, needMine && part >= 1 ? "Upgrade Dawn Mine" : "Phase Up");
+    const go = can || (needMine && part >= 1);   // (Upgrade Mine takes you to the Mine)
+    btn.classList.toggle("ready", go); btn.setAttribute("aria-disabled", !go);
   }
   // The store looks (after Dawnos): color style and border on her picture, and the site's background.
   let dressed = "";
@@ -1133,40 +1140,92 @@ function startDawnClicker() {
   /* ---------- THE POWER CHAMBER (Verse 2, replaces the Compound D tab) ---------- */
   const CH = G.chamber;
   function chamberView() {
-    const head = h("div", { class: "storetop chtop" }), core = h("div", { class: "chcore", "aria-hidden": "true" }, h("i"), h("i"), h("i")), info = h("div", { class: "chinfo" }), list = h("div", { class: "chgrid" });
-    let key = "";
+    const head = h("div", { class: "storetop chtop" }), list = h("div", { class: "chgrid" });
     const mmss = secs => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, "0")}`;
-    const pourBox = h("div", { class: "chpour" }), orb = h("div", { class: "chorb" }, core, info);
-    return [[head, h("div", { class: "chrow" }, orb, pourBox), list], () => {
-      const en = C.s.v2.energy, slots = C.chargeSlots(), using = C.chargingNow();
-      core.classList.toggle("busy", using > 0);
-      const nextSlot = CH.slots.find(at => C.s.v2.stage < at);
-      info.replaceChildren(h("b", null, `${using} of ${slots} Slot${slots === 1 ? "" : "s"} in Use`), h("small", null, nextSlot != null ? `Another Slot Opens at Phase ${nextSlot + 1}` : "Every Slot Is Open"));
+    let picked = null;   // (tap a Dawn, then tap a slot: for touch screens and keyboards)
+    // THE SLOTS: drag a Dawn from your Dawn Force into an open one to overcharge her. Locked ones say what opens them.
+    const slotRow = h("div", { class: "chslots" });
+    const slotEls = CH.slots.map((at, i) => {
+      const el = h("div", { class: "chslot", role: "button", tabindex: "0", "data-slot": i });
+      el.ondragover = e => { if (el.classList.contains("open")) { e.preventDefault(); el.classList.add("hover"); } };
+      el.ondragleave = () => el.classList.remove("hover");
+      el.ondrop = e => { e.preventDefault(); el.classList.remove("hover"); const x = G.mydawns.dawns.find(y => y.id === e.dataTransfer.getData("text/dawn")); if (x) tryCharge(x, i); };
+      el.onclick = el.onkeydown = e => {
+        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+        if (e.type === "keydown") e.preventDefault();
+        if (el.classList.contains("locked")) return C.say(`This slot opens at Phase ${at + 1}`);
+        if (!el.classList.contains("open")) return;
+        if (!picked) return C.say("Drag a Dawn here from below, or tap a Dawn and then tap this slot");
+        tryCharge(picked, i); picked = null; key = "";
+      };
+      return el;
+    });
+    slotRow.append(...slotEls);
+    // THE SILO: Compound D flows in as you earn it; Make Energy turns it into energy for overcharging
+    const liquid = h("i", { class: "siloliquid" }, h("i", { class: "silowave" }), h("i", { class: "silowave b" }));
+    const silo = h("div", { class: "silo", role: "img" }, h("span", { class: "silotank" }, liquid, h("span", { class: "siloglass" })), h("span", { class: "silolid" }));
+    const siloText = h("div", { class: "silotext" });
+    const makeBtn = h("button", { type: "button", class: "small blue makeen", onclick: () => {
+      const n = C.makeEnergy(); if (!n) return C.say(`The silo is empty. It fills with the ${CDC.name} you earn`);
+      Music.sfx("inject", .6); silo.classList.remove("zap"); void silo.offsetWidth; silo.classList.add("zap");
+      C.say(`+${fmt(n)} energy`); save(); key = ""; draw();
+    } }, h("i", { class: "bolt", "aria-hidden": "true" }), "Make Energy");
+    const siloBox = h("div", { class: "chpour chsilo" }, silo, h("div", { class: "silocol" }, siloText, makeBtn));
+    const hint = h("p", { class: "chhint" });
+    let key = "";
+    return [[head, h("div", { class: "chrow chrow2" }, slotRow, siloBox), hint, list], () => {
+      const en = C.s.v2.energy, slots = C.chargeSlots();
+      // the silo
+      { const cap = C.siloCap(), sv = C.s.v2.silo, part = Math.min(1, sv / cap), full = sv >= cap;
+        liquid.style.height = (part * 100).toFixed(1) + "%"; silo.classList.toggle("full", full);
+        silo.setAttribute("aria-label", `Silo ${Math.floor(part * 100)}% full`);
+        const rate = C.cdRate(), sk = [Math.floor(part * 200), full, Math.floor(Math.log10(1 + rate) * 10)].join();
+        if (siloText.dataset.k !== sk) { siloText.dataset.k = sk;
+          siloText.replaceChildren(h("small", null, `Silo of ${CDC.name}`), h("b", null, `${fmt(Math.floor(sv))} / ${fmt(cap)}`),
+            h("span", { class: "gsub" }, plain(full ? `Full. Make energy to make room` : `Filling at ${fmt(rate)} per second`))); }
+        makeBtn.setAttribute("aria-disabled", String(sv < 1)); }
+      // the slots (each overcharge sits in the slot she was dropped in)
+      const active = G.mydawns.dawns.filter(x => C.chargeState(x) === "on").map(x => ({ x, c: C.s.v2.charges[x.id] }));
+      const bySlot = new Map(); active.forEach(a => { let i = a.c.slot ?? 0; while (bySlot.has(i)) i++; bySlot.set(i, a); });
+      slotEls.forEach((el, i) => {
+        const locked = i >= slots, a = bySlot.get(i), sk = locked ? "L" : a ? a.x.id + Math.ceil(a.c.left) : "O" + (picked ? picked.id : "");
+        if (el.dataset.k === sk) return; el.dataset.k = sk;
+        el.className = "chslot" + (locked ? " locked" : a ? " on" : " open") + (picked && !locked && !a ? " ready" : "");
+        if (locked) { el.setAttribute("aria-label", `Locked slot: opens at Phase ${CH.slots[i] + 1}`); el.replaceChildren(h("span", { class: "chlock", "aria-hidden": "true" }), h("b", null, "Locked"), h("small", null, `Opens at Phase ${CH.slots[i] + 1}`)); }
+        else if (a) { el.setAttribute("aria-label", `${a.x.name}, overcharged, ${mmss(a.c.left)} left`);
+          el.replaceChildren(h("span", { class: "rart" }, photo({ image: a.x.image, name: a.x.name })), h("span", { class: "chslotinfo" }, h("b", null, a.x.name), h("small", null, `Overcharged · ${mmss(a.c.left)}`)),
+            h("i", { class: "chtime", style: `width:${(a.c.left / (CH.minutes * 60) * 100).toFixed(1)}%` })); }
+        else { el.setAttribute("aria-label", picked ? `Open slot: put ${picked.name} here` : "Open slot: drag a Dawn here");
+          el.replaceChildren(h("span", { class: "chplus", "aria-hidden": "true" }, "+"), h("b", null, picked ? `Put ${picked.name} Here` : "Drop a Dawn Here"), h("small", null, "Open Slot")); }
+      });
       const have = G.mydawns.dawns.filter(x => C.mineHas(x) && !x.gift);
-      const k = [Math.floor(Math.log10(1 + en) * 20), Math.floor(C.s.verse.cd > 0 ? Math.log10(C.s.verse.cd) * 4 : -1), slots, using, ...have.map(x => C.chargeState(x) + C.mineLv(x.id) + ":" + Math.ceil((C.s.v2.charges[x.id]?.left || C.s.v2.charges[x.id]?.cool || 0)))].join("|");
+      const k = [Math.floor(Math.log10(1 + en) * 20), slots, picked?.id, ...have.map(x => C.chargeState(x) + C.mineLv(x.id) + ":" + Math.ceil((C.s.v2.charges[x.id]?.left || C.s.v2.charges[x.id]?.cool || 0) / 5))].join("|");
       if (k === key) return;
       key = k;
-      const pourBtn = h("button", { type: "button", class: "small blue", "aria-disabled": String(C.s.verse.cd < 1), onclick: () => { const n = C.pour(); if (!n) return C.say(`You don't have any ${CDC.name} to pour in`); Music.sfx("inject", .6); save(); draw(); C.say(`Poured ${fmt(n)} ${CDC.name} into the ${CH.name}`); } }, `Pour In ${Math.round(CH.pour * 100)}% of Your ${CDC.name}`);
       head.replaceChildren(tabHead(CH.name, null, h("b", { class: "energy" }, `${fmt(Math.floor(en))} Energy`)),
-        h("p", { class: "tabsub" }, plain(`${G.verse2.name} only. Overcharge a Dawn for ${CH.minutes} minutes: ability x${CH.power}, not held back, and her kind earns x${CH.force}. Then she cools down for ${CH.cooldown}. Higher-level Dawns take more energy.`)));
-      pourBox.replaceChildren(h("small", null, plain(`${fmt(Math.floor(C.s.verse.cd))} ${CDC.name}`)), pourBtn);
+        h("p", { class: "tabsub" }, plain(`The ${CDC.name} you earn fills the silo; press Make Energy to turn it into energy. Drag a Dawn into an open slot to overcharge her for ${CH.minutes} minutes: ability x${CH.power}, not held back, and her kind earns x${CH.force}. Then she cools down for ${CH.cooldown}. Higher-level Dawns take more energy.`)));
+      setPlain(hint, picked ? `${picked.name} is picked: tap an open slot to overcharge her (or tap her again to put her back)` : "Your Dawn Force · drag a Dawn up into an open slot");
       list.replaceChildren(...have.map(x => {
         const st = C.chargeState(x), c = C.s.v2.charges[x.id], cost = C.chargeCost(x), can = C.canCharge(x);
         const state = st === "on" ? h("span", { class: "chstate on" }, `Overcharged · ${mmss(c.left)}`) : st === "cooling" ? h("span", { class: "chstate cool" }, `Cooling · ${mmss(c.cool)}`)
           : h("span", { class: "chstate" }, h("i", { class: "bolt", "aria-hidden": "true" }), fmt(cost));
-        return h("button", { type: "button", class: `chcard ${st}${can ? " can" : ""}`, "aria-disabled": String(!can), onclick: () => tryCharge(x) },
+        const card = h("button", { type: "button", class: `chcard ${st}${can ? " can" : ""}${picked === x ? " picked" : ""}`, draggable: st === "ready" ? "true" : "false", "aria-pressed": String(picked === x),
+          onclick: () => { if (st !== "ready") return tryCharge(x); picked = picked === x ? null : x; key = ""; draw(); } },
           h("span", { class: "rart" }, photo({ image: x.image, name: x.name })),
           h("span", { class: "strip" }, h("b", null, x.name), h("span", { class: "flvl" }, `Lv ${C.mineLv(x.id)} · ${abilityText(x, Math.max(1, C.mineLv(x.id)))}`), state));
+        card.ondragstart = e => { if (st !== "ready") return e.preventDefault(); e.dataTransfer.setData("text/dawn", x.id); e.dataTransfer.effectAllowed = "move"; slotRow.classList.add("dragging"); card.classList.add("lifted"); };
+        card.ondragend = () => { slotRow.classList.remove("dragging"); card.classList.remove("lifted"); };
+        return card;
       }));
     }];
   }
-  function tryCharge(x) {
+  function tryCharge(x, slot) {
     const st = C.chargeState(x), cost = C.chargeCost(x);
     if (st === "on") return C.say(`${x.name} is already overcharged`);
     if (st === "cooling") return C.say(`${x.name} is cooling down`);
     if (C.chargingNow() >= C.chargeSlots()) return C.say(`The ${CH.name} is full. Wait for an overcharge to wear off`);
     if (C.s.v2.energy < cost) return C.say(`Overcharging ${x.name} takes ${fmt(cost)} energy`);
-    if (!C.charge(x.id)) return;
+    if (!C.charge(x.id, slot)) return;
     Music.sfx("arrive"); save(); draw(); C.say(`${x.name} is overcharged for ${CH.minutes} minutes!`);
   }
 
@@ -1236,7 +1295,7 @@ function startDawnClicker() {
     if (wait) return C.say(`The ${DRG.name} is resting · ${clock(wait)}`);
     if (!C.canFightDragon()) return;
     const st = C.dragonStats();
-    popup(plain(`Fight the ${DRG.name}?`), `Your health: ${st.hearts} hearts and ${st.armor} armor. Your sword: ${st.sword ? st.sword.name : "your fists"}. Golden Apples: ${st.apples}. Better gear from the Crafting Table makes this a lot easier. If you lose, you lose ${Math.round(DRG.loseDawns * 100)}% of your Dawns and she rests for ${Math.round(DRG.rest / 60)} minutes.`,
+    popup(plain(`Fight the ${DRG.name}?`), `Your health: ${st.hearts} hearts and ${st.armor} armor. Your sword: ${st.sword ? st.sword.name : "your fists"}. Glawn Apples: ${st.apples}. Better gear from the Crafting Table makes this a lot easier. If you lose, you lose ${Math.round(DRG.loseDawns * 100)}% of your Dawns and she rests for ${Math.round(DRG.rest / 60)} minutes.`,
       [["Not Yet"], ["Craft Gear", () => open("mine")], ["Fight!", startDragon, true]], DRG.image);
   }
   function startDragon() {
@@ -1609,6 +1668,11 @@ function startDawnClicker() {
   const every = sec => sec >= 90 ? `${Math.round(sec / 60)} min` : `${Math.round(sec)} s`;
   // your Dawns' hearts in the fight, as Minecraft-style hearts
   const hearts = n => h("span", { class: "hearts", "aria-label": `${n} hearts` }, ...Array.from({ length: Math.min(n, 30) }, () => h("i", { class: "heart" })));
+  // an ore your miners finished digging out
+  C.onDug = o => {
+    Music.sfx("a-token"); C.say(`Your miners dug out ${o.name}!`);
+    save(); draw();
+  };
   C.onOre = o => {
     Music.sfx("a-catch");
     C.say(`Your miners found ${o.name}! Dig it out in the Mine`);
@@ -1619,19 +1683,41 @@ function startDawnClicker() {
   function mineView() {
     let mode = "mine", caveKey = "", craftKey = "";
     const tag = h("span", { class: "digtag" });
-    const segBtns = [["mine", "The Mine"], ["craft", "Crafting Table"]].map(([id, label]) => h("button", { type: "button", "aria-pressed": String(id === mode), onclick: () => { mode = id; segBtns.forEach((b, i) => b.setAttribute("aria-pressed", String(["mine", "craft"][i] === id))); caveKey = craftKey = ""; drawMine(); } }, label));
-    const head = tabHead("Mine", tag, h("div", { class: "seg", role: "group", "aria-label": "Mine or Crafting Table" }, ...segBtns));
+    const segBtns = [["mine", "Dawn Mine"], ["craft", "Crafting Table"]].map(([id, label]) => h("button", { type: "button", "aria-pressed": String(id === mode), onclick: () => { mode = id; segBtns.forEach((b, i) => b.setAttribute("aria-pressed", String(["mine", "craft"][i] === id))); caveKey = craftKey = ""; drawMine(); } }, label));
+    const head = tabHead("Dawn Mine", tag, h("div", { class: "seg", role: "group", "aria-label": "Dawn Mine or Crafting Table" }, ...segBtns));
     const sub = h("p", { class: "tabsub" });
     // --- the mine ---
     const crewTop = h("div", { class: "crewtop" }), slider = h("input", { type: "range", min: "0", max: "0", step: "1", class: "crewslider", "aria-label": "Miners in the mine",
       oninput: () => { C.setMiners(+slider.value); save(); draw(); } });
-    const quick = h("div", { class: "seg crewquick" }, ...[["None", 0], ["Half", .5], ["All", 1]].map(([label, f]) => h("button", { type: "button", onclick: () => { C.setMiners(Math.round(C.collectorsAll() * f)); save(); draw(); } }, label)));
+    const quick = h("div", { class: "seg crewquick" }, ...[["None", 0], ["Half", .5], ["Max", 1]].map(([label, f]) => h("button", { type: "button", onclick: () => { C.setMiners(Math.round(Math.min(C.collectorsAll(), C.shaftCap()) * f)); save(); draw(); } }, label)));
     const crewNote = h("p", { class: "crewnote" });
     const crew = h("div", { class: "crew" }, crewTop, h("div", { class: "crewrow" }, slider, quick), crewNote);
     const COLS = 12, ROWS = 5, cave = h("div", { class: "cave", role: "grid", "aria-label": "The mine" });
     const cells = Array.from({ length: COLS * ROWS }, (_, i) => { const b = h("button", { type: "button", class: "cell", tabindex: "-1", "aria-label": "Stone" }); b.style.backgroundImage = `url(${Pix.block("stone")})`; cave.append(b); return b; });
     const caveNote = h("p", { class: "cavenote" }), hunt = h("div", { class: "hunt" }), hotbar = h("div", { class: "hotbar" });
-    const mineBox = h("div", { class: "minebox" }, crew, h("div", { class: "cavewrap" }, cave, caveNote), hunt, hotbar);
+    // MINE LEVEL: more miners fit, and good ores turn up more often; Dawncraft phases need it to keep up
+    const lvlCard = h("div", { class: "mlvl" });
+    let lvlKey = "";
+    function drawLevel() {
+      const cr = C.s.v2.craft, L = C.shaftLevel(), cap = C.shaftCap(), next = G.dawncraft.levels[L], cost = C.shaftUpCost(), need = C.shaftNeed(), can = C.canShaftUp();
+      const k = [L, can, need, JSON.stringify(cr.ores), Math.floor(Math.log10(Math.max(1, C.s.points)) * 3)].join("|");
+      if (k === lvlKey) return; lvlKey = k;
+      const luck = lv => `${oreOf("gold").name} x${lv.luck.gold} · ${oreOf("diamond").name} x${lv.luck.diamond}`;
+      lvlCard.replaceChildren(
+        h("div", { class: "mlhead" }, pixImg(Pix.block("stone"), "pix mlicon"), h("div", null, h("small", null, "Dawn Mine Level"), h("b", null, `${L}`), h("span", { class: "mlmax" }, plain(`of ${G.dawncraft.levels.length}`)))),
+        h("div", { class: "mlstats" },
+          h("div", null, h("small", null, "Miners That Fit"), h("b", null, fmt(cap)), next ? h("span", { class: "gsub" }, plain(`${fmt(next.miners)} at level ${L + 1}`)) : ""),
+          h("div", null, h("small", null, "Luck"), h("b", null, luck(G.dawncraft.levels[L - 1])), next ? h("span", { class: "gsub" }, plain(`${luck(next)} at level ${L + 1}`)) : "")),
+        cost ? h("div", { class: "mlup" },
+          h("span", { class: "costs" }, h("span", { class: "cost" + (C.s.points >= cost.dawns ? "" : " short") }, h("i", { class: "coinicon", "aria-hidden": "true" }), fmt(cost.dawns)),
+            ...DCR.ores.filter(o => cost[o.id]).map(o => h("span", { class: "cost" + (cr.ores[o.id] >= cost[o.id] ? "" : " short") }, pixImg(Pix.ore(o.id)), `${cost[o.id]}`))),
+          h("button", { type: "button", class: "craftbtn mlbtn", "aria-disabled": String(!can), onclick: () => {
+            if (!C.shaftUp()) return C.say("You need more Dawns or ore to upgrade the mine");
+            Music.sfx("slot", 3); C.say(`The mine is now level ${C.shaftLevel()}! More miners fit, and good ores turn up more often`); lvlKey = ""; save(); draw();
+          } }, `Upgrade to Level ${L + 1}`)) : h("p", { class: "mlnote done" }, "The mine is fully upgraded."),
+        need > L ? h("p", { class: "mlnote" }, plain(`Dawn's next phase needs Dawn Mine Level ${need}.`)) : "");
+    }
+    const mineBox = h("div", { class: "minebox" }, lvlCard, crew, h("div", { class: "cavewrap" }, cave, caveNote), hunt, hotbar);
     // where each waiting ore sits in the wall (always the same spot for the same ore)
     const spotOf = (id, used) => { let k = id % cells.length; while (used.has(k)) k = (k + 7) % cells.length; used.add(k); return k; };
     function chip(b, x, y, color) {   // little bits flying off the block you hit
@@ -1643,22 +1729,26 @@ function startDawnClicker() {
       }
     }
     function drawCave() {
-      const cr = C.s.v2.craft, key = cr.waiting.map(w => w.id + ":" + w.left).join() + "|" + C.digTimes();
+      const cr = C.s.v2.craft, key = cr.waiting.map(w => w.id + ":" + w.dig + ":" + Math.ceil(w.left)).join() + "|" + C.digTimes() + "|" + (C.miners() > 0);
       if (key === caveKey) return;
       caveKey = key;
       const used = new Set(), at = new Map(cr.waiting.map(w => [spotOf(w.id, used), w]));
       cells.forEach((b, k) => {
         const w = at.get(k);
         if (!w) { if (b.dataset.ore) { b.dataset.ore = ""; b.classList.remove("ore"); b.style.backgroundImage = `url(${Pix.block("stone")})`; b.replaceChildren(); b.tabIndex = -1; b.setAttribute("aria-label", "Stone"); b.onclick = null; } return; }
-        const o = oreOf(w.ore), full = C.hitsFor(w.ore), stage = Math.max(0, Math.min(9, Math.round((1 - w.left / full) * 9)));
-        b.dataset.ore = w.ore; b.classList.add("ore"); b.tabIndex = 0; b.style.backgroundImage = `url(${Pix.block(w.ore)})`;
-        b.setAttribute("aria-label", `${o.name} ore, ${w.left} more hit${w.left === 1 ? "" : "s"}`);
-        b.replaceChildren(...(stage ? [pixImg(Pix.crack(stage), "crack")] : []));
+        const o = oreOf(w.ore), part = w.dig ? 1 - w.left / w.total : 0, stage = Math.max(0, Math.min(9, Math.round(part * 9)));
+        b.dataset.ore = w.ore; b.classList.add("ore"); b.classList.toggle("digging", !!w.dig); b.tabIndex = 0; b.style.backgroundImage = `url(${Pix.block(w.ore)})`;
+        const paused = w.dig && !C.miners();
+        b.setAttribute("aria-label", w.dig ? `${o.name} ore, miners digging it out, ${clock(Math.ceil(w.left))} left` : `${o.name} ore: click to have your miners dig it out (${clock(C.digSecs(w.ore))})`);
+        b.replaceChildren(...(stage ? [pixImg(Pix.crack(stage), "crack")] : []),
+          ...(w.dig ? [h("span", { class: "digtime" + (paused ? " paused" : "") }, paused ? "Paused" : clock(Math.ceil(w.left))), h("i", { class: "digbar", style: `width:${(part * 100).toFixed(1)}%` })]
+            : [h("span", { class: "digtime soon" }, clock(C.digSecs(w.ore)))]));
         b.onclick = e => {
           const r = C.dig(w.id), box = cave.getBoundingClientRect(), bb = b.getBoundingClientRect();
-          chip(b, bb.left - box.left + bb.width / 2, bb.top - box.top + bb.height / 2, r === "got" ? o.color : "#8a8a90");
-          if (r === "got") { Music.sfx("a-token"); C.say(`+1 ${o.name}`); b.animate([{ transform: "scale(1)" }, { transform: "scale(1.25)", filter: "brightness(2)" }, { transform: "scale(1)" }], { duration: 300 }); save(); }
-          else { Music.sfx("a-brick"); b.animate([{ transform: "translate(0,0)" }, { transform: "translate(-2px,1px)" }, { transform: "translate(2px,-1px)" }, { transform: "translate(0,0)" }], { duration: 120 }); }
+          if (r === "busy") C.say(C.miners() ? `Your miners are digging out this ${o.name} · ${clock(Math.ceil(w.left))} left` : `Put miners in the Dawn Mine to keep digging`);
+          if (r === "start") { chip(b, bb.left - box.left + bb.width / 2, bb.top - box.top + bb.height / 2, "#8a8a90"); Music.sfx("a-brick");
+            C.say(C.miners() ? `Your miners are digging out the ${o.name} · ${clock(w.total)}` : `Put miners in the Dawn Mine to dig it out`);
+            b.animate([{ transform: "translate(0,0)" }, { transform: "translate(-2px,1px)" }, { transform: "translate(2px,-1px)" }, { transform: "translate(0,0)" }], { duration: 120 }); save(); }
           draw();
           if (e.detail === 0) setTimeout(() => cells.find(c => c.dataset.ore)?.focus(), 0);   // keyboard: stay on an ore
         };
@@ -1672,7 +1762,7 @@ function startDawnClicker() {
       const ore = Object.keys(it.cost)[0], cellsOf = (RECIPE[it.kind] || RECIPE.helmet).join("");
       return h("div", { class: "cgrid", "aria-hidden": "true" }, ...[...cellsOf].map(ch => h("span", { class: "cg" }, ch === "X" ? pixImg(Pix.ore(ore)) : ch === "S" ? pixImg(Pix.item("stick")) : ch === "A" ? pixImg(Pix.item("apple", "red")) : "")));
     }
-    const effect = it => it.kind === "pickaxe" ? `Ores found x${it.find} faster, dug out in ${Math.round(100 / it.dig)}% of the clicks`
+    const effect = it => it.kind === "pickaxe" ? `Ores found x${it.find} faster, dug out x${it.dig} faster`
       : it.kind === "sword" ? `Clicks earn x${it.clicks} · Fight: ${it.damage} damage, +${it.hearts} heart${it.hearts > 1 ? "s" : ""}`
       : it.kind === "apple" ? `Heals ${it.heal} hearts in the dragon fight · You have ${C.s.v2.craft.apples} of ${it.most}`
       : `Everything earns +${Math.round(it.earn * 100)}% · Fight: ${it.armor} armor`;
@@ -1699,26 +1789,28 @@ function startDawnClicker() {
             h("div", { class: "rfoot" }, h("span", { class: "costs" }, ...costChips(it)),
               got ? h("span", { class: "crafted" }, "✓ Crafted")
                 : h("button", { type: "button", class: "craftbtn", "aria-disabled": String(!can), onclick: () => {
-                  if (!C.craft(it.id)) return C.say(it.kind === "apple" && cr.apples >= it.most ? `You can carry ${it.most} Golden Apples at most` : `You need more ore for the ${it.name}`);
+                  if (!C.craft(it.id)) return C.say(it.kind === "apple" && cr.apples >= it.most ? `You can carry ${it.most} Glawn Apples at most` : `You need more ore for the ${it.name}`);
                   Music.sfx("slot", 3); C.say(`You crafted ${it.kind === "apple" ? "a" : "the"} ${it.name}!`); craftKey = ""; save(); draw();
                 } }, it.kind === "apple" ? "Craft" : "Craft")));
         })))));
     }
     function drawMine() {
-      const cr = C.s.v2.craft, all = C.collectorsAll(), m = C.miners(), waiting = cr.waiting.length;
+      const cr = C.s.v2.craft, all = C.collectorsAll(), m = C.miners(), waiting = cr.waiting.filter(w => !w.dig).length, digging = cr.waiting.length - waiting;
       mineBox.hidden = mode !== "mine"; craftBox.hidden = mode !== "craft";
       tag.hidden = !waiting; setPlain(tag, `${waiting} Ore${waiting === 1 ? "" : "s"} to Dig Out`);
-      setPlain(sub, mode === "mine" ? `In ${DCR.name}, your collectors are miners. Miners in the mine don't bring in ${G.compound.name}, but they find iron, gold and diamond for you to dig out.`
+      setPlain(sub, mode === "mine" ? `In ${DCR.name}, your collectors are miners. Miners in the Dawn Mine don't bring in ${G.compound.name}, but they find ${DCR.ores.map(o => o.name).join(", ").replace(/, ([^,]*)$/, " and $1")} for you to dig out.`
         : "Craft gear from the ores you dig out. Gear makes you earn more, and gets you ready for the Ender Dragdawn.");
       if (mode === "mine") {
-        slider.max = String(all); if (document.activeElement !== slider) slider.value = String(m);
-        crewTop.replaceChildren(h("div", null, h("small", null, "Miners in the Mine"), h("b", null, `${fmt(m)} of ${fmt(all)}`)),
+        drawLevel();
+        const cap = Math.min(all, C.shaftCap());
+        slider.max = String(cap); if (document.activeElement !== slider) slider.value = String(m);
+        crewTop.replaceChildren(h("div", null, h("small", null, "Miners in the Dawn Mine"), h("b", null, `${fmt(m)} of ${fmt(cap)}`), m ? h("span", { class: "gsub minesplit" }, `${fmt(C.searchers())} Searching · ${fmt(C.diggers())} Digging`) : "", h("span", { class: "gsub" }, plain(all > C.shaftCap() ? `The Dawn Mine fits ${fmt(C.shaftCap())} (you have ${fmt(all)} collectors)` : `You have ${fmt(all)} collectors`))),
           h("div", null, h("small", null, `${G.compound.name} from the Rest`), h("b", { class: "blue" }, `${fmt(C.cdRate())} per Second`)));
         setPlain(crewNote, !all ? `Make ${DCR.miner}s in the ${D.armyName} first (they're your collectors), then send them down here.` : !m ? "Send some miners down to start finding ores." : waiting >= DCR.waiting ? `The mine is full: dig out what's waiting so your miners can find more.` : "");
         drawCave();
-        setPlain(caveNote, waiting ? "Click an ore to dig it out" : m ? "Your miners are searching…" : "");
-        const crewF = 1 - Math.exp(-m / DCR.crew);
-        hunt.replaceChildren(...DCR.ores.map(o => h("div", { class: "huntrow" }, pixImg(Pix.block(o.id)), h("div", null, h("b", null, o.name), h("small", null, m ? plain(`About every ${every(o.every / crewF / C.findTimes())}`) : "No miners")),
+        setPlain(caveNote, waiting ? "Click an ore to send your miners to dig it out" : digging && m ? "Your miners are digging…" : digging ? "Put miners in the Dawn Mine to keep digging" : m ? "Your miners are searching…" : "");
+        const sm = C.searchers(), crewF = 1 - Math.exp(-sm / DCR.crew);
+        hunt.replaceChildren(...DCR.ores.map(o => h("div", { class: "huntrow" }, pixImg(Pix.block(o.id)), h("div", null, h("b", null, o.name), h("small", null, !m ? "No miners" : !sm ? plain("Everyone's digging") : plain(`About every ${every(o.every / crewF / C.findTimes() / C.shaftLuck(o.id))}`))),
           h("span", { class: "bar" }, h("i", { style: `width:${Math.floor(cr.found[o.id] * 100)}%;background:${o.color}` })))));
         hotbar.replaceChildren(...DCR.ores.map(o => h("span", { class: "slot" }, pixImg(Pix.ore(o.id)), h("b", null, fmt(cr.ores[o.id])), h("small", null, o.name))),
           h("button", { type: "button", class: "small gocraft", onclick: () => segBtns[1].click() }, pixImg(Pix.block("table")), "Crafting Table"));
@@ -1843,6 +1935,7 @@ function startDawnClicker() {
   // the Stage Up button (the Dawnverse)
   $("stageUp").onclick = () => {
     if (C.dragonAt()) return tryDragon();
+    if (C.shaftNeed() > C.shaftLevel() && C.stagePart() >= 1) return open("mine");   // the mine needs upgrading first
     if (C.atGate()) return tryGate();
     const to = C.stageUp();
     if (!to) { const c = C.stageCost(); return C.say(`Phase Up needs ${fmt(c.dawns)} ${G.currency} and ${fmt(c.cd)} ${G.compound.name}`); }
@@ -1926,7 +2019,7 @@ function startDawnClicker() {
       nav[id].setAttribute("aria-label", nav[id].lastChild.textContent);
       if (id === "mine") {   // how many ores are waiting to be dug out
         let b = nav[id].querySelector(".tbadge"); if (!b) { b = h("i", { class: "tbadge" }); nav[id].prepend(b); }
-        const n = C.crafting() ? C.s.v2.craft.waiting.length : 0; b.hidden = !n; if (b.textContent !== String(n)) b.textContent = n;
+        const n = C.crafting() ? C.s.v2.craft.waiting.filter(w => !w.dig).length : 0; b.hidden = !n; if (b.textContent !== String(n)) b.textContent = n;
       }
     }
     for (const [b2, id] of [["arcadeBtn", "arcade"], ["storeBtn", "store"], ["lockerBtn", "locker"], ["stocksBtn", "stocks"]]) { $(b2).hidden = !C.s.dawnos.won; $(b2).setAttribute("aria-pressed", tab === id); }
@@ -2014,6 +2107,10 @@ function startDawnClicker() {
       const r = await fetch(LB.url + "/top", { cache: "no-store" });
       if (!r.ok) throw 0;
       board = await r.json(); lbState = "ok";
+      // your rank, from the list (so the button shows it right away, not only after your next score goes up)
+      const at = me.name ? (board.players || []).findIndex(p => p.name && p.name.toLowerCase() === me.name.toLowerCase()) : -1;
+      if (at >= 0 && (!myRank || myRank <= board.players.length)) myRank = at + 1;
+      drawBoardBtn();
       if (!me.name) askName();
     } catch { lbState = "offline"; }
     if (!boardEl.querySelector(".profile")) drawBoard();   // while a player's profile is open, leave it alone (it updates after it's closed)
@@ -2145,7 +2242,13 @@ function startDawnClicker() {
     const fast = setInterval(() => { if (!body.isConnected) return clearInterval(fast); loadNews(); }, 15000);   // while the News is open, new posts show up within 15 seconds
     return [[top, body], paint];
   }
-  const drawBoardBtn = () => { $("rankBtn").replaceChildren(myRank && me.name ? `#${myRank} · ` : "", myRank && me.name ? raw(me.name) : "Leaderboard"); };
+  // the button at the top right: your rank on the leaderboard and your name ("#3 · Cade"), or just "Leaderboard" before you have a name
+  const drawBoardBtn = () => {
+    const b = $("rankBtn"); if (!b) return;
+    if (!me.name) { b.replaceChildren("Leaderboard"); b.setAttribute("aria-label", "Leaderboard"); return; }
+    b.replaceChildren(h("span", { class: "rkno" }, myRank ? `#${fmt(myRank)}` : "#–"), h("span", { class: "rkname" }, raw(me.name)));
+    b.setAttribute("aria-label", `Leaderboard: you're ${myRank ? "#" + myRank : "not ranked yet"} as ${me.name}`);
+  };
 
   // the stats your mini profile shows other players
   function myProfile() {

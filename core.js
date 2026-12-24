@@ -31,22 +31,25 @@ const Core = (() => {
     n.vmark = true;
     n.legacy = Math.floor(num(d.legacy));
     const v2 = d.v2 && typeof d.v2 === "object" ? d.v2 : {};
-    n.v2 = { stage: Math.min(V2.stages.length - 1, Math.floor(num(v2.stage))), energy: num(v2.energy), charges: {}, intro: v2.intro === true };
+    n.v2 = { stage: Math.min(V2.stages.length - 1, Math.floor(num(v2.stage))), energy: num(v2.energy), silo: num(v2.silo), charges: {}, intro: v2.intro === true };
     for (const [id, c] of Object.entries(v2.charges && typeof v2.charges === "object" ? v2.charges : {}))
-      if (MD.dawns.some(x => x.id === id) && c && typeof c === "object") n.v2.charges[id] = { left: Math.min(CH.minutes * 60, num(c.left)), cool: Math.min(CH.cooldown * 60, num(c.cool)) };
+      if (MD.dawns.some(x => x.id === id) && c && typeof c === "object") n.v2.charges[id] = { left: Math.min(CH.minutes * 60, num(c.left)), cool: Math.min(CH.cooldown * 60, num(c.cool)), slot: Math.max(0, Math.min(CH.slots.length - 1, Math.floor(num(c.slot)))) };
     n.vready = d.vready === true;   // the "ready for Verse 2" popup was shown
     // DAWNCRAFT: miners in the mine, ores you have, ores waiting to be dug out, what you've crafted, and the dragon
     const cr = v2.craft && typeof v2.craft === "object" ? v2.craft : {};
     n.v2.craft = { miners: Math.floor(num(cr.miners)), ores: {}, found: {}, waiting: [], items: {}, apples: 0,
       won: cr.won === true, wins: Math.floor(num(cr.wins)), rest: Math.min(DR.rest, num(cr.rest)), dug: {} };
+    // the mine's level (saves from before mine levels start at the level their phase needs, so nobody gets stuck)
+    n.v2.craft.mlv = Math.max(1, Math.min(DC.levels.length, Math.floor(num(cr.mlv)) || (n.vn === 2 ? DC.phaseNeeds[Math.min(n.v2.stage, DC.phaseNeeds.length - 1)] || 1 : 1)));
     for (const o of DC.ores) { n.v2.craft.dug[o.id] = Math.floor(num(cr.dug?.[o.id])); n.v2.craft.ores[o.id] = Math.floor(num(cr.ores?.[o.id])); n.v2.craft.found[o.id] = Math.min(.999, num(cr.found?.[o.id])); }
     n.v2.craft.waiting = (Array.isArray(cr.waiting) ? cr.waiting : []).filter(w => w && DC.ores.some(o => o.id === w.ore)).slice(0, DC.waiting)
-      .map(w => ({ ore: w.ore, left: Math.max(1, Math.min(DC.ores.find(o => o.id === w.ore).hits, Math.floor(num(w.left)) || 1)), id: Math.floor(num(w.id)) || Math.floor(Math.random() * 1e9) }));
+      .map(w => { const o = DC.ores.find(x => x.id === w.ore), dig = w.dig === 1, total = dig ? Math.max(1, Math.min(o.secs, num(w.total) || o.secs)) : 0;
+        return { ore: w.ore, dig: dig ? 1 : 0, total, left: dig ? Math.max(0, Math.min(total, num(w.left))) : 0, id: Math.floor(num(w.id)) || Math.floor(Math.random() * 1e9) }; });
     for (const it of DC.items) if (it.kind !== "apple" && cr.items?.[it.id] === true) n.v2.craft.items[it.id] = true;
     n.v2.craft.apples = Math.min(DC.items.find(i => i.kind === "apple").most, Math.floor(num(cr.apples)));
     // the level each finished verse ended at (for the Cumulative Level on The Dawnverse)
     n.lvHist = (Array.isArray(d.lvHist) ? d.lvHist : []).map(x => Math.floor(num(x))).filter(x => x > 0).slice(0, n.vn - 1);
-    if (n.vn === 2 && !n.lvHist.length) n.lvHist = [Math.max(VU.need.level, Math.floor(num(d.legacy)))];
+    if (n.vn === 2 && !n.lvHist.length) n.lvHist = [Math.max(VU.cap, Math.floor(num(d.legacy)))];
     // lifetime stats for The Dawnverse: clicks, seconds played and every Dawn ever earned
     const st = d.stats && typeof d.stats === "object" ? d.stats : {};
     n.stats = { clicks: Math.floor(num(st.clicks)), time: num(st.time), earned: Math.max(num(st.earned), n.points) };
@@ -77,7 +80,10 @@ const Core = (() => {
     // THE DAWNVERSE (after Dawnos): the stage, Compound D, the syringe and the injection
     const vd = d.verse && typeof d.verse === "object" ? d.verse : {};
     n.verse = { stage: Math.min(V.stages.length - 1, Math.floor(num(vd.stage))), cd: num(vd.cd), syr: Math.min(CD.syringe, num(vd.syr)), angry: vd.angry === true,
-      injected: (n => V.stages.some(x => x.name === n) ? n : "")({ "Dawns Milk": "Dawn's Milk", "Donnie Butcher": "Donny Butcher" }[vd.injected] || vd.injected), beaten: vd.beaten === true, fight: vd.fight === true, gate: vd.gate === true, gateAt: num(vd.gateAt), gateTry: vd.gateTry === true, early: vd.early === true, cap: Number.isInteger(vd.cap) ? vd.cap : -1, intro: vd.intro === true };
+      injected: (n => V.stages.some(x => x.name === n) ? n : "")({ "Dawns Milk": "Dawn's Milk", "Donnie Butcher": "Donny Butcher" }[vd.injected] || vd.injected), beaten: vd.beaten === true, fight: vd.fight === true, gate: vd.gate === true, gateAt: num(vd.gateAt), gateTry: vd.gateTry === true, early: vd.early === true, cap: Number.isInteger(vd.cap) ? vd.cap : -1, intro: vd.intro === true,
+      // PHASE UP progress: Dawns and Compound D earned since this phase began. Spending never takes it back.
+      // (older saves start from what they have now, so nobody's progress goes down)
+      prog: vd.prog && typeof vd.prog === "object" ? { dawns: num(vd.prog.dawns), cd: num(vd.prog.cd) } : { dawns: num(d.points), cd: num(vd.cd) } };
     // every Dawn boosted by Compound D (the one that beat Soldier Dawn, then each one injected after), and one waiting on a fight
     const rename = x => ({ "Dawns Milk": "Dawn's Milk", "Donnie Butcher": "Donny Butcher" }[x] || x), isStage = x => V.stages.some(y => y.name === x);
     n.verse.boosted = (Array.isArray(vd.boosted) ? vd.boosted : []).map(rename).filter((x, i, a) => isStage(x) && a.indexOf(x) === i);
@@ -537,12 +543,17 @@ const Core = (() => {
     s.verse.cd -= cd; s.points -= dawns; s.verse.gateAt = Date.now() + GT.cooldown * 1000;
     return { won: false, cd, dawns };
   }
-  const canStageUp = () => { if (!verse() || (v2() ? s.v2.stage >= V2.stages.length - 1 : s.verse.stage >= lastStage) || atGate()) return false; const c = stageCost(); return s.points >= c.dawns && s.verse.cd >= c.cd; };
+  // Phase Up needs Dawns and Compound D EARNED since the phase began (spending doesn't count against it), and it costs nothing:
+  // what you earned past the goal carries over toward the next phase
+  const progDawns = n => { if (verse() && n > 0) s.verse.prog.dawns = safe(s.verse.prog.dawns + n, s.verse.prog.dawns); };
+  const stagePart = () => { const c = stageCost(); return Math.min(1, s.verse.prog.dawns / c.dawns, s.verse.prog.cd / c.cd); };
+  const canStageUp = () => { if (!verse() || (v2() ? s.v2.stage >= V2.stages.length - 1 : s.verse.stage >= lastStage) || atGate()) return false; return stagePart() >= 1 && shaftLevel() >= shaftNeed(); };
+  const takeProg = c => { s.verse.prog.dawns = Math.max(0, s.verse.prog.dawns - c.dawns); s.verse.prog.cd = Math.max(0, s.verse.prog.cd - c.cd); };
   function stageUp() {
     if (!canStageUp()) return false;
-    if (v2()) { const c = stageCost(); s.points -= c.dawns; s.verse.cd -= c.cd; s.v2.stage++; calc(); return V2.stages[s.v2.stage].name; }
+    if (v2()) { const c = stageCost(); takeProg(c); s.v2.stage++; calc(); return V2.stages[s.v2.stage].name; }
     const c = stageCost(), was = V.stages[s.verse.stage].name;
-    s.points -= c.dawns; s.verse.cd -= c.cd; s.verse.stage++;
+    takeProg(c); s.verse.stage++;
     const now = V.stages[s.verse.stage].name;
     calc();
     C.say(`Dawn moved on from ${was}, so ${was}s can join the ${D.armyName} and the ${D.farm.name}!`);
@@ -564,7 +575,7 @@ const Core = (() => {
   const againFill = () => CD.again.fill * CD.again.fillGrowth ** extra();
   const againCost = () => CD.again.cost * CD.again.costGrowth ** extra();
   const madChance = () => Math.min(CD.again.madMost, CD.again.madStart + CD.again.madStep * extra());
-  const canInjectMore = i => verse() && s.verse.beaten && !s.verse.pending && syringeFull() && i <= s.verse.stage && !s.verse.boosted.includes(V.stages[i].name) && s.verse.cd >= againCost();
+  const canInjectMore = i => verse() && !v2() && s.verse.beaten && !s.verse.pending && syringeFull() && i <= s.verse.stage && !s.verse.boosted.includes(V.stages[i].name) && s.verse.cd >= againCost();
   // returns "boosted" (done) or "mad" (Soldier Dawn is coming: win the fight to finish it); roll = a number from 0 to 1 (tests pass their own)
   function injectMore(i, roll = Math.random()) {
     if (!canInjectMore(i)) return false;
@@ -575,7 +586,7 @@ const Core = (() => {
     return mad ? "mad" : "boosted";
   }
   // you can inject once the syringe is full: any Dawnverse Dawn you've reached (after an early injection, only up to where you were)
-  const canInject = i => s.verse.beaten ? canInjectMore(i) : verse() && syringeFull() && !s.verse.injected && i <= s.verse.stage && (s.verse.cap < 0 || i <= s.verse.cap) && s.verse.cd >= injectCost(i);
+  const canInject = i => s.verse.beaten ? canInjectMore(i) : verse() && !v2() && syringeFull() && !s.verse.injected && i <= s.verse.stage && (s.verse.cap < 0 || i <= s.verse.cap) && s.verse.cd >= injectCost(i);
   const injectEarly = () => s.verse.stage < lastStage;
   function inject(i) {
     if (!canInject(i)) return false;
@@ -617,6 +628,7 @@ const Core = (() => {
     if (!verse()) return;
     const n = cdRate() * dt;
     s.verse.cd = safe(s.verse.cd + n, s.verse.cd);
+    s.verse.prog.cd = safe(s.verse.prog.cd + n, s.verse.prog.cd);
     if (v2()) { chamberTick(dt); mineTick(dt); if (s.v2.craft.rest > 0) s.v2.craft.rest = Math.max(0, s.v2.craft.rest - dt); }
     else {
     if (!s.verse.injected && !s.verse.beaten && s.verse.syr < CD.syringe) {
@@ -653,9 +665,9 @@ const Core = (() => {
     if (s.capAt || s.level > VU.cap) s.legacy = s.level;   // players who were past Verse 1's cap before this update: that level is their Legacy Level
     s.lvHist = [...(s.lvHist || []), s.level];   // the level Verse 1 ended at counts toward the Cumulative Level
     s.product = safe(s.product + got.dust, s.product);
-    s.vn = 2; s.v2 = { stage: 0, energy: got.energy, charges: {}, intro: false, craft: clean({ vn: 2, dawnos: { won: true }, evolved: true, temu: "beaten" }).v2.craft };
+    s.vn = 2; s.v2 = { stage: 0, energy: got.energy, silo: 0, charges: {}, intro: false, craft: clean({ vn: 2, dawnos: { won: true }, evolved: true, temu: "beaten" }).v2.craft };
     s.points = 0; s.level = 1; s.xp = 0; s.rebuild = 0;
-    s.verse.cd = 0; s.verse.syr = 0; s.verse.pending = ""; s.verse.angry = false;
+    s.verse.cd = 0; s.verse.syr = 0; s.verse.pending = ""; s.verse.angry = false; s.verse.prog = { dawns: 0, cd: 0 };
     for (const u of [...G.click, ...G.helpers, ...G.boosts, ...G.army.servants, ...G.davidUps]) s.levels[u.id] = 0;
     for (const a of G.army.servants) s.distributors[a.id] = 0;
     s.farm = s.farm.map(() => ({ who: "", left: 0, rest: 0 }));
@@ -668,9 +680,28 @@ const Core = (() => {
   /* ---------- DAWNCRAFT (Verse 2, stage 1): miners, ores, the crafting table and the dragon ---------- */
   const crafting = () => v2();
   const collectorsAll = () => G.army.servants.reduce((t, a) => t + dist(a), 0);
-  const miners = () => crafting() ? Math.max(0, Math.min(s.v2.craft.miners, collectorsAll())) : 0;
+  // MINE LEVELS: how many miners fit, how lucky they are, and what the next level costs
+  const shaftLevel = () => s.v2?.craft?.mlv || 1;
+  const shaftCap = () => DC.levels[shaftLevel() - 1].miners;
+  const shaftLuck = ore => DC.levels[shaftLevel() - 1].luck[ore] || 1;
+  const shaftUpCost = () => DC.levels[shaftLevel()]?.cost || null;
+  const canShaftUp = () => { const c = shaftUpCost(), cr = s.v2?.craft; if (!crafting() || !c) return false; return s.points >= c.dawns && DC.ores.every(o => cr.ores[o.id] >= (c[o.id] || 0)); };
+  function shaftUp() {
+    if (!canShaftUp()) return false;
+    const c = shaftUpCost(), cr = s.v2.craft;
+    s.points -= c.dawns; for (const o of DC.ores) cr.ores[o.id] -= c[o.id] || 0;
+    cr.mlv++; calc();
+    return cr.mlv;
+  }
+  // the mine level the next Dawncraft phase needs (0: none)
+  const shaftNeed = () => crafting() && s.v2.stage < V2.parts[0].to ? DC.phaseNeeds[s.v2.stage + 1] || 0 : 0;
+  const miners = () => crafting() ? Math.max(0, Math.min(s.v2.craft.miners, collectorsAll(), shaftCap())) : 0;
+  // miners digging out ores aren't searching: each ore being dug takes DC.digCrew of them
+  const digging = () => crafting() ? s.v2.craft.waiting.filter(w => w.dig).length : 0;
+  const diggers = () => Math.min(miners(), Math.ceil(miners() * DC.digCrew * digging()));
+  const searchers = () => Math.max(0, miners() - diggers());
   const minerShare = () => { const all = collectorsAll(); return all ? miners() / all : 0; };   // the part of your collectors down in the mine
-  function setMiners(n) { if (!crafting()) return 0; s.v2.craft.miners = Math.max(0, Math.min(collectorsAll(), Math.floor(n))); calc(); return s.v2.craft.miners; }
+  function setMiners(n) { if (!crafting()) return 0; s.v2.craft.miners = Math.max(0, Math.min(collectorsAll(), shaftCap(), Math.floor(n))); calc(); return s.v2.craft.miners; }
   const itemOf = id => DC.items.find(i => i.id === id);
   const hasItem = id => !!s.v2?.craft?.items[id];
   const ownedItems = () => crafting() ? DC.items.filter(i => i.kind !== "apple" && hasItem(i.id)) : [];
@@ -679,31 +710,38 @@ const Core = (() => {
   const findTimes = () => bestOf("pickaxe")?.find || 1, digTimes = () => bestOf("pickaxe")?.dig || 1;
   const gearAll = () => (crafting() ? 1 + ownedItems().reduce((t, i) => t + (i.earn || 0), 0) : 1) * (s.v2?.craft?.won ? DR.winTimes : 1);
   const gearClick = () => crafting() ? ownedItems().reduce((t, i) => t * (i.clicks || 1), 1) : 1;
-  const hitsFor = ore => Math.max(2, Math.ceil(DC.ores.find(o => o.id === ore).hits / digTimes()));
+  // how long your miners take to dig an ore out once you click it: slower for better ores, faster with a better pickaxe
+  const digSecs = ore => Math.max(3, Math.ceil(DC.ores.find(o => o.id === ore).secs / digTimes()));
+  const hitsFor = digSecs;   // (older name)
   // every second: miners in the mine get closer to finding each ore; a found ore waits to be dug out
   function mineTick(dt) {
     const m = miners(), cr = s.v2.craft;
-    if (!m) return;
-    const crew = 1 - Math.exp(-m / DC.crew);
+    if (!m) return;   // (no miners: nobody finds or digs anything)
+    // the ores you clicked: miners dig them out over time
+    for (const w of [...cr.waiting]) {
+      if (!w.dig) continue;
+      w.left -= dt;
+      if (w.left <= 0) { const k = cr.waiting.indexOf(w); cr.waiting.splice(k, 1); cr.ores[w.ore]++; cr.dug[w.ore] = (cr.dug[w.ore] || 0) + 1; C.onDug?.(DC.ores.find(o => o.id === w.ore)); }
+    }
+    const crew = 1 - Math.exp(-searchers() / DC.crew);   // (only the miners not busy digging)
     for (const o of DC.ores) {
       if (cr.waiting.length >= DC.waiting) { cr.found[o.id] = Math.min(cr.found[o.id], .999); continue; }
-      cr.found[o.id] += dt / o.every * crew * findTimes();
+      cr.found[o.id] += dt / o.every * crew * findTimes() * shaftLuck(o.id);
       while (cr.found[o.id] >= 1 && cr.waiting.length < DC.waiting) {
         cr.found[o.id] -= 1;
-        cr.waiting.push({ ore: o.id, left: hitsFor(o.id), id: Math.floor(Math.random() * 1e9) });
+        cr.waiting.push({ ore: o.id, dig: 0, total: 0, left: 0, id: Math.floor(Math.random() * 1e9) });
         C.onOre?.(o);
       }
       if (cr.waiting.length >= DC.waiting) cr.found[o.id] = Math.min(cr.found[o.id], .999);   // (full: the next one waits for room)
     }
   }
-  // one swing of your pickaxe at a waiting ore: "hit", or "got" when it comes out (then it's yours)
+  // click a found ore: your miners start digging it out ("start"), or are already on it ("busy")
   function dig(id) {
-    const cr = s.v2.craft, k = cr.waiting.findIndex(w => w.id === id);
-    if (!crafting() || k < 0) return "";
-    const w = cr.waiting[k];
-    if (--w.left > 0) return "hit";
-    cr.waiting.splice(k, 1); cr.ores[w.ore]++; cr.dug[w.ore] = (cr.dug[w.ore] || 0) + 1;   // (dug counts every ore ever dug out, for badges)
-    return "got";
+    const cr = s.v2.craft, w = cr.waiting.find(x => x.id === id);
+    if (!crafting() || !w) return "";
+    if (w.dig) return "busy";
+    w.dig = 1; w.total = w.left = digSecs(w.ore);
+    return "start";
   }
   const apple = () => DC.items.find(i => i.kind === "apple");
   const canCraft = id => { const it = itemOf(id), cr = s.v2?.craft; if (!crafting() || !it) return false;
@@ -743,10 +781,15 @@ const Core = (() => {
   const chargingNow = () => Object.values(s.v2.charges).filter(c => c.left > 0).length;
   const chargeState = x => { const c = s.v2.charges[x.id]; return c?.left > 0 ? "on" : c?.cool > 0 ? "cooling" : "ready"; };
   const canCharge = x => v2() && !!x && mineHas(x) && !x.gift && chargeState(x) === "ready" && chargingNow() < chargeSlots() && s.v2.energy >= chargeCost(x);
-  function charge(id) {
+  // which slot each overcharge sits in (slot = the one you dropped her in, or the first free one)
+  const slotsUsed = () => Object.values(s.v2.charges).filter(c => c.left > 0).map(c => c.slot);
+  function charge(id, slot) {
     const x = MD.dawns.find(y => y.id === id);
     if (!canCharge(x)) return false;
-    s.v2.energy -= chargeCost(x); s.v2.charges[id] = { left: CH.minutes * 60, cool: 0 }; calc();
+    const used = slotsUsed(), open = [...Array(chargeSlots()).keys()].filter(i => !used.includes(i));
+    if (slot == null || !open.includes(slot)) slot = open[0];
+    if (slot == null) return false;
+    s.v2.energy -= chargeCost(x); s.v2.charges[id] = { left: CH.minutes * 60, cool: 0, slot }; calc();
     return true;
   }
   // pour Compound D into the chamber (part = how much of it)
@@ -756,8 +799,20 @@ const Core = (() => {
     s.verse.cd -= n; s.v2.energy = safe(s.v2.energy + n, s.v2.energy);
     return n;
   }
+  // MAKE ENERGY: everything in the silo becomes energy ("energyPer" energy for each Compound D)
+  function makeEnergy() {
+    if (!v2() || s.v2.silo < 1) return 0;
+    const n = s.v2.silo * CH.energyPer;
+    s.v2.silo = 0; s.v2.energy = safe(s.v2.energy + n, s.v2.energy);
+    return n;
+  }
+  // THE SILO: how much Compound D it holds, and Compound D flowing into it
+  const siloCap = () => { const have = MD.dawns.filter(x => mineHas(x) && !x.gift); return CH.silo * Math.max(CH.cost, ...have.map(chargeCost)); };
   function chamberTick(dt) {
     let changed = false;
+    // the Compound D you have flows into the silo until it's full; you turn what's in the silo into energy with Make Energy
+    const room = siloCap() - s.v2.silo;
+    if (room > 0 && s.verse.cd > 0) { const n = Math.min(room, s.verse.cd); s.verse.cd -= n; s.v2.silo = safe(s.v2.silo + n, s.v2.silo); }
     for (const [id, c] of Object.entries(s.v2.charges)) {
       if (c.left > 0) {
         c.left -= dt;
@@ -842,10 +897,10 @@ const Core = (() => {
   }
 
   // Every click, Dawn earned and Product made is 1 XP.
-  function click() { s.stats.clicks++; s.stats.earned = safe(s.stats.earned + rate.click, s.stats.earned); s.points = safe(s.points + rate.click, s.points); addXp(1 + rate.click); if (verse()) mineXp(shownDawn()?.id, MD.clickXp); return rate.click; }
+  function click() { s.stats.clicks++; s.stats.earned = safe(s.stats.earned + rate.click, s.stats.earned); progDawns(rate.click); s.points = safe(s.points + rate.click, s.points); addXp(1 + rate.click); if (verse()) mineXp(shownDawn()?.id, MD.clickXp); return rate.click; }
   function tick(dt) {
     const dawns = rate.sec * dt, product = productRate() * dt;
-    s.stats.time += dt; s.stats.earned = safe(s.stats.earned + dawns, s.stats.earned);
+    s.stats.time += dt; s.stats.earned = safe(s.stats.earned + dawns, s.stats.earned); progDawns(dawns);
     s.points = safe(s.points + dawns, s.points); s.product = safe(s.product + product, s.product); addXp(dawns + product);
     farmTick(dt); searchTick(dt); buildTick(dt); boonTick(dt); luckyTick(dt); verseTick(dt);
     if (s.temu === "on" && !C.fighting) temuTakes(G.temu.perMinute / 60 * dt);
@@ -973,7 +1028,7 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); repair(d); calc(); badgeCheck(true); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { crafting, collectorsAll, miners, minerShare, setMiners, hasItem, ownedItems, bestOf, findTimes, digTimes, gearAll, gearClick, hitsFor, dig, canCraft, craft, apple, dragonStats, dragonAt, dragonWait, canFightDragon, eatApple, dragonOver, costFor, affordable, buyMany, v2At, v2, held, charged, v2Dawn, verseGoals, verseOpen, verseReady, verseGives, verseUp, chargeCost, chargeSlots, chargingNow, chargeState, canCharge, charge, pour, canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
-    cdRate, mineRate, luckyOften, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, canStageUp, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+  return Object.assign(C, { crafting, collectorsAll, miners, minerShare, setMiners, digging, diggers, searchers, hasItem, ownedItems, bestOf, findTimes, digTimes, gearAll, gearClick, hitsFor, digSecs, dig, canCraft, craft, apple, dragonStats, dragonAt, dragonWait, canFightDragon, eatApple, dragonOver, costFor, affordable, buyMany, v2At, v2, held, charged, v2Dawn, verseGoals, verseOpen, verseReady, verseGives, verseUp, chargeCost, siloCap, makeEnergy, chargeSlots, chargingNow, chargeState, canCharge, charge, pour, canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
+    cdRate, mineRate, luckyOften, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, stagePart, canStageUp, shaftLevel, shaftCap, shaftLuck, shaftUpCost, canShaftUp, shaftUp, shaftNeed, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;

@@ -201,7 +201,7 @@ const GAME = {
   tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm", balls: "David Balls", mine: "Mine", store: "Store" },
   // after Dawnos these tabs take the place of Boosts and David Balls
   dawnverseTabs: { balls: "Compound D" },
-  verse2Tabs: { balls: "Power Chamber", mine: "Mine" },   // (Boosts goes away: each Dawn's level and ability are in the Dawn Force)
+  verse2Tabs: { balls: "Power Chamber", mine: "Dawn Mine" },   // (Boosts goes away: each Dawn's level and ability are in the Dawn Force)
 
   /* CPS DAWN: pops up somewhere on the clicker screen every so often ("every": between this many seconds)
      and leaves after "stay" seconds. Click her for a random boost that lasts "seconds". */
@@ -336,7 +336,7 @@ const GAME = {
      and David Dust all stay. */
   verseUp: {
     cap: 5100,
-    need: { level: 5100, dawns: 1e33, cd: 1e15 },
+    need: { level: 4850, dawns: 1.5e32, cd: 1e14 },   // (all three come within about an hour of first beating Soldier Dawn; the max level is still 5100)
     dust: 0.10, chamber: 0.30,
     readyTitle: "You're Ready for Verse 2!",
     readyText: "You've reached every goal to break into the next Dawnverse. Go to the Compound D tab when you're ready to Verse-Up.",
@@ -352,6 +352,7 @@ const GAME = {
       "Dawn's phase, your upgrades, helpers and the Dawn Force start over",
       "Your Dawns keep their levels, but they're held back until you get further in Verse 2",
       "You keep your store items, badges, arcade progress and David Dust",
+      "You can't inject any more of your Dawns with Compound D after you move on, so inject the ones you want first",
     ],
   },
   /* VERSE 2: Dawn's phases here work like the Dawnverse's (Phase Up costs Dawns and Compound D, each phase "growth" times more).
@@ -359,7 +360,7 @@ const GAME = {
      at the last stage (an overcharged Dawn in the Power Chamber isn't held back). */
   verse2: {
     name: "Verse 2",
-    stageUp: { dawns: 2e21, dawnsGrowth: 13, cd: 3e8, cdGrowth: 4.6 },
+    stageUp: { dawns: 7e21, dawnsGrowth: 13, cd: 1.4e9, cdGrowth: 4.6 },   // (with cumulative progress and mine levels: Dawncraft takes about 10–12 hours)
     suppress: { start: 0.2 },
     // VERSE 2, STAGE 1: DAWNCRAFT. Its 11 Dawns, in order (the pictures are in images/v2/dawncraft).
     // After the last one, beat the Ender Dragdawn (see "dawncraft" below) to clear the stage.
@@ -393,7 +394,12 @@ const GAME = {
     minutes: 10, cooldown: 30, power: 3, force: 3,
     cost: 2e10, costGrowth: 1.15,
     slots: [0, 3, 6],
-    pour: 0.5,   // the Pour button puts this much of your Compound D in
+    pour: 0.5,   // (no longer used: Compound D now flows into the silo by itself)
+    // THE SILO: the Compound D you earn in Verse 2 flows into it by itself; Make Energy turns it into energy, which pays for overcharges.
+    // It holds "silo" times the energy of your most expensive overcharge (so it grows as your Dawns level up);
+    // when it's full, Compound D goes back to piling up as usual.
+    silo: 12,
+    energyPer: 1,   // Make Energy: each Compound D in the silo becomes this much energy
     intro: "Overcharge a Dawn to unleash her for a while: she isn't held back, her ability is stronger, and her kind in the Dawn Force earns more. Then she needs to cool down.",
   },
 
@@ -411,31 +417,48 @@ const GAME = {
   dawncraft: {
     name: "Dawncraft", miner: "miner",
     crew: 40, waiting: 6,
+    digCrew: 0.25,   // each ore being dug out takes this share of your miners away from searching (4 at once: nobody's searching)
+    // MINE LEVELS: each level lets more miners into the mine and makes good ores (gold and diamond) turn up more often.
+    // Moving on through Dawncraft needs the mine to keep up: phase N+1 needs mine level "phaseNeeds[N]".
+    // Upgrading costs Dawns and ores you've dug out. (level 1 is where everyone starts)
+    levels: [
+      { miners: 15,  luck: { iron: 1,    gold: 1,   diamond: 1 } },
+      { miners: 30,  luck: { iron: 1.05, gold: 1.2, diamond: 1.3 }, cost: { dawns: 6e21,   iron: 6 } },
+      { miners: 50,  luck: { iron: 1.1,  gold: 1.4, diamond: 1.6 }, cost: { dawns: 8e22,   iron: 9 } },
+      { miners: 75,  luck: { iron: 1.15, gold: 1.6, diamond: 1.9 }, cost: { dawns: 1e24,   iron: 12, gold: 2 } },
+      { miners: 110, luck: { iron: 1.2,  gold: 1.8, diamond: 2.2 }, cost: { dawns: 1.4e25, iron: 15, gold: 4 } },
+      { miners: 150, luck: { iron: 1.25, gold: 2,   diamond: 2.5 }, cost: { dawns: 2e26,   iron: 18, gold: 6 } },
+      { miners: 200, luck: { iron: 1.3,  gold: 2.2, diamond: 2.8 }, cost: { dawns: 3e27,   iron: 21, gold: 8, diamond: 1 } },
+      { miners: 260, luck: { iron: 1.35, gold: 2.4, diamond: 3.1 }, cost: { dawns: 4e28,   iron: 24, gold: 10, diamond: 2 } },
+      { miners: 330, luck: { iron: 1.4,  gold: 2.6, diamond: 3.4 }, cost: { dawns: 5e29,   iron: 27, gold: 12, diamond: 3 } },
+      { miners: 420, luck: { iron: 1.5,  gold: 2.8, diamond: 3.8 }, cost: { dawns: 7e30,   iron: 30, gold: 14, diamond: 4 } },
+    ],
+    phaseNeeds: [1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     ores: [
-      { id: "iron",    name: "Iron",    every: 240, hits: 8,  color: "#d8d8d8", dark: "#a8a8a8" },
-      { id: "gold",    name: "Gold",    every: 480, hits: 11, color: "#ffd84a", dark: "#d8a020" },
-      { id: "diamond", name: "Diamond", every: 1200, hits: 15, color: "#5ff0ff", dark: "#1fb8c8" },
+      { id: "iron",    name: "Dawern",    every: 240, hits: 8,  secs: 20,  color: "#d8d8d8", dark: "#a8a8a8" },
+      { id: "gold",    name: "Glawn",    every: 480, hits: 11, secs: 60, color: "#ffd84a", dark: "#d8a020" },
+      { id: "diamond", name: "Dawmond", every: 1200, hits: 15, secs: 240, color: "#5ff0ff", dark: "#1fb8c8" },
     ],
     items: [
-      { id: "pick-iron",    kind: "pickaxe", tier: "iron",    name: "Iron Pickaxe",    cost: { iron: 3 },    find: 1.3, dig: 1.4 },
-      { id: "pick-gold",    kind: "pickaxe", tier: "gold",    name: "Golden Pickaxe",  cost: { gold: 3 },    find: 1.5, dig: 2 },
-      { id: "pick-diamond", kind: "pickaxe", tier: "diamond", name: "Diamond Pickaxe", cost: { diamond: 3 }, find: 2, dig: 2.5 },
-      { id: "sword-iron",    kind: "sword", tier: "iron",    name: "Iron Sword",    cost: { iron: 2 },    clicks: 1.2, damage: 6, hearts: 1 },
-      { id: "sword-gold",    kind: "sword", tier: "gold",    name: "Golden Sword",  cost: { gold: 2 },    clicks: 1.4, damage: 4, hearts: 1 },
-      { id: "sword-diamond", kind: "sword", tier: "diamond", name: "Diamond Sword", cost: { diamond: 2 }, clicks: 1.3, damage: 9, hearts: 2 },
-      { id: "helmet-iron",     kind: "helmet",     tier: "iron",    name: "Iron Helmet",          cost: { iron: 5 },    armor: 2, earn: .04 },
-      { id: "chest-iron",      kind: "chestplate", tier: "iron",    name: "Iron Chestplate",      cost: { iron: 8 },    armor: 6, earn: .06 },
-      { id: "legs-iron",       kind: "leggings",   tier: "iron",    name: "Iron Leggings",        cost: { iron: 7 },    armor: 5, earn: .05 },
-      { id: "boots-iron",      kind: "boots",      tier: "iron",    name: "Iron Boots",           cost: { iron: 4 },    armor: 2, earn: .03 },
-      { id: "helmet-gold",     kind: "helmet",     tier: "gold",    name: "Golden Helmet",        cost: { gold: 5 },    armor: 2, earn: .07 },
-      { id: "chest-gold",      kind: "chestplate", tier: "gold",    name: "Golden Chestplate",    cost: { gold: 8 },    armor: 5, earn: .11 },
-      { id: "legs-gold",       kind: "leggings",   tier: "gold",    name: "Golden Leggings",      cost: { gold: 7 },    armor: 3, earn: .09 },
-      { id: "boots-gold",      kind: "boots",      tier: "gold",    name: "Golden Boots",         cost: { gold: 4 },    armor: 1, earn: .05 },
-      { id: "helmet-diamond",  kind: "helmet",     tier: "diamond", name: "Diamond Helmet",       cost: { diamond: 5 }, armor: 3, earn: .05 },
-      { id: "chest-diamond",   kind: "chestplate", tier: "diamond", name: "Diamond Chestplate",   cost: { diamond: 8 }, armor: 8, earn: .08 },
-      { id: "legs-diamond",    kind: "leggings",   tier: "diamond", name: "Diamond Leggings",     cost: { diamond: 7 }, armor: 6, earn: .06 },
-      { id: "boots-diamond",   kind: "boots",      tier: "diamond", name: "Diamond Boots",        cost: { diamond: 4 }, armor: 3, earn: .03 },
-      { id: "apple", kind: "apple", tier: "gold", name: "Golden Apple", cost: { gold: 4 }, heal: 4, most: 5 },
+      { id: "pick-iron",    kind: "pickaxe", tier: "iron",    name: "Dawern Pickaxe",    cost: { iron: 3 },    find: 1.3, dig: 1.4 },
+      { id: "pick-gold",    kind: "pickaxe", tier: "gold",    name: "Glawn Pickaxe",  cost: { gold: 3 },    find: 1.5, dig: 2 },
+      { id: "pick-diamond", kind: "pickaxe", tier: "diamond", name: "Dawmond Pickaxe", cost: { diamond: 3 }, find: 2, dig: 2.5 },
+      { id: "sword-iron",    kind: "sword", tier: "iron",    name: "Dawern Sword",    cost: { iron: 2 },    clicks: 1.2, damage: 6, hearts: 1 },
+      { id: "sword-gold",    kind: "sword", tier: "gold",    name: "Glawn Sword",  cost: { gold: 2 },    clicks: 1.4, damage: 4, hearts: 1 },
+      { id: "sword-diamond", kind: "sword", tier: "diamond", name: "Dawmond Sword", cost: { diamond: 2 }, clicks: 1.3, damage: 9, hearts: 2 },
+      { id: "helmet-iron",     kind: "helmet",     tier: "iron",    name: "Dawern Helmet",          cost: { iron: 5 },    armor: 2, earn: .04 },
+      { id: "chest-iron",      kind: "chestplate", tier: "iron",    name: "Dawern Chestplate",      cost: { iron: 8 },    armor: 6, earn: .06 },
+      { id: "legs-iron",       kind: "leggings",   tier: "iron",    name: "Dawern Leggings",        cost: { iron: 7 },    armor: 5, earn: .05 },
+      { id: "boots-iron",      kind: "boots",      tier: "iron",    name: "Dawern Boots",           cost: { iron: 4 },    armor: 2, earn: .03 },
+      { id: "helmet-gold",     kind: "helmet",     tier: "gold",    name: "Glawn Helmet",        cost: { gold: 5 },    armor: 2, earn: .07 },
+      { id: "chest-gold",      kind: "chestplate", tier: "gold",    name: "Glawn Chestplate",    cost: { gold: 8 },    armor: 5, earn: .11 },
+      { id: "legs-gold",       kind: "leggings",   tier: "gold",    name: "Glawn Leggings",      cost: { gold: 7 },    armor: 3, earn: .09 },
+      { id: "boots-gold",      kind: "boots",      tier: "gold",    name: "Glawn Boots",         cost: { gold: 4 },    armor: 1, earn: .05 },
+      { id: "helmet-diamond",  kind: "helmet",     tier: "diamond", name: "Dawmond Helmet",       cost: { diamond: 5 }, armor: 3, earn: .05 },
+      { id: "chest-diamond",   kind: "chestplate", tier: "diamond", name: "Dawmond Chestplate",   cost: { diamond: 8 }, armor: 8, earn: .08 },
+      { id: "legs-diamond",    kind: "leggings",   tier: "diamond", name: "Dawmond Leggings",     cost: { diamond: 7 }, armor: 6, earn: .06 },
+      { id: "boots-diamond",   kind: "boots",      tier: "diamond", name: "Dawmond Boots",        cost: { diamond: 4 }, armor: 3, earn: .03 },
+      { id: "apple", kind: "apple", tier: "gold", name: "Glawn Apple", cost: { gold: 4 }, heal: 4, most: 5 },
     ],
     /* THE ENDER DAWN DRAGON: the boss at the end of Dawncraft (after its last phase).
        YOUR HEALTH (in hearts): "baseHearts", +1 for every "levelsPerHeart" levels (up to "mostLevelHearts"), +1 for every 2 phases you've reached,
@@ -531,7 +554,7 @@ const GAME = {
   // THE NEWS TAB: update notes that ship with the game (newest first). The developer's own posts come live from the Pi.
   news: [
     { t: "2026-12-24T09:45:00Z", tag: "Update", title: "Into the Dawnverse: Verse 2 Is Here",
-      text: "The Dawnverse cracked open! Once you reach the goals in Verse 1, open the Compound D tab and press Move On to Verse 2 to see the event and step into the light.\n\nVerse 2 starts with Dawncraft: your collectors become miners, you dig out iron, gold and diamonds, craft gear at the Crafting Table, and take on the Ender Dragdawn.\n\nAlso new: the Dawn Stock Exchange (trade Dawn stocks with David Dust), new badges, new Shop and David Store items with a Featured tab, a new look for chat with your clicking Dawn as your picture, and you can now install Dawn Clicker as an app from Settings." },
+      text: "The Dawnverse cracked open! Once you reach the goals in Verse 1, open the Compound D tab and press Move On to Verse 2 to see the event and step into the light.\n\nVerse 2 starts with Dawncraft: your collectors become miners, you dig out Dawern, Glawn and Dawmond, craft gear at the Crafting Table, and take on the Ender Dragdawn.\n\nAlso new: the Dawn Stock Exchange (trade Dawn stocks with David Dust), new badges, new Shop and David Store items with a Featured tab, a new look for chat with your clicking Dawn as your picture, and you can now install Dawn Clicker as an app from Settings." },
     { t: "2026-12-24T16:00:00Z", tag: "Fix", title: "Helpers Now Keep Working While You're Away",
       text: "If you switched tabs, closed the game or your computer went to sleep, your helpers and Dawn Force stopped earning. Now, when you come back, you get everything they earned while you were gone (up to 12 hours), and a popup shows how much.\n\nThe big name on Dawn's card now shows the Dawn you're clicking as, and there's this News tab, where updates and news from the developer show up live." },
   ],
@@ -544,9 +567,9 @@ const GAME = {
     { id: "soldier",       name: "Soldier Down",      image: "images/badges/soldier.png",       how: "Beat Soldier Dawn" },
     { id: "dragon",        name: "The End",           image: "images/badges/dragon.png",        how: "Beat the Ender Dragdawn" },
     { id: "first-ore",     name: "Strike the Earth",  image: "images/badges/first-ore.png",     how: "Dig an ore out of the Mine" },
-    { id: "diamonds",      name: "Diamonds!",         image: "images/badges/diamonds.png",      how: "Dig out a diamond" },
+    { id: "diamonds",      name: "Dawmonds!",         image: "images/badges/diamonds.png",      how: "Dig out a Dawmond" },
     { id: "crafter",       name: "Crafter",           image: "images/badges/crafter.png",       how: "Craft something at the Crafting Table" },
-    { id: "full-diamond",  name: "Suit Up",           image: "images/badges/full-diamond.png",  how: "Craft a full set of diamond armor" },
+    { id: "full-diamond",  name: "Suit Up",           image: "images/badges/full-diamond.png",  how: "Craft a full set of Dawmond armor" },
     { id: "deep-dawncraft", name: "Into the Deep",    image: "images/badges/deep-dawncraft.png", how: "Reach the last Dawncraft phase" },
     { id: "shareholder",   name: "Shareholder",       image: "images/badges/shareholder.png",   how: "Buy shares on the Dawn Stock Exchange" },
     { id: "dawn-street",   name: "Wolf of Dawn Street", image: "images/badges/dawn-street.png", how: "Sell shares for a profit 10 times" },

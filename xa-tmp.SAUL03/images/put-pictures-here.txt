@@ -1,2 +1,0 @@
-Dawn's photos live here. To swap one, replace the file and keep the same name.
-Extra pictures can be added in config.js, like image: "images/cat.jpg"

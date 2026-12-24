@@ -20,7 +20,10 @@ const Pix = (() => {
     const r = rng(seed);
     for (let i = 0; i < S; i++) for (let j = 0; j < S; j++) { const v = 112 + Math.floor(r() * 4) * 9 - (r() < .12 ? 26 : 0); x.fillStyle = `rgb(${v},${v},${v + 2})`; x.fillRect(i, j, 1, 1); }
   }
+  // the three ores (Dawern, Glawn and Dawmond) have their own pictures of Dawn, in images/v2/ores/
+  const ORE_PICS = { iron: 1, gold: 1, diamond: 1 };
   function block(kind) {
+    if (ORE_PICS[kind]) return `images/v2/ores/${kind}-block.png`;
     const key = "b:" + kind;
     if (cache.has(key)) return cache.get(key);
     const c = canvas(), x = c.getContext("2d");
@@ -98,6 +101,6 @@ const Pix = (() => {
     return url;
   }
   // an ore's own little picture: ingots for iron and gold, a gem for diamond
-  const ore = id => item(id === "diamond" ? "gem" : "ingot", id);
+  const ore = id => ORE_PICS[id] ? `images/v2/ores/${id}.png` : item("ingot", id);
   return { block, crack, item, ore, TIER };
 })();
