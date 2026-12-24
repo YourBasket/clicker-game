@@ -1219,7 +1219,8 @@ const Dawnverse = (() => {
     const musOn = Music.on === false ? 0 : 1;
     let ac = null, all = null;
     try {
-      ac = liveAc = new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+      ac = liveAc = window.__dawnAc || new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+      const wake = () => { try { ac.resume(); } catch { /* */ } }; addEventListener("pointerdown", wake, true); addEventListener("keydown", wake, true);   // (browsers only allow sound after a click or key)
       all = ac.createGain(); all.gain.value = .9 * v("all") / .8;
       const lim = ac.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = .003; lim.release.value = .2;
       all.connect(lim); lim.connect(ac.destination);   // a limiter at the end: never distorts

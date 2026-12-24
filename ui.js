@@ -14,6 +14,9 @@ function startDawnClicker() {
   // the Into the Dawnverse countdown: every .evcount on the page ticks once a second
   $("evChip").querySelector("small").textContent = G.event.name;
   // when the countdown ends the event plays; anyone who comes later sees its final screen
+  // the event's sound: browsers only allow it after a click or key, so the first one gets it ready ahead of time
+  { const unlock = () => { try { const A = window.AudioContext || window.webkitAudioContext; window.__dawnAc = window.__dawnAc || new A(); window.__dawnAc.resume(); } catch { /* no sound */ } };
+    addEventListener("pointerdown", unlock, true); addEventListener("keydown", unlock, true); }
   const evAt = Date.parse(G.event.at), evLate = !G.event.over && Date.now() >= evAt;
   const evTick = () => {
     if (G.event.over) return;
