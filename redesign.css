@@ -857,3 +857,4 @@ dialog h2, .fhead h2, .arcpanel h2, .arcdhead h2, .pcard h3 { font-family: var(-
 .cardchips { flex-wrap: nowrap; }
 .cardchips > * { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(6px); }
 .cardchips > *:first-child { flex: none; }
+.sdone { color: #3ddc84; font-weight: 700; font-size: 14px; }

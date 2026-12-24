@@ -2199,6 +2199,35 @@ function startDawnClicker() {
   const NAME_LOCK = 7 * 86400, NUMKEY = G.saveKey + "-numbers";
   try { C.sci = localStorage.getItem(NUMKEY) === "sci"; } catch { /* private */ }
   const nameWait = () => me.name && me.namedAt ? Math.max(0, me.namedAt + NAME_LOCK - Date.now() / 1000) : 0;
+  /* ---------- DAWN CLICKER AS A BROWSER APP (manifest.webmanifest and sw.js): an Install button in Settings,
+     and once, after a few minutes of play, a popup asking if they'd like to install it ---------- */
+  const AppInstall = (() => {
+    let later = null;   // the browser's own install prompt, kept for when they say yes
+    const KEY = "dawn-clicker-app-asked";
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    const can = () => !installed() && (!!later || ios);
+    if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+    addEventListener("beforeinstallprompt", e => { e.preventDefault(); later = e; });
+    addEventListener("appinstalled", () => { later = null; C.say("Dawn Clicker is installed! Open it like any other app"); Music.sfx("slot", 3); });
+    async function install() {
+      if (later) { const e = later; later = null; e.prompt(); try { await e.userChoice; } catch { /* closed */ } return; }
+      if (ios) popup("Add Dawn Clicker to Your Home Screen", "In Safari, tap the Share button (the square with an arrow), then tap Add to Home Screen. Dawn Clicker will open full screen, like an app.", [["Got It", null, true]], "images/app/icon-512.png");
+    }
+    // fromSettings: right away. Otherwise once ever, after 3 minutes of play, when nothing else is on screen
+    function ask(fromSettings) {
+      if (fromSettings) return can() ? install() : C.say("This browser can't install Dawn Clicker");
+      try { if (localStorage.getItem(KEY)) return; } catch { return; }
+      if (!can()) return;
+      if (document.hidden || document.querySelector("dialog[open]") || !$("cine").hidden || C.fighting || document.body.classList.contains("pokeropen")) return setTimeout(() => ask(false), 5000);
+      try { localStorage.setItem(KEY, "1"); } catch { /* private */ }
+      Music.sfx("notice");
+      popup("Play Dawn Clicker as an App?", "Install Dawn Clicker to open it straight from your home screen or desktop, full screen, with no browser bars. Your game stays exactly the same. You can also do this later in Settings.",
+        [["Not Now"], [ios ? "Show Me How" : "Install", install, true]], "images/app/icon-512.png");
+    }
+    setTimeout(() => ask(false), 3 * 60 * 1000);
+    return { ask, can, installed };
+  })();
   function openSettings() {
     const d = $("settings");
     const slider = (label, kind) => {
@@ -2247,6 +2276,10 @@ function startDawnClicker() {
           v => { C.sci = v === "sci"; try { localStorage.setItem(NUMKEY, v); } catch { /* private */ } draw(); })),
       h("section", null, h("h3", null, "Game"),
         h("div", { class: "srow" }, h("span", null, "Start Over From Level 1"), h("button", { type: "button", class: "small danger", onclick: () => { d.close(); askReset(); } }, "Reset Game"))),
+      h("section", null, h("h3", null, "App"),
+        h("div", { class: "srow" }, h("span", null, "Play as an App"), AppInstall.installed() ? h("span", { class: "sdone" }, "✓ Installed")
+          : h("button", { type: "button", class: "small main", "aria-disabled": String(!AppInstall.can()), onclick: () => { d.close(); AppInstall.ask(true); } }, "Install")),
+        !AppInstall.installed() && !AppInstall.can() ? h("small", { class: "snote" }, plain("This browser can't install it. Try Chrome or Edge on a computer or Android, or Safari on an iPhone or iPad.")) : ""),
       lbOn ? h("section", { class: "sbottom" }, h("h3", null, "Leaderboard Name"), nameForm) : "");
     if (!d.open) d.showModal();
   }
