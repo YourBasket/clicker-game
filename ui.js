@@ -165,9 +165,11 @@ function startDawnClicker() {
       $("scene").style.setProperty("--glow", "transparent"); $("scene").classList.remove("powered");
     }
     serumScene(C.boostedDawn(who));
-    set($("stageName"), st.name);
+    // the big name is the Dawn you're clicking as; when that isn't the phase's own Dawn, the phase shows in the small line above it
+    const other = C.s.mine.on && who.id !== C.stageDawn()?.id;
+    set($("stageName"), other ? who.name : st.name);
     set($("stageOf"), C.v2() ? `Phase ${C.s.v2.stage + 1} of ${V2S.length}` : `Phase ${C.s.verse.stage + 1} of ${VS.length}`);
-    set($("phaseLabel"), C.s.mine.on && who.id !== C.stageDawn()?.id ? `Dawn's Phase · Clicking As ${who.name}` : "Dawn's Phase");
+    set($("phaseLabel"), other ? `Clicking As · Phase: ${st.name}` : "Dawn's Phase");
     // the chip on her card: a Dawn overcharging in the Power Chamber, or the Dawn boosted by Compound D
     const hot = C.v2() ? G.mydawns.dawns.find(x => C.chargeState(x) === "on") : null, chip = $("cardChip");
     if (hot) { chip.hidden = false; chip.className = "cchip hot"; set(chip, `${hot.name} Overcharged · ${clock(C.s.v2.charges[hot.id].left)}`); }
@@ -1874,11 +1876,12 @@ function startDawnClicker() {
     $("nav").append(nav[id]);
   }
   // the Hub screens fill the whole page (Dawn's card steps aside); GAME brings back the last game tab
-  const HUB = ["store", "locker", "arcade", "stocks", "dawnverse", "ranks"];
+  const HUB = ["news", "store", "locker", "arcade", "stocks", "dawnverse", "ranks"];
   let lastGame = "click";
   $("gameBtn").onclick = () => open(HUB.includes(tab) ? lastGame : tab);
   $("dvBtn").onclick = () => open("dawnverse");
   $("rankBtn").onclick = () => $("boardBtn").click();
+  $("newsBtn").onclick = () => goTo("news");
   const openTab = id => open(id), lastGameTab = () => lastGame;   // (for the leaderboard, further down)
   function open(id) {
     if (tab === "ranks" && id !== "ranks" && boardEl.open) boardEl.close();
@@ -1886,7 +1889,7 @@ function startDawnClicker() {
     if (!HUB.includes(id)) lastGame = id;
     const verse = C.s.dawnos.won;
     let [els, fn] = id === "army" ? (verse ? forceView() : army()) : id === "farm" ? farmView() : id === "road" ? roadView() : id === "balls" ? (C.v2() ? chamberView() : verse ? compoundView() : roadView(true))
-      : id === "store" ? storeView() : id === "locker" ? lockerView() : id === "arcade" ? Arcade.view() : id === "stocks" ? Stocks.view() : id === "dawnverse" ? dawnverseView() : id === "ranks" ? [[boardEl], () => {}] : id === "mine" ? mineView() : upgrades(id);
+      : id === "news" ? newsView() : id === "store" ? storeView() : id === "locker" ? lockerView() : id === "arcade" ? Arcade.view() : id === "stocks" ? Stocks.view() : id === "dawnverse" ? dawnverseView() : id === "ranks" ? [[boardEl], () => {}] : id === "mine" ? mineView() : upgrades(id);
     viewVerse = verse + ":" + C.s.vn;
     // the plain upgrade tabs get their name on top, like every other tab
     $("view").replaceChildren(...els); $("view").scrollTop = 0; drawView = fn;
@@ -1930,7 +1933,7 @@ function startDawnClicker() {
     $("view").closest(".panel").classList.toggle("whole", HUB.includes(tab));   // Store, Locker, Arcade and The Dawnverse: the whole pane scrolls together
     document.body.classList.toggle("hub", HUB.includes(tab));
     $("gameBtn").classList.toggle("on", !HUB.includes(tab)); $("gameBtn").setAttribute("aria-pressed", !HUB.includes(tab));
-    $("dvBtn").setAttribute("aria-pressed", tab === "dawnverse"); $("boardBtn").setAttribute("aria-pressed", tab === "ranks");
+    $("dvBtn").setAttribute("aria-pressed", tab === "dawnverse"); $("boardBtn").setAttribute("aria-pressed", tab === "ranks"); $("newsBtn").setAttribute("aria-pressed", tab === "news");
     if ((tab === "store" || tab === "locker" || tab === "arcade" || tab === "stocks") && !C.s.dawnos.won) return open("click");
     $("roadBtn").hidden = !roadOpen(); $("roadBtn").setAttribute("aria-pressed", tab === "road");
     if (tab === "road" && !roadOpen()) return open("click");
@@ -2046,6 +2049,88 @@ function startDawnClicker() {
     })();
   }
   if (lbOn) { setTimeout(() => { if (!me.name) loadBoard(); }, 2000); setInterval(() => { if (!me.name && !asking) loadBoard(); }, 60000); }   // (tries again if the leaderboard was offline)
+  /* ---------- THE NEWS TAB: update notes (GAME.news) plus the developer's posts, which come live from the Pi.
+     The developer (the player named in GAME.gifts' developer banner, "Cade") can post and delete right here. ---------- */
+  let news = [], newsHidden = [], newsAt = 0, newsDraw = null;
+  const NEWSKEY = "dawn-clicker-news-seen", isDev = () => !!me.name && me.name.trim().toLowerCase() === "cade";
+  // (an update note's key is its date; the developer can hide one, which the Pi remembers for everyone)
+  const allNews = () => [...(G.news || []).filter(n => !newsHidden.includes(n.t)).map(n => ({ ...n, key: n.t, t: Date.parse(n.t) / 1000 })), ...news.map(n => ({ ...n, live: true }))].sort((a, b) => b.t - a.t);
+  function newsDot() {
+    let seen = 0; try { seen = +localStorage.getItem(NEWSKEY) || 0; } catch { /* private */ }
+    const top = allNews()[0]; $("newsBtn").querySelector(".newsdot").hidden = !top || top.t <= seen || tab === "news";
+  }
+  async function loadNews() {
+    if (!lbOn) return newsDot();
+    try {
+      const r = await fetch(LB.url + "/news", { cache: "no-store" }), d = await r.json();
+      if (Array.isArray(d.news)) {
+        // a post that's new since last time (or posted in the last 30 minutes, and not read yet): it's announced across the top bar
+        let seen = 0; try { seen = +localStorage.getItem(NEWSKEY) || 0; } catch { /* private */ }
+        let flashed = []; try { flashed = JSON.parse(localStorage.getItem(NEWSKEY + "-shown") || "[]"); } catch { /* private */ }
+        const fresh = d.news.filter(n => !flashed.includes(n.id) && (newsAt ? !news.some(o => o.id === n.id) : n.t > seen && Date.now() / 1000 - n.t < 1800));
+        if (fresh.length) try { localStorage.setItem(NEWSKEY + "-shown", JSON.stringify([...flashed, ...fresh.map(n => n.id)].slice(-50))); } catch { /* private */ }   // (each post is announced once)
+        news = d.news; newsHidden = Array.isArray(d.hidden) ? d.hidden : []; newsAt = Date.now();
+        if (fresh.length && tab !== "news") newsFlash(fresh[0]);
+      }
+    } catch { /* offline: the update notes still show */ }
+    newsDot(); newsDraw && newsDraw();
+  }
+  // the message travels only through the empty part of the top bar: right of The Dawnverse button, left of the chips and buttons
+  function newsFlash(n) {
+    if (document.querySelector(".newsflash")) return;
+    const head = document.querySelector("header.top"), hr = head.getBoundingClientRect();
+    const leftEl = [$("dvBtn"), $("verseChip"), head.querySelector("h1")].find(e => e && !e.hidden && e.offsetParent);
+    const rights = [...head.querySelectorAll("button, .chip, [id$='Chip']")].filter(e => e.offsetParent && !e.hidden && e.getBoundingClientRect().left > (leftEl ? leftEl.getBoundingClientRect().right : 0) + 4);
+    const from = (leftEl ? leftEl.getBoundingClientRect().right : hr.left) - hr.left + 14;
+    const to = (rights.length ? Math.min(...rights.map(e => e.getBoundingClientRect().left)) : hr.right) - hr.left - 14;
+    const msg = h("button", { type: "button", class: "newsflash", onclick: () => { lane.remove(); goTo("news"); } },
+      h("span", { class: "nfbadge " + String(n.tag || "News").toLowerCase() }, String(n.tag || "News").toUpperCase()), h("b", { class: "nftitle" }, raw(n.title)));   // the tag is the kind of post: News, Update or Event
+    const lane = h("div", { class: "newslane" + (to - from < 240 ? " narrow" : "") }, msg);
+    if (to - from >= 240) { lane.style.left = from + "px"; lane.style.width = (to - from) + "px"; head.append(lane); }
+    else document.body.append(lane);   // no room in the bar (phones): it drops in just under it instead
+    Music.sfx("notice");
+    msg.addEventListener("animationend", () => lane.remove());
+  }
+  async function newsSend(path, body) {
+    try {
+      const r = await fetch(LB.url + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: me.token, ...body }) });
+      const d = await r.json(); if (!r.ok) return C.say(d.error || "That didn't work");
+      news = d.news || news; if (Array.isArray(d.hidden)) newsHidden = d.hidden; newsDraw && newsDraw(); newsDot(); return true;
+    } catch { C.say("The news server is offline right now"); }
+  }
+  setTimeout(loadNews, 1500); setInterval(() => loadNews(), 60000);
+  function newsView() {
+    const top = h("div", { class: "storetop" }, h("div", { class: "shophead" }, h("h2", null, "News"), h("span", { class: "snote" }, "Updates and News From the Developer")));
+    const body = h("div", { class: "storebody newsbody" });
+    const when = t => new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) + " · " + new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    // the developer's box for writing a post
+    let tag = "News";
+    const title = h("input", { type: "text", maxlength: 80, placeholder: "Title", "aria-label": "Post title" });
+    const text = h("textarea", { maxlength: 1500, rows: 4, placeholder: "What's new?", "aria-label": "Post text" });
+    const tags = ["News", "Update", "Event", "Fix"].map(t2 => h("button", { type: "button", class: "ntag " + t2.toLowerCase(), "aria-pressed": String(t2 === tag), onclick: () => { tag = t2; tags.forEach(b => b.setAttribute("aria-pressed", String(b.textContent === tag))); } }, t2));
+    const post = h("button", { type: "submit", class: "main" }, "Post");
+    const compose = h("form", { class: "ncompose card", onsubmit: async e => {
+      e.preventDefault(); if (!title.value.trim() || !text.value.trim()) return C.say("A post needs a title and some text");
+      post.disabled = true; post.textContent = "Posting...";
+      if (await newsSend("/news", { tag, title: title.value, text: text.value })) { title.value = text.value = ""; Music.sfx("notice"); C.say("Posted! Everyone sees it now"); }
+      post.disabled = false; post.textContent = "Post";
+    } }, h("div", { class: "nchead" }, h("b", null, "Post to the News"), h("small", null, plain("Only you can see this box. Posts show up for everyone right away."))), h("div", { class: "ntags" }, tags), title, text, h("div", { class: "nrow" }, post));
+    let key = "";
+    function paint() {
+      const list = allNews(), k = list.map(n => n.id || n.key).join() + isDev();
+      if (k === key) return; key = k;
+      body.replaceChildren(...(isDev() && lbOn ? [compose] : []), ...(list.length ? list.map(n => h("article", { class: "nitem card" },
+        h("div", { class: "nmeta" }, h("span", { class: "ntag " + n.tag.toLowerCase() }, n.tag), h("small", null, when(n.t)),
+          isDev() && lbOn ? h("button", { type: "button", class: "small danger ndel", onclick: async () => { if (confirm(`Delete "${n.title}" from the News for everyone?`) && await newsSend("/news/delete", n.live ? { id: n.id } : { key: n.key })) C.say("Deleted for everyone"); } }, "Delete") : ""),
+        h("h3", null, raw(n.title)), h("p", { class: "ntext" }, document.createTextNode(n.text)))) : [h("p", { class: "storeintro" }, plain("No news yet."))]));
+      try { localStorage.setItem(NEWSKEY, String(Math.max(...list.map(n => n.t), 0))); } catch { /* private */ }
+      newsDot();
+    }
+    newsDraw = () => { if (body.isConnected) paint(); };
+    if (Date.now() - newsAt > 10000) loadNews();
+    const fast = setInterval(() => { if (!body.isConnected) return clearInterval(fast); loadNews(); }, 15000);   // while the News is open, new posts show up within 15 seconds
+    return [[top, body], paint];
+  }
   const drawBoardBtn = () => { $("rankBtn").replaceChildren(myRank && me.name ? `#${myRank} · ` : "", myRank && me.name ? raw(me.name) : "Leaderboard"); };
 
   // the stats your mini profile shows other players
@@ -2380,17 +2465,41 @@ function startDawnClicker() {
     stage.append(el); lucky = el;
   }
 
-  let before = Date.now(), sinceSave = 0;
+  /* WHILE YOU WERE AWAY: browsers pause or slow down a game in a hidden tab, and stop it when it's closed or the computer sleeps.
+     So when the player comes back, the time they were gone (up to 12 hours) is played through in one go, a minute at a time,
+     and a popup shows what their helpers and Dawn Force earned. */
+  const SEEN = G.saveKey + "-seen", AWAY_MAX = 12 * 3600;
+  const seenNow = () => { try { localStorage.setItem(SEEN, String(Date.now())); } catch { /* private */ } };
+  function catchUp(sec) {
+    sec = Math.min(AWAY_MAX, sec);
+    if (!(sec > 0)) return;
+    const p0 = C.s.points, d0 = C.s.product, c0 = C.s.verse.cd;
+    for (let left = sec; left > 0; left -= 60) C.tick(Math.min(60, left));
+    const got = [[C.s.points - p0, G.currency], [C.s.verse.cd - c0, "Compound D"], [C.s.product - d0, D.dust.name]].filter(([n]) => n >= 1);
+    save(); seenNow();
+    if (sec < 120 || !got.length) return;
+    const long = sec >= 3600 ? `${Math.floor(sec / 3600)}h ${Math.floor(sec % 3600 / 60)}m` : `${Math.floor(sec / 60)} minutes`;
+    (function show() {
+      if (document.hidden || document.querySelector("dialog[open]") || !$("cine").hidden || C.fighting) return setTimeout(show, 1500);
+      Music.sfx("slot", 3);
+      popup("While You Were Away", `You were gone for ${long}${sec >= AWAY_MAX ? " (or more: up to 12 hours counts)" : ""}. While you were away you earned ${got.map(([n, what]) => `${fmt(n)} ${what}`).join(", ")}.`, [["Nice!", null, true]]);
+    })();
+  }
+  { let seen = 0; try { seen = +localStorage.getItem(SEEN) || 0; } catch { /* private */ }
+    if (seen && Date.now() - seen > 5000) setTimeout(() => catchUp((Date.now() - seen) / 1e3), 1200); }   // time since they last played
+  let before = Date.now(), sinceSave = 0, sinceSeen = 0;
   const loop = setInterval(() => {
-    const t = Date.now(), dt = Math.min(60, Math.max(0, (t - before) / 1e3));   // no big payout after the computer sleeps
+    const t = Date.now(), gap = Math.max(0, (t - before) / 1e3);
     before = t;
-    C.tick(dt);
-    if ((sinceSave += dt) > 10) { sinceSave = 0; save(); }
+    if (gap > 5 && !C.fighting && $("cine").hidden) catchUp(gap);   // the tab was paused (hidden, asleep): play the time through
+    else C.tick(Math.min(1, gap));
+    if ((sinceSave += Math.min(gap, 1)) > 10) { sinceSave = 0; save(); }
+    if ((sinceSeen += Math.min(gap, 1)) > 2) { sinceSeen = 0; seenNow(); }
     draw(); luckyCheck();
   }, 100);
-  addEventListener("pagehide", save);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
-  return () => { save(); stopped = true; clearInterval(loop); clearInterval(evTimer); Music.set(null); };
+  addEventListener("pagehide", () => { save(); seenNow(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { save(); seenNow(); } });
+  return () => { save(); stopped = true; clearInterval(loop); Music.set(null); };
 }
 
 /* ---------- one tab at a time ----------
@@ -2452,7 +2561,7 @@ function startDawnClicker() {
       if (version === null) { version = v; return; }   // the version this page was loaded with
       if (v === version) return;
       clearInterval(updTimer);
-      if (stop) { stop(); stop = null; release?.(); }   // saves and stops the game
+      try { if (stop) { stop(); stop = null; release?.(); } } catch { /* the popup still shows */ }   // saves and stops the game
       chan?.close();
       // the new address makes sure the browser gets the new page, not an old copy
       show("Update Available", "A new update for Dawn Clicker just came out. Your progress is saved. Refresh to play the new version.", "Refresh",
