@@ -1906,13 +1906,14 @@ function startDawnClicker() {
     set($("perSec"), `${fmt(C.rate.sec)} per second`);
     $("productBox").hidden = !C.making() || C.s.dawnos.won;   // after Dawnos, David Dust is in the top bar
     $("dustChip").hidden = !C.s.dawnos.won;
-    $("cdChip").hidden = !C.s.dawnos.won;   // Compound D is spent on phases (and the Power Chamber), so it's a currency up top
-    if (C.s.dawnos.won) { setPlain($("cdAmt"), fmt(Math.floor(C.s.verse.cd))); $("cdChip").title = `${G.compound.name}: ${fmt(C.cdRate())} per second, XP x${C.xpTimes().toFixed(1)}`; }
+    // Compound D: under Dawns while it's the thing you're building up (after Dawnos, in Verse 1); in Verse 2 it's spent on phases and the Power Chamber, so it moves up top
+    $("cdChip").hidden = !(C.s.dawnos.won && C.v2());
+    if (C.s.dawnos.won && C.v2()) { setPlain($("cdAmt"), fmt(Math.floor(C.s.verse.cd))); $("cdChip").title = `${G.compound.name}: ${fmt(C.cdRate())} per second, XP x${C.xpTimes().toFixed(1)}`; }
     if (C.s.dawnos.won) { setPlain($("dustAmt"), fmt(Math.floor(C.s.product))); $("dustChip").title = `${D.dust.name}: ${fmt(C.productRate())} per second, for the Store`; }
     set($("product"), `${fmt(Math.floor(C.s.product))} ${words().product}`);
     const verse = C.s.dawnos.won;
     set($("productRate"), verse ? `${fmt(C.productRate())} per second, for the Store` : `${fmt(C.productRate())} per second, XP x${C.xpTimes().toFixed(1)}`);
-    $("cdBox").hidden = true;   // (Compound D is in the top bar)
+    $("cdBox").hidden = !(verse && !C.v2());
     if (verse) { setPlain($("cd"), `${fmt(Math.floor(C.s.verse.cd))} ${G.compound.name}`); setPlain($("cdRate"), `${fmt(C.cdRate())} per second, XP x${C.xpTimes().toFixed(1)}`); }
     if (iconKu !== ku()) { iconKu = ku(); $("productIcon").replaceChildren(iconKu ? productIcon(["#ff9a2e", "#e06a00", "#ffd29a", "#fff0dc"]) : productIcon()); $("productBox").classList.toggle("dust", iconKu); }
     drawDawn();
@@ -2088,6 +2089,7 @@ function startDawnClicker() {
     const lane = h("div", { class: "newslane" + (to - from < 240 ? " narrow" : "") }, msg);
     if (to - from >= 240) { lane.style.left = from + "px"; lane.style.width = (to - from) + "px"; head.append(lane); }
     else document.body.append(lane);   // no room in the bar (phones): it drops in just under it instead
+    const badge = msg.querySelector(".nfbadge"); msg.style.setProperty("--tagw", (badge.offsetLeft + badge.offsetWidth + 8) + "px");   // the pill starts (and ends) just wide enough for its tag
     Music.sfx("notice");
     msg.addEventListener("animationend", () => lane.remove());
   }

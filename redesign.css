@@ -915,3 +915,22 @@ header.top { position: relative; }
 .newslane.narrow .newsflash { animation-duration: 5s; }
 .ntag.fix { background: #49d3ff22; color: #9be7ff; border-color: #49d3ff55; }
 .nfbadge.fix { background: linear-gradient(135deg, #9cf0ff, #2aa7e8); color: #04161f; }
+/* the currency that matters right now sits under Dawns (David Dust before Dawnos, Compound D before Verse 2) */
+.stage .product.cdline { border-color: #49d3ff40; background: linear-gradient(90deg, #49d3ff12, #ffffff05); }
+.stage .product.cdline b { color: #aeeeff; }
+.stage .product.cdline .cdicon { width: 22px; height: 22px; flex: none; }
+/* the News popup: it pops in as a little pill, spans out to the right to show the title, waits a few seconds,
+   spans back in, and disappears */
+.newslane:not(.narrow) .newsflash { animation: newsspan 5.6s cubic-bezier(.22, .9, .25, 1) forwards; will-change: clip-path, transform, opacity; }
+.newslane:not(.narrow) .newsflash .nftitle { animation: newstitle 5.6s ease forwards; }
+@keyframes newsspan {
+  0%   { opacity: 0; transform: translate(-6px, -50%) scale(.85); clip-path: inset(0 calc(100% - var(--tagw, 44px)) 0 0 round 22px); }
+  7%   { opacity: 1; transform: translate(0, -50%) scale(1);     clip-path: inset(0 calc(100% - var(--tagw, 44px)) 0 0 round 22px); }
+  22%  { clip-path: inset(0 0 0 0 round 22px); }
+  80%  { opacity: 1; transform: translate(0, -50%) scale(1);     clip-path: inset(0 0 0 0 round 22px); }
+  93%  { opacity: 1; transform: translate(0, -50%) scale(1);     clip-path: inset(0 calc(100% - var(--tagw, 44px)) 0 0 round 22px); }
+  100% { opacity: 0; transform: translate(0, -50%) scale(.85);   clip-path: inset(0 calc(100% - var(--tagw, 44px)) 0 0 round 22px); }
+}
+@keyframes newstitle { 0%, 12% { opacity: 0; } 24%, 78% { opacity: 1; } 88%, 100% { opacity: 0; } }
+.newslane:not(.narrow) .newsflash:hover, .newslane:not(.narrow) .newsflash:hover .nftitle { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .newslane .newsflash, .newslane .newsflash .nftitle { animation: newsfade 5s forwards !important; clip-path: none; } }
