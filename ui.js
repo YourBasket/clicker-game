@@ -2071,10 +2071,16 @@ function startDawnClicker() {
         const fresh = d.news.filter(n => !flashed.includes(n.id) && (newsAt ? !news.some(o => o.id === n.id) : n.t > seen && Date.now() / 1000 - n.t < 1800));
         if (fresh.length) try { localStorage.setItem(NEWSKEY + "-shown", JSON.stringify([...flashed, ...fresh.map(n => n.id)].slice(-50))); } catch { /* private */ }   // (each post is announced once)
         news = d.news; newsHidden = Array.isArray(d.hidden) ? d.hidden : []; newsAt = Date.now();
-        if (fresh.length && tab !== "news") newsFlash(fresh[0]);
+        if (fresh.length) newsWhenSeen(fresh[0]);
       }
     } catch { /* offline: the update notes still show */ }
     newsDot(); newsDraw && newsDraw();
+  }
+  // the popup waits until it can actually be seen: the tab showing, and no popup, fight or event covering the top bar
+  function newsWhenSeen(n, tries = 0) {
+    if (tries < 900 && (document.hidden || document.querySelector("dialog[open]")))
+      return setTimeout(() => newsWhenSeen(n, tries + 1), 1000);
+    newsFlash(n);
   }
   // the message travels only through the empty part of the top bar: right of The Dawnverse button, left of the chips and buttons
   function newsFlash(n) {
@@ -2087,7 +2093,10 @@ function startDawnClicker() {
     const msg = h("button", { type: "button", class: "newsflash", onclick: () => { lane.remove(); goTo("news"); } },
       h("span", { class: "nfbadge " + String(n.tag || "News").toLowerCase() }, String(n.tag || "News").toUpperCase()), h("b", { class: "nftitle" }, raw(n.title)));   // the tag is the kind of post: News, Update or Event
     const lane = h("div", { class: "newslane" + (to - from < 240 ? " narrow" : "") }, msg);
-    if (to - from >= 240) { lane.style.left = from + "px"; lane.style.width = (to - from) + "px"; head.append(lane); }
+    // over a fight, the poker table or the event, the top bar is covered: it shows on top of everything instead
+    const covered = C.fighting || !$("cine").hidden || document.body.classList.contains("pokeropen") || ($("arena") && !$("arena").hidden);
+    if (covered) { lane.classList.add("narrow", "over"); document.body.append(lane); }
+    else if (to - from >= 240) { lane.style.left = from + "px"; lane.style.width = (to - from) + "px"; head.append(lane); }
     else document.body.append(lane);   // no room in the bar (phones): it drops in just under it instead
     const badge = msg.querySelector(".nfbadge"); msg.style.setProperty("--tagw", (badge.offsetLeft + badge.offsetWidth + 8) + "px");   // the pill starts (and ends) just wide enough for its tag
     Music.sfx("notice");
@@ -2100,7 +2109,7 @@ function startDawnClicker() {
       news = d.news || news; if (Array.isArray(d.hidden)) newsHidden = d.hidden; newsDraw && newsDraw(); newsDot(); return true;
     } catch { C.say("The news server is offline right now"); }
   }
-  setTimeout(loadNews, 1500); setInterval(() => loadNews(), 60000);
+  setTimeout(loadNews, 1500); setInterval(() => loadNews(), 20000);   // new posts reach everyone within about 20 seconds
   function newsView() {
     const top = h("div", { class: "storetop" }, h("div", { class: "shophead" }, h("h2", null, "News"), h("span", { class: "snote" }, "Updates and News From the Developer")));
     const body = h("div", { class: "storebody newsbody" });
@@ -2114,7 +2123,10 @@ function startDawnClicker() {
     const compose = h("form", { class: "ncompose card", onsubmit: async e => {
       e.preventDefault(); if (!title.value.trim() || !text.value.trim()) return C.say("A post needs a title and some text");
       post.disabled = true; post.textContent = "Posting...";
-      if (await newsSend("/news", { tag, title: title.value, text: text.value })) { title.value = text.value = ""; Music.sfx("notice"); C.say("Posted! Everyone sees it now"); }
+      if (await newsSend("/news", { tag, title: title.value, text: text.value })) {
+        title.value = text.value = ""; C.say("Posted! Everyone sees it now");
+        const mine = news[0]; if (mine) { try { const sh = JSON.parse(localStorage.getItem(NEWSKEY + "-shown") || "[]"); localStorage.setItem(NEWSKEY + "-shown", JSON.stringify([...sh, mine.id].slice(-50))); } catch { /* private */ } newsWhenSeen(mine); }   // you see the popup too
+      }
       post.disabled = false; post.textContent = "Post";
     } }, h("div", { class: "nchead" }, h("b", null, "Post to the News"), h("small", null, plain("Only you can see this box. Posts show up for everyone right away."))), h("div", { class: "ntags" }, tags), title, text, h("div", { class: "nrow" }, post));
     let key = "";

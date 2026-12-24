@@ -934,3 +934,4 @@ header.top { position: relative; }
 @keyframes newstitle { 0%, 12% { opacity: 0; } 24%, 78% { opacity: 1; } 88%, 100% { opacity: 0; } }
 .newslane:not(.narrow) .newsflash:hover, .newslane:not(.narrow) .newsflash:hover .nftitle { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .newslane .newsflash, .newslane .newsflash .nftitle { animation: newsfade 5s forwards !important; clip-path: none; } }
+.newslane.over { z-index: 100000; }
