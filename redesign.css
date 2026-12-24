@@ -450,21 +450,16 @@ details[open] > summary .chev { transform: rotate(45deg) scale(.6); }
 .chips button.on { background: linear-gradient(90deg, var(--pu2), var(--pu)); color: #fff; border-color: transparent; }
 .shophead h2 { font: 700 22px var(--head); }
 .shophead .wallet .coin { border-radius: 999px; background: #ffffff08; border: 1px solid #ffffff1a; }
-/* each item: its picture on top, then its kind and name, then a price button */
-.lgrid.tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.tile { display: flex; flex-direction: column; aspect-ratio: auto; border: 1px solid #ffffff14; border-radius: 16px; background: #ffffff07; color: var(--ink); isolation: isolate; }
-.tile.wide { aspect-ratio: auto; }
-.tile > .rart { position: relative; inset: auto; z-index: 0; width: 100%; height: 108px; flex: none; }
-.tile .strip { position: static; padding: 9px 10px 10px; background: none !important; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-.tile .strip b { color: var(--ink); text-shadow: none; font: 700 13.5px var(--head); }
-.tile .tprice { justify-content: center; height: 34px; margin-top: auto; border-radius: 10px; background: linear-gradient(90deg, #f4a72a, #ffd77a); color: #2a1405; }
-.tile .tprice .price { color: #2a1405 !important; font: 700 13.5px var(--head); min-width: 0; height: auto; padding: 0; background: none; display: inline; }
-.tile.dust .tprice { background: linear-gradient(90deg, #ff7a1a, #ffc078); }
-.tile.cant .tprice { background: #ffffff0d; color: var(--muted); } .tile.cant .tprice .price { color: var(--muted) !important; }
-.tile .owned { margin-top: auto; height: 34px; display: grid; place-items: center; border-radius: 10px; background: #11331f; color: #9ff0c2; font-weight: 700; text-align: center; }
-.tile .owned.gone { background: #ffffff0a; color: var(--muted); }
-.tile.can { border-color: #f4c35a66; } .tile.can.dust { border-color: #ff9a3d66; }
-.tile.has, .tile.on { border-color: #a57bff88; }
+/* each item: its picture fills the tile, with a see-through strip at the bottom for its name and price */
+.lgrid.tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.tile { border: 1px solid #ffffff1a; border-radius: 18px; isolation: isolate; box-shadow: 0 6px 18px #0006; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.tile .strip { padding: 34px 11px 10px; background: linear-gradient(180deg, transparent, #09061acc 45%, #09061af2) !important; }
+.tile .strip b { font: 700 14px var(--head); }
+.tile .tkind { font: 800 9.5px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #ffffffa6; text-shadow: 0 1px 2px #000; }
+.tile .tprice .price { font: 700 14px var(--head); }
+.tile.can { border-color: #f4c35a88; } .tile.can.dust { border-color: #ff9a3d88; }
+.tile.has { border-color: #3ddc8466; }
+@media (hover: hover) { .tile.can:hover { transform: translateY(-2px); box-shadow: 0 10px 26px #0008, 0 0 0 1px #f4c35a66; } .tile.can.dust:hover { box-shadow: 0 10px 26px #0008, 0 0 0 1px #ff9a3d77; } }
 /* the Arcade: the daily login days across the top, then the games */
 .arcbar { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 12px; }
 .arcdaily { display: flex !important; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 16px; background: #ffffff06; border: 1px solid #ffffff12; }
@@ -802,3 +797,63 @@ dialog h2, .fhead h2, .arcpanel h2, .arcdhead h2, .pcard h3 { font-family: var(-
 .cav.pic { background: #1a1336 !important; box-shadow: 0 0 0 2px #ffffff22; overflow: hidden; }
 .cav img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
 #ask .devbn { display: block; height: 54px; margin: 10px 0 4px; border-radius: 12px; overflow: hidden; position: relative; }
+
+/* ---------- the Store: header, and the Featured tab ---------- */
+.coinicon.dustc { border-radius: 2px; background: linear-gradient(135deg, #ffd29a, #ff9a2e 50%, #c45a00); clip-path: polygon(50% 0, 100% 100%, 0 100%); box-shadow: none; }
+.shophead3 { display: grid !important; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
+.shophead3 > .snote { justify-self: end; font: 600 13px Inter, sans-serif; color: var(--muted); }
+.spills { display: flex; gap: 8px; }
+.spill { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 18px; border-radius: 999px; font: 700 15px var(--head); color: #fff2c8;
+  background: linear-gradient(90deg, #4a3208, #9a6a12); box-shadow: 0 0 0 1px #f4c35a66, 0 0 24px #f4c35a44; }
+.spill.dust { color: #ffe6d1; background: linear-gradient(90deg, #5a2a08, #a8501a); box-shadow: 0 0 0 1px #ff9a3d66, 0 0 24px #ff9a3d66; }
+.spill .coinicon { width: 20px; height: 20px; }
+.chips button { border-radius: 999px; height: 38px; padding: 0 14px; font: 700 13px Inter, sans-serif; }
+.feat { position: relative; display: flex; align-items: center; gap: 18px; margin: 4px 0 18px; padding: 16px; border-radius: 22px;
+  background: radial-gradient(90% 120% at 0% 0%, #a57bff33, transparent 60%), linear-gradient(120deg, #2a1450, #120e24); border: 1px solid #a57bff66; box-shadow: 0 12px 40px #0007; }
+.feat.david { background: radial-gradient(90% 120% at 0% 0%, #ff9a3d33, transparent 60%), linear-gradient(120deg, #3a1a08, #120e24); border-color: #ff9a3d66; }
+.feat.seasonal { background: radial-gradient(90% 120% at 0% 0%, #ff4f5e33, transparent 60%), linear-gradient(120deg, #3a0a14, #120e24); border-color: #ff4f5e66; }
+.featart { width: 190px; height: 130px; flex: none; border-radius: 16px; overflow: hidden; position: relative; box-shadow: 0 8px 24px #0008; }
+.featart.wide { width: 280px; }
+.featart > .rart { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+.featart > .rart > .photo, .featart > .rart > img { border-radius: 0; }
+.featart > .rart.borderart > .photo { inset: 14%; border-radius: 12px; }
+.featart > .rart.curart img { width: 60px; height: 60px; }
+.featart > .rart.gifart img { object-fit: cover; }
+.feattext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.feattext small { font: 800 11px Inter, sans-serif; letter-spacing: .14em; color: #e4c8ff; }
+.feat.david .feattext small { color: #ffc996; } .feat.seasonal .feattext small { color: #ffb3bb; }
+.feattext b { font: 700 26px var(--head); line-height: 1.1; }
+.feattext span { font-size: 14px; color: #cfc6ee; }
+.featbuy { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 50px; padding: 0 22px; border: 0; border-radius: 14px; font: 700 16px var(--head);
+  background: linear-gradient(135deg, #ffd77a, #f4a72a) !important; color: #2a1405 !important; box-shadow: 0 8px 22px #f4a72a55; }
+.featbuy.dust { background: linear-gradient(135deg, #ffc078, #ff7a1a) !important; color: #2a1005 !important; box-shadow: 0 8px 22px #ff7a1a55; }
+.featbuy.cant { background: #ffffff12 !important; color: var(--muted) !important; box-shadow: none; cursor: not-allowed; }
+.featbuy.cant .coinicon { filter: grayscale(1) opacity(.6); }
+.featbuy.has { background: #2ea86b26 !important; color: #7ee0a8 !important; box-shadow: none; }
+.featplay { position: absolute; left: 22px; bottom: 22px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #000a; color: #fff; }
+@media (max-width: 760px) {
+  .shophead3 { grid-template-columns: 1fr; justify-items: start; } .shophead3 > .snote { justify-self: start; }
+  .feat { flex-direction: column; align-items: stretch; text-align: left; } .featart, .featart.wide { width: 100%; height: 150px; } .featbuy { justify-content: center; }
+  .featplay { left: 26px; top: 120px; bottom: auto; }
+}
+.cpick { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #49d3ff, #2a8ee8); color: #06121c; font: 700 14px Inter, sans-serif; }
+.feat { flex-wrap: wrap; }
+.feattext { min-width: 200px; }
+/* the Hub screens (Store, Locker, Arcade, Stocks, The Dawnverse, Ranks) keep the whole width beside the chat */
+@media (min-width: 1200px) { body.hub.chatting .game { grid-template-columns: minmax(0, 1fr) var(--chatw); } }
+/* medium screens with the chat open: Dawn's side and the chat both get a bit narrower, so the tab in the middle isn't squeezed */
+@media (min-width: 1200px) and (max-width: 1439px) {
+  body.chatting:not(.hub) .game { --chatw: 300px; grid-template-columns: minmax(270px, 300px) minmax(0, 1fr) var(--chatw); gap: 14px; padding-left: 20px; }
+  body.chatting:not(.hub) .dawncard .scene img, body.chatting:not(.hub) #clicker { max-width: 210px; }
+}
+/* when a tab is narrow (the chat is open, or a small screen), its header wraps instead of squeezing */
+#view { container: tabview / inline-size; }
+@container tabview (max-width: 560px) {
+  .tabhead { display: flex; flex-wrap: wrap; justify-content: space-between; row-gap: 8px; }
+  .tabhead > :nth-child(2), .tabhead > :last-child { justify-self: auto; }
+}
+.cardchips { z-index: 6; }
+/* the chips on Dawn's card stay on one line (a long one shortens with "…") so they don't sit over her picture */
+.cardchips { flex-wrap: nowrap; }
+.cardchips > * { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(6px); }
+.cardchips > *:first-child { flex: none; }

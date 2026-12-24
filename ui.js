@@ -675,9 +675,9 @@ function startDawnClicker() {
     preview = setTimeout(() => Music.release(.5), 8000);
   }
   // a row of category chips: All, Skins, Borders... (only the ones that have something in them)
-  function chips(kinds, now, pickKind) {
+  function chips(kinds, now, pickKind, lead = [["all", "All"]]) {
     const row = h("div", { class: "chips", role: "tablist", "aria-label": "Categories" });
-    for (const [k, label] of [["all", "All"], ...KINDS.filter(([k]) => kinds.has(k))])
+    for (const [k, label] of [...lead, ...KINDS.filter(([k]) => kinds.has(k))])
       row.append(h("button", { type: "button", role: "tab", "aria-selected": String(now === k), class: now === k ? "on" : "", onclick: () => pickKind(k) }, label));
     return row;
   }
@@ -685,45 +685,74 @@ function startDawnClicker() {
 
   function storeView() {
     const S = G.store, top = h("div", { class: "storetop" }), body = h("div", { class: "storebody" });
-    let side = "shop", kind = "all", key = "";
+    let side = "shop", kind = "featured", key = "";
     const sides = [["shop", S.shop, "Buy with " + G.currency], ["david", S.david, "Buy with " + D.dust.name], ["seasonal", S.seasonal, "This time of year"]];
+    const WHAT = { border: "A Frame for Dawn's Picture", style: "A Color Effect for Dawn", fx: "Flies Out When You Click", bg: "A Background for Dawn's Pane", cursor: "A New Mouse Pointer",
+      banner: "Your Row on the Leaderboard", gif: "Drop It in Global Chat", music: "A New Soundtrack for the Game" };
+    const KIND1 = { border: "Border", style: "Color Style", fx: "Click Effect", bg: "Background", cursor: "Cursor", banner: "Banner", gif: "Chat GIF", music: "Soundtrack" };
+    function buy(c) {
+      const owned = C.owns(c.id) || c.free, p = C.priceOf(c), gone = !owned && !COSMETICS.inSeason(c);
+      if (owned) return C.say(c.kind === "gif" ? "It's already in your chat GIFs" : "You own this. Put it on in your Locker");
+      if (gone) return;
+      if (!C.buyLook(c.id)) return C.say(`Not enough ${curName(p)}`);
+      Music.sfx("slot", 3); C.say(c.kind === "gif" ? `You got ${c.name}! It's in your chat GIFs now` : `You got ${c.name}! Put it on in your Locker`); lookChanged(c);
+    }
     // each item is one big button: the whole picture, with a see-through strip at the bottom for the name and price
     function card(c) {
       const owned = C.owns(c.id) || c.free, p = C.priceOf(c), can = C.canBuyLook(c.id), gone = !owned && !COSMETICS.inSeason(c);
       const tag = owned ? h("span", { class: "owned" }, c.kind === "gif" ? "In Your Chat" : "Owned")
         : gone ? h("span", { class: "owned gone" }, "Out of Season")
-        : h("span", { class: "tprice" }, h("i", { class: "coinicon", "aria-hidden": "true" }), h("span", { class: "price" }, fmt(p.n)));
+        : h("span", { class: "tprice" }, h("i", { class: "coinicon" + (p.cur === "dust" ? " dustc" : ""), "aria-hidden": "true" }), h("span", { class: "price" }, fmt(p.n)));
       const tile = h("button", { type: "button", class: "tile" + (owned ? " has" : can ? " can" : " cant") + (p.cur === "dust" ? " dust" : "") + (c.david ? " david" : "") + (c.season ? " seasonal" : "") + (c.kind === "banner" ? " wide" : ""),
         "aria-disabled": !owned && !can, "aria-label": owned ? `${c.name}, owned` : `${c.name}, ${fmt(p.n)} ${curName(p)}${can ? "" : ", not enough yet"}`,
         title: owned ? "You own this" : gone ? "Out of season" : can ? `Buy for ${fmt(p.n)} ${curName(p)}` : `You need ${fmt(p.n)} ${curName(p)}`,
-        onclick: () => {
-          if (owned) return C.say(c.kind === "gif" ? "It's already in your chat GIFs" : "You own this. Put it on in your Locker");
-          if (gone) return;
-          if (!C.buyLook(c.id)) return C.say(`Not enough ${curName(p)}`);
-          Music.sfx("slot", 3); C.say(c.kind === "gif" ? `You got ${c.name}! It's in your chat GIFs now` : `You got ${c.name}! Put it on in your Locker`); lookChanged(c);
-        } }, itemArt(c), h("span", { class: "strip" }, h("b", null, c.name), tag));
+        onclick: () => buy(c) }, itemArt(c), h("span", { class: "strip" }, h("small", { class: "tkind" }, KIND1[c.kind] || ""), h("b", null, c.name), tag));
       if (c.kind !== "music") return tile;
       // soundtracks: a little play button to hear it first
       return h("div", { class: "tilewrap" }, tile, h("button", { type: "button", class: "tplay", "aria-label": `Play ${c.name}`, title: "Hear it", onclick: () => listen(c) }, "▶"));
     }
+    // FEATURED: a few items picked for the day (the same for everyone), led by one big one
+    function picks(list) {
+      const day = new Date().toDateString() + side, fresh = list.filter(c => !C.owns(c.id) && COSMETICS.inSeason(c)), pool = fresh.length >= 4 ? fresh : list;
+      let x = 0; for (const ch of day) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
+      const rnd = () => (x = (x * 1103515245 + 12345) >>> 0) / 4294967296;
+      return pool.map(c => [rnd(), c]).sort((a, b) => a[0] - b[0]).map(([, c]) => c).slice(0, 7);
+    }
+    function hero(c) {
+      const owned = C.owns(c.id), p = C.priceOf(c), can = C.canBuyLook(c.id);
+      return h("div", { class: "feat" + (side === "david" ? " david" : side === "seasonal" ? " seasonal" : "") },
+        h("div", { class: "featart" + (c.kind === "banner" ? " wide" : "") }, itemArt(c)),
+        h("div", { class: "feattext" }, h("small", null, "FEATURED"), h("b", null, c.name), h("span", null, WHAT[c.kind] || "")),
+        owned ? h("span", { class: "featbuy has" }, "✓ Owned")
+          : h("button", { type: "button", class: "featbuy" + (p.cur === "dust" ? " dust" : "") + (can ? "" : " cant"), "aria-disabled": String(!can), onclick: () => buy(c) },
+            h("i", { class: "coinicon" + (p.cur === "dust" ? " dustc" : ""), "aria-hidden": "true" }), `${fmt(p.n)} ${curName(p)}`),
+        c.kind === "music" ? h("button", { type: "button", class: "featplay", "aria-label": `Play ${c.name}`, onclick: () => listen(c) }, "▶") : "");
+    }
     return [[top, body], () => {
-      const k = [side, kind, C.s.look.owned.length, C.s.verse.stage, C.s.verse.gate, C.s.verse.beaten, Math.floor(Math.log10(Math.max(1, C.s.points)) * 4), Math.floor(Math.log10(Math.max(1, C.s.product)) * 4), new Date().getDate()].join("|");
+      const k = [side, kind, C.s.look.owned.length, C.s.verse.stage, C.s.verse.gate, C.s.verse.beaten, C.s.v2?.stage, C.s.v2?.craft?.won, C.s.stocks?.trades > 0, Math.floor(Math.log10(Math.max(1, C.s.points)) * 4), Math.floor(Math.log10(Math.max(1, C.s.product)) * 4), new Date().getDate()].join("|");
       if (k === key) return;
       key = k;
       const seasonal = side === "seasonal", now = COSMETICS.seasonsNow();
       const list = COSMETICS.list.filter(c => !c.free && !c.gift && c.kind !== "skin" && (C.lookOpen(c) || C.owns(c.id)) && (seasonal ? c.season && now.some(s => s.id === c.season) : !c.season && !!c.david === (side === "david")));   // (no skins: you equip Dawns in My Dawns)
-      if (kind !== "all" && !list.some(c => c.kind === kind)) kind = "all";
+      if (kind !== "all" && kind !== "featured" && !list.some(c => c.kind === kind)) kind = "featured";
+      const wallet = side === "shop" ? h("span", { class: "spill" }, h("i", { class: "coinicon", "aria-hidden": "true" }), `${fmt(C.s.points)} ${G.currency}`)
+        : side === "david" ? h("span", { class: "spill dust" }, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), `${fmt(C.s.product)} ${D.dust.name}`)
+        : h("span", { class: "spills" }, h("span", { class: "spill" }, h("i", { class: "coinicon", "aria-hidden": "true" }), fmt(C.s.points)), h("span", { class: "spill dust" }, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), fmt(C.s.product)));
       top.replaceChildren(
-        h("div", { class: "shophead" }, h("h2", null, "Store"),
-          h("div", { class: "wallet" }, h("span", { class: "coin" }, h("b", null, fmt(C.s.points)), h("small", null, G.currency)), h("span", { class: "coin dust" }, h("b", null, fmt(C.s.product)), h("small", null, D.dust.name)))),
-        h("div", { class: "storepick three", role: "tablist" }, sides.map(([id, label]) => h("button", { role: "tab", "data-side": id, "aria-selected": String(side === id), onclick: () => { side = id; kind = "all"; key = ""; draw(); } }, label))),
-        chips(new Set(list.map(c => c.kind)), kind, k2 => { kind = k2; key = ""; draw(); }));
-      const shown = list.filter(c => kind === "all" || c.kind === kind);
-      if (seasonal) {
-        const until = s => new Date(2000, s.to[0] - 1, s.to[1]).toLocaleDateString("en-US", { month: "long", day: "numeric" });
-        body.replaceChildren(h("p", { class: "storeintro" }, plain("Only sold while it's that time of year, but you keep them forever.")),
-          ...now.map(s => section(s.name, shown.filter(c => c.season === s.id), card, h("small", null, plain(`Until ${until(s)}`)))).filter(Boolean));
-      } else body.replaceChildren(...(side === "david" && kind === "all" ? [davidUpgrades()] : []), ...KINDS.map(([k2, label]) => section(label, shown.filter(c => c.kind === k2), card)).filter(Boolean));
+        h("div", { class: "shophead shophead3" }, h("h2", null, "Store"), wallet, h("span", { class: "snote" }, side === "seasonal" ? "Only This Time of Year" : "New Featured Items Every Day")),
+        h("div", { class: "storepick three", role: "tablist" }, sides.map(([id, label]) => h("button", { role: "tab", "data-side": id, "aria-selected": String(side === id), onclick: () => { side = id; kind = "featured"; key = ""; draw(); } }, label))),
+        chips(new Set(list.map(c => c.kind)), kind, k2 => { kind = k2; key = ""; draw(); }, [["featured", "Featured"], ["all", "All"]]));
+      if (kind === "featured") {
+        const f = picks(list);
+        body.replaceChildren(...(f.length ? [hero(f[0]), section("More Featured Today", f.slice(1), card)] : [h("p", { class: "storeintro" }, plain("Nothing here right now."))]).filter(Boolean));
+      } else {
+        const shown = list.filter(c => kind === "all" || c.kind === kind);
+        if (seasonal) {
+          const until = s => new Date(2000, s.to[0] - 1, s.to[1]).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+          body.replaceChildren(h("p", { class: "storeintro" }, plain("Only sold while it's that time of year, but you keep them forever.")),
+            ...now.map(s => section(s.name, shown.filter(c => c.season === s.id), card, h("small", null, plain(`Until ${until(s)}`)))).filter(Boolean));
+        } else body.replaceChildren(...(side === "david" && kind === "all" ? [davidUpgrades()] : []), ...KINDS.map(([k2, label]) => section(label, shown.filter(c => c.kind === k2), card)).filter(Boolean));
+      }
       for (const g of body.querySelectorAll(".lgrid")) g.classList.add("tiles");
       if (!body.children.length) body.append(h("p", { class: "storeintro" }, plain("Nothing here right now.")));
     }];

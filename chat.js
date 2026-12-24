@@ -57,7 +57,7 @@
   function drawFoot() {
     if (DawnPlayer.me().name) { if (foot.firstChild !== form) foot.replaceChildren(form); return; }
     // names are only picked and changed in Settings
-    foot.replaceChildren(h("div", { class: "cform" }, h("button", { class: "csend", type: "button", onclick: () => DawnPlayer.settings() }, "Pick a Name in Settings")),
+    foot.replaceChildren(h("div", { class: "cform" }, h("button", { class: "cpick", type: "button", onclick: () => DawnPlayer.settings() }, "Pick a Name in Settings")),
       h("small", { class: "cnote" }, plain("To chat, pick a name in Settings. It's the same as your leaderboard name, so use a nickname.")));
   }
 
