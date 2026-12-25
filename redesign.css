@@ -1036,3 +1036,41 @@ header.top { position: relative; }
 .rankbtn .rkno { padding: 2px 8px; border-radius: 8px; background: linear-gradient(135deg, #ffd34a, #ff9f3d); color: #2a1600; font-weight: 800; font-variant-numeric: tabular-nums; }
 .rankbtn .rkname { overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
 @media (max-width: 700px) { .rankbtn { gap: 5px; } .rankbtn .rkno { padding: 1px 5px; } .rankbtn .rkname { max-width: 60px; } }
+
+/* DEVICES: link codes */
+.linkcode { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 14px 0 10px; font: 800 44px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .12em; color: #ffd34a; text-shadow: 0 0 18px #ffd34a55; }
+.linkcode span { width: 14px; height: 4px; border-radius: 2px; background: #ffffff44; }
+.linkurl { display: block; margin-top: 4px; word-break: break-all; font-weight: 600; color: var(--ink); user-select: all; }
+.linkinput { text-transform: uppercase; letter-spacing: .2em; font: 700 22px ui-monospace, monospace !important; text-align: center; }
+.linkbtn { margin-top: 12px; background: none; border: 0; color: #a98bff; font: 600 13px Inter, sans-serif; text-decoration: underline; cursor: pointer; padding: 6px; }
+.sbtns { display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* DEVICES: linking a Quest 3 with a QR code */
+.linkpick { display: grid; gap: 10px; margin: 14px 0 6px; }
+.linkopt { display: grid; gap: 3px; text-align: left; padding: 14px 16px !important; border-radius: 16px !important; }
+.linkopt b { font: 700 16px var(--head, Inter), sans-serif; }
+.linkopt small { font-size: 13px; opacity: .85; font-weight: 500; }
+.linkqr { display: grid; place-items: center; margin: 14px 0 8px; }
+.linkqrimg { width: min(320px, 70vw); height: auto; image-rendering: pixelated; border-radius: 14px; box-shadow: 0 10px 30px #0008; }
+.scanbtn { display: grid; gap: 2px; width: 100%; margin-top: 14px; padding: 12px 16px; border-radius: 14px; border: 1px solid #7b3fe4; text-align: left; cursor: pointer;
+  background: radial-gradient(circle at 85% 20%, #4fc3f733, transparent 60%), linear-gradient(160deg, #3b1d7a, #12394a); color: #fff; }
+.scanbtn b { font: 700 15px var(--head, Inter), sans-serif; }
+.scanbtn small { font-size: 12.5px; color: #d9d0f5; }
+.scanbox { position: relative; margin: 12px auto 6px; width: min(440px, 80vw); aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; background: #000; }
+.scanvid { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scanframe { position: absolute; inset: 18% 26%; border: 3px solid #ffd56a; border-radius: 16px; box-shadow: 0 0 0 999px #0006; animation: scanpulse 1.6s ease-in-out infinite; }
+@keyframes scanpulse { 50% { border-color: #4fc3f7; } }
+.scanmsg { text-align: center; }
+
+/* AR POKER (Quest 3) */
+.pkrar { align-self: flex-start; margin-top: 8px; padding: 8px 16px; border-radius: 999px; background: linear-gradient(135deg, #7b3fe4, #4fc3f7); color: #fff; font-weight: 800; font-size: 14px; box-shadow: 0 4px 18px #7b3fe466; }
+.pkrar:hover, .pkrar:focus-visible { filter: brightness(1.15); outline: none; }
+.pkrarbtn { background: linear-gradient(135deg, #7b3fe4, #4fc3f7) !important; }
+.arcanvas { position: fixed; inset: 0; width: 1px !important; height: 1px !important; opacity: 0; pointer-events: none; }
+.pkrar.off { background: #ffffff1a; box-shadow: none; color: #cfc6e6; }
+.pkrtablear { background: radial-gradient(circle at 70% 20%, #4fc3f733, transparent 60%), linear-gradient(160deg, #3b1d7a, #12394a) !important; border-color: #7b3fe4 !important; }
+
+/* a news post's link to its full page (like the update notes) */
+.nlink { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 9px 16px; border-radius: 999px; text-decoration: none; font: 700 14px var(--head); color: #2a1600; background: linear-gradient(135deg, #ffd56a, #f4b13a); box-shadow: 0 6px 18px #f4b13a33; }
+.nlink::after { content: "→"; }
+.nlink:hover { filter: brightness(1.08); }

@@ -1,0 +1,1510 @@
+/* ============================================================================
+   DAWN POKER AR — Meta Quest 3, mixed reality (passthrough), hand tracking
+   ----------------------------------------------------------------------------
+   The same tables, seats and David Dust as Dawn Poker, through the same Pi server,
+   but at a real poker table in your room:
+     1. Look where you want the table and pinch: it goes there (on the floor, or on a real table)
+     2. Poke "Sit Here" at an open seat and buy in. The table turns so your seat is in front of you
+     3. Play with your hands:
+        - Your cards are dealt in front of you. Pinch one to pick it up, or pinch both (stacked) to hold
+          them fanned in one hand. Bring a held card to the other one to gather them. Slide a fanned card
+          up with your other finger to look through them
+        - Bet, call or raise: pinch chips off your stacks (pinch lower to take more, or grab a whole
+          stack with your fist), and put them past the line in front of you. Take your hand away to bet
+        - Check: tap the table twice in front of you
+        - Fold: toss your cards into the middle
+        - Pick up the pamphlet next to your chips to read how to play
+        - Look at your left wrist (inside turned toward you) for the menu: Sit Out, Move Table, Leave Table, Exit AR
+   Everyone at the table sees everyone else's head and live hands, and the cards they're holding
+   (face down). All positions are shared relative to the table, so every room works.
+   ========================================================================== */
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
+// ---------- sizes, in meters (a real 6-seat poker table, real cards and chips) ----------
+const A = 0.9, B = 0.55;                    // the felt: half its length and half its width
+const RAIL_R = 0.045;
+const FLOOR_H = 0.74;                       // felt height when the table stands on the floor
+const CARD_W = 0.063, CARD_H = 0.088, CARD_T = 0.0006;
+const CHIP_R = 0.0195, CHIP_T = 0.0034;
+const SEATS = 6;
+const JOINTS = ["wrist",
+  "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip",
+  "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip",
+  "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip",
+  "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip",
+  "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"];
+const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [8, 9], [0, 10], [10, 11], [11, 12], [12, 13], [13, 14],
+  [0, 15], [15, 16], [16, 17], [17, 18], [18, 19], [0, 20], [20, 21], [21, 22], [22, 23], [23, 24], [5, 10], [10, 15], [15, 20]];
+const SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" }, RED = { h: 1, d: 1 };
+const FACES = { J: "images/dawn-kid.jpg", Q: "images/queen-mawn.jpg", K: "images/dawn-dawnsenberg.jpg", A: "images/dawnos-face.jpg" };
+const PIPS = {
+  2: [[50, 14], [50, 86]], 3: [[50, 14], [50, 50], [50, 86]], 4: [[28, 14], [72, 14], [28, 86], [72, 86]],
+  5: [[28, 14], [72, 14], [50, 50], [28, 86], [72, 86]], 6: [[28, 14], [72, 14], [28, 50], [72, 50], [28, 86], [72, 86]],
+  7: [[28, 14], [72, 14], [50, 32], [28, 50], [72, 50], [28, 86], [72, 86]], 8: [[28, 14], [72, 14], [50, 32], [28, 50], [72, 50], [50, 68], [28, 86], [72, 86]],
+  9: [[28, 14], [72, 14], [28, 38], [72, 38], [50, 50], [28, 62], [72, 62], [28, 86], [72, 86]],
+  10: [[28, 14], [72, 14], [50, 26], [28, 38], [72, 38], [28, 62], [72, 62], [50, 74], [28, 86], [72, 86]],
+};
+// chip colors, from the smallest value up (each step is worth 10 times the one before)
+const PLAYER_COLORS = ["#ff7a59", "#4fc3f7", "#ffd54f", "#81c784", "#ba68c8", "#f06292"];
+
+const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+const now = () => performance.now() / 1000;
+
+export async function supported() {
+  try { return !!navigator.xr && await navigator.xr.isSessionSupported("immersive-ar"); } catch { return false; }
+}
+
+// ============================================================================
+// HANDS: the hand model everyone sees, in every style from the Store and the David Store, plus accessories.
+// HandKit(THREE) is also used to draw the Store's pictures of each one.
+// ============================================================================
+export const HAND_MODELS = ["hand-none", "hand-glove", "hand-gold", "hand-bone", "hand-robot", "hand-ghost", "hand-dawmond", "hand-galaxy", "hand-gauntlet"];
+export const HAND_ACCS = ["handacc-none", "handacc-nails", "handacc-ring", "handacc-bracelet", "handacc-watch", "handacc-dawmondring", "handacc-aura", "handacc-stones", "handacc-trail"];
+export function HandKit(THREE) {
+  const V3 = () => new THREE.Vector3(), Q4 = () => new THREE.Quaternion();
+  const UP = new THREE.Vector3(0, 1, 0);
+  // how thick each joint is (meters): wrist, then thumb, index, middle, ring, pinky (metacarpal → tip)
+  const R = [0.021,
+    0.0135, 0.0125, 0.0108, 0.0094,
+    0.0105, 0.0098, 0.0088, 0.0079, 0.0072,
+    0.0108, 0.0101, 0.0091, 0.0081, 0.0074,
+    0.0102, 0.0094, 0.0084, 0.0075, 0.0069,
+    0.0094, 0.0084, 0.0075, 0.0068, 0.0062];
+  // the finger bones (palm bones are covered by the palm, except on the skeleton)
+  const SEGS = [[1, 2], [2, 3], [3, 4], [6, 7], [7, 8], [8, 9], [11, 12], [12, 13], [13, 14], [16, 17], [17, 18], [18, 19], [21, 22], [22, 23], [23, 24]];
+  const PALM_BONES = [[0, 1], [0, 5], [0, 10], [0, 15], [0, 20], [5, 6], [10, 11], [15, 16], [20, 21]];
+  const TIPS = [4, 9, 14, 19, 24];
+  const STONES = ["#ff4fb8", "#3aa8ff", "#ff3b30", "#ff9500", "#ffd60a"];
+  // a soft environment, so metal and crystal hands have something to reflect
+  let envTex = null;
+  function env(renderer) {
+    if (envTex || !renderer) return envTex;
+    const sc = new THREE.Scene(), box = new THREE.BoxGeometry(1, 1, 1);
+    const wall = (c, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: c, side: THREE.BackSide })); m.position.set(x, y, z); m.scale.set(sx, sy, sz); sc.add(m); };
+    wall(0x5a5478, 0, 0, 0, 10, 10, 10); wall(0xffffff, 0, 4.9, 0, 7, .1, 7); wall(0xfff3e0, 0, 1, 4.9, 6, 4, .1); wall(0x9b8cff, -4.9, 1, 0, .1, 3, 6); wall(0xffb070, 4.9, 1, 0, .1, 3, 6);
+    const pm = new THREE.PMREMGenerator(renderer); envTex = pm.fromScene(sc, 0.04).texture; pm.dispose();
+    return envTex;
+  }
+  // a tapered tube for the bones (wide end at the knuckle), and a ball for the joints
+  const segGeo = new THREE.CylinderGeometry(0.82, 1, 1, 14, 1, true); segGeo.translate(0, 0.5, 0);
+  const jointGeo = new THREE.SphereGeometry(1, 16, 12);
+  const facetSeg = new THREE.CylinderGeometry(0.8, 1, 1, 6, 1, true); facetSeg.translate(0, 0.5, 0);
+  const facetJoint = new THREE.IcosahedronGeometry(1, 0);
+  const nailGeo = new THREE.SphereGeometry(1, 12, 8);
+  // ---- smooth skin: a lofted mesh (rows of rings), rebuilt every frame ----
+  function Loft(N, K, mat, capStart, capEnd) {
+    const C = K + 1, nv = N * C + 2, s0 = N * C, s1 = N * C + 1;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+    const A = [], B = [];
+    for (let i = 0; i < N - 1; i++) for (let k = 0; k < K; k++) { const a = i * C + k, b = a + 1, c = a + C, d = c + 1; A.push(a, c, b, b, c, d); B.push(a, b, c, b, d, c); }
+    for (let k = 0; k < K; k++) { if (capStart) { A.push(s0, k + 1, k); B.push(s0, k, k + 1); } if (capEnd) { const a = (N - 1) * C + k; A.push(s1, a, a + 1); B.push(s1, a + 1, a); } }
+    for (let i = 0; i < N; i++) for (let k = 0; k <= K; k++) { uv[(i * C + k) * 2] = k / K; uv[(i * C + k) * 2 + 1] = i / (N - 1); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    const iA = new THREE.BufferAttribute(new Uint16Array(A), 1), iB = new THREE.BufferAttribute(new Uint16Array(B), 1); geo.setIndex(iA);
+    const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.castShadow = true;
+    const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), o = new THREE.Vector3();
+    const pool = Array.from({ length: N }, () => Array.from({ length: K }, () => new THREE.Vector3())), info = new Array(N);
+    geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+    const rad = new THREE.Vector3();
+    // tubes: every row is an oval (info[i] = { ax, ay, w, d, T, z }), so the normals can be worked out directly
+    function tubeNormals(nCs, nCe) {
+      const n = geo.attributes.normal.array;
+      for (let i = 0; i < N; i++) { const f = info[i], cz = Math.sqrt(Math.max(0, 1 - f.z * f.z));
+        for (let k = 0; k <= K; k++) { const a = Math.PI * .75 - (k % K) / K * Math.PI * 2;
+          rad.copy(f.ax).multiplyScalar(Math.cos(a) / f.w).addScaledVector(f.ay, Math.sin(a) / f.d).normalize().multiplyScalar(cz).addScaledVector(f.T, f.z).normalize();
+          const v = (i * C + k) * 3; n[v] = rad.x; n[v + 1] = rad.y; n[v + 2] = rad.z; } }
+      n[s0 * 3] = nCs.x; n[s0 * 3 + 1] = nCs.y; n[s0 * 3 + 2] = nCs.z; n[s1 * 3] = nCe.x; n[s1 * 3 + 1] = nCe.y; n[s1 * 3 + 2] = nCe.z;
+      geo.attributes.normal.needsUpdate = true;
+    }
+    function set(rows, cs, ce, nCs, nCe) {
+      rows = rows || pool;
+      for (let i = 0; i < N; i++) { const r = rows[i]; for (let k = 0; k <= K; k++) { const q = r[k % K]; pos[(i * C + k) * 3] = q.x; pos[(i * C + k) * 3 + 1] = q.y; pos[(i * C + k) * 3 + 2] = q.z; } }
+      if (cs) pos.set([cs.x, cs.y, cs.z], s0 * 3); if (ce) pos.set([ce.x, ce.y, ce.z], s1 * 3);
+      // (left and right hands wind opposite ways: pick the winding that faces out)
+      const m = Math.floor(N / 2), r = rows[m], ctr = new THREE.Vector3(); r.forEach(q => ctr.add(q)); ctr.divideScalar(K);
+      e1.subVectors(rows[m + 1 < N ? m + 1 : m - 1][0], r[0]); e2.subVectors(r[1], r[0]); if (m + 1 >= N) e1.negate();
+      o.crossVectors(e1, e2); const want = o.dot(e1.subVectors(r[0], ctr)) > 0 ? iA : iB;
+      if (geo.index !== want) geo.setIndex(want);
+      geo.attributes.position.needsUpdate = true;
+      if (nCs) { tubeNormals(nCs, nCe); geo.boundingSphere = null; return; }
+      geo.computeVertexNormals();
+      const n = geo.attributes.normal.array;
+      for (let i = 0; i < N; i++) { const a = i * C * 3, b = (i * C + K) * 3; let x = n[a] + n[b], y = n[a + 1] + n[b + 1], z = n[a + 2] + n[b + 2]; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; n[a] = n[b] = x; n[a + 1] = n[b + 1] = y; n[a + 2] = n[b + 2] = z; }
+      geo.computeBoundingSphere();
+    }
+    return { mesh, geo, set, pool, info };
+  }
+  // a ring of K points round centre c (axes ax, ay; half sizes w, d), starting at the top on the pinky side
+  function ringPts(c, ax, ay, w, d, K, out) { out = out || []; for (let k = 0; k < K; k++) { const a = Math.PI * .75 - k / K * Math.PI * 2; (out[k] || (out[k] = new THREE.Vector3())).copy(c).addScaledVector(ax, Math.cos(a) * w).addScaledVector(ay, Math.sin(a) * d); } return out; }
+  const FS = 14, CAP = 4, AROWS = [0.085, 0.06, 0.038, 0.018, 0.004], BLEND = [0.34, 0.68], PROWS = [0, 0.18, 0.36, 0.54, 0.7, 0.84, 0.95, 1.02], PEND = [[1.09, .72], [1.15, .45], [1.19, .2]];
+  // a starry picture for the Galaxy Hand
+  let starTex = null;
+  function stars() {
+    if (starTex) return starTex;
+    const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+    const grd = g.createLinearGradient(0, 0, 256, 256); grd.addColorStop(0, "#1a0b3d"); grd.addColorStop(.5, "#3b1c78"); grd.addColorStop(1, "#0d2a4a"); g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 260; i++) { const r = Math.random(); g.fillStyle = r < .1 ? "#ff7be0" : r < .2 ? "#9cf0ff" : "#ffffff"; g.globalAlpha = .4 + Math.random() * .6; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, Math.random() * 1.4 + .3, 0, 7); g.fill(); }
+    starTex = new THREE.CanvasTexture(c); starTex.colorSpace = THREE.SRGBColorSpace; starTex.wrapS = starTex.wrapT = THREE.RepeatWrapping; starTex.repeat.set(2, 2);
+    return starTex;
+  }
+  // what each model is made of
+  function look(model, tint, renderer) {
+    const std = (o) => new THREE.MeshStandardMaterial({ envMap: env(renderer), ...o });
+    const skin = new THREE.Color(0xf0c2a0).lerp(new THREE.Color(tint || 0xf0c2a0), 0.1);
+    switch (model) {
+      case "hand-glove": return { body: std({ color: 0x7a4dff, roughness: .8 }), joint: std({ color: 0x7a4dff, roughness: .8 }), nails: null, cuff: std({ color: 0xf4b13a, roughness: .35, metalness: .9 }) };
+      case "hand-gold": return { body: std({ color: 0xf2c14e, roughness: .22, metalness: 1, envMapIntensity: 1.4 }), joint: std({ color: 0xf2c14e, roughness: .22, metalness: 1, envMapIntensity: 1.4 }), nails: std({ color: 0xf8d878, roughness: .12, metalness: 1, envMapIntensity: 1.6 }) };
+      case "hand-bone": return { body: std({ color: 0xefe6d2, roughness: .75 }), joint: std({ color: 0xe6dcc4, roughness: .8 }), nails: null, thin: 0.55, noPalm: true, palmBones: true };
+      case "hand-robot": return { body: std({ color: 0xb9c2cf, roughness: .3, metalness: .95 }), joint: std({ color: 0x23262e, roughness: .4, metalness: .8 }), nails: std({ color: 0x49d3ff, emissive: 0x49d3ff, emissiveIntensity: 2.2 }), ledNails: true };
+      case "hand-ghost": { const m = std({ color: 0x9cf0ff, emissive: 0x49d3ff, emissiveIntensity: .9, transparent: true, opacity: .45, roughness: .2 }); return { body: m, joint: m, nails: null, pulse: m }; }
+      case "hand-dawmond": { const m = std({ color: 0x7ff3ff, roughness: .05, metalness: .2, emissive: 0x0b6f80, emissiveIntensity: .35, flatShading: true, transparent: true, opacity: .88, envMapIntensity: 2 }); return { body: m, joint: m, nails: null, facets: true }; }
+      case "hand-galaxy": { const t = stars(); const m = std({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .75, roughness: .4 }); return { body: m, joint: m, nails: std({ color: 0xff7be0, emissive: 0xff7be0, emissiveIntensity: 1.4 }), scroll: t }; }
+      case "hand-gauntlet": return { body: std({ color: 0xe0a82e, roughness: .28, metalness: 1, envMapIntensity: 1.3 }), joint: std({ color: 0x7a1414, roughness: .35, metalness: .7 }), nails: std({ color: 0xffd56a, roughness: .2, metalness: 1 }), knuckleStones: true, cuff: std({ color: 0xb8861f, roughness: .3, metalness: 1 }) };
+      default: { const sk = new THREE.MeshPhysicalMaterial({ color: skin, roughness: .52, envMap: env(renderer), envMapIntensity: .55, sheen: .5, sheenColor: new THREE.Color(0xffb59a), sheenRoughness: .55, emissive: 0x3a1208, emissiveIntensity: .18 });
+        return { body: sk, joint: sk, nails: std({ color: 0xf3c4ba, roughness: .3, envMapIntensity: .5, emissive: 0x2a0e08, emissiveIntensity: .2 }) }; }
+    }
+  }
+  function make(model, acc, { tint = null, renderer = null, accOnly = false, lod = false } = {}) {
+    if (!HAND_MODELS.includes(model)) model = "hand-none";
+    if (!HAND_ACCS.includes(acc)) acc = "handacc-none";
+    const L = look(model, tint, renderer), g = new THREE.Group(), thin = L.thin || 1;
+    // most hands are smooth skin; the robot and the skeleton keep their bones and joints
+    const smooth = model !== "hand-bone" && model !== "hand-robot";
+    const KR = L.facets ? 7 : lod ? 9 : 13, KP = L.facets ? 10 : lod ? 14 : 20;
+    const fing = smooth ? [0, 1, 2, 3, 4].map(() => Loft(FS + CAP * 2, KR, L.body, true, true)) : [];
+    const palmL = smooth ? Loft(AROWS.length + BLEND.length + PROWS.length + PEND.length, KP, L.body, true, true) : null;
+    const skinMeshes = smooth ? [...fing.map(f => f.mesh), palmL.mesh] : [];
+    skinMeshes.forEach(m => g.add(m));
+    const tipF = [];   // each fingertip's frame, for nails
+    const segs = new THREE.InstancedMesh(L.facets ? facetSeg : segGeo, L.body, SEGS.length + (L.palmBones ? PALM_BONES.length : 0));
+    const joints = new THREE.InstancedMesh(L.facets ? facetJoint : jointGeo, L.joint, 25);
+    [segs, joints].forEach(m => { m.frustumCulled = false; m.castShadow = true; g.add(m); });
+    // the palm: a thick shape between the wrist and the knuckles, rebuilt every frame
+    const palmGeo = new THREE.BufferGeometry(), PN = 8;
+    palmGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(PN * 2 * 3), 3));
+    const idx = []; for (let i = 1; i < PN - 1; i++) { idx.push(0, i, i + 1); idx.push(PN, PN + i + 1, PN + i); }
+    for (let i = 0; i < PN; i++) { const j = (i + 1) % PN; idx.push(i, j, PN + j, i, PN + j, PN + i); }
+    palmGeo.setIndex(idx);
+    const palm = new THREE.Mesh(palmGeo, L.body); palm.frustumCulled = false; palm.castShadow = true; palm.visible = !L.noPalm && !smooth; g.add(palm);
+    if (smooth) { segs.visible = false; joints.visible = !!L.knuckleStones; }
+    const nails = new THREE.InstancedMesh(nailGeo, acc === "handacc-nails" ? new THREE.MeshStandardMaterial({ color: 0x8b3dff, roughness: .15, metalness: .3, emissive: 0x3b0f99, emissiveIntensity: .3 }) : (L.nails || L.body), 5);
+    nails.frustumCulled = false; nails.visible = !!(L.nails || acc === "handacc-nails"); g.add(nails);
+    const arm = new THREE.Mesh(L.facets ? facetSeg : segGeo, L.body); arm.frustumCulled = false; arm.castShadow = true; arm.visible = !L.noPalm && !smooth; g.add(arm);
+    const armCap = new THREE.Mesh(L.facets ? facetJoint : jointGeo, L.body); armCap.visible = arm.visible; g.add(armCap);
+    const cuff = L.cuff ? new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.009, 10, 28), L.cuff) : null; if (cuff) g.add(cuff);
+    const kStones = L.knuckleStones ? new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .1, metalness: .2, emissiveIntensity: 1.2 }), 6) : null;
+    if (kStones) { const cs = [...STONES, "#b06bff"]; cs.forEach((c, i) => kStones.setColorAt(i, new THREE.Color(c))); kStones.material.emissive = new THREE.Color(0x553355); kStones.frustumCulled = false; g.add(kStones); }
+    // ---- accessories ----
+    const A = {};
+    const gold = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: .2, metalness: 1, envMap: env(renderer), envMapIntensity: 1.4, side: THREE.DoubleSide });
+    const bandGeo = new THREE.CylinderGeometry(1, 1, 0.55, 28, 1, true);   // a ring: a short band round the finger
+    if (acc === "handacc-ring" || acc === "handacc-dawmondring") { A.ring = new THREE.Mesh(bandGeo, gold); g.add(A.ring); }
+    if (acc === "handacc-dawmondring") { A.gem = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x9cf8ff, emissive: 0x49d3ff, emissiveIntensity: 1.1, roughness: .05, flatShading: true, envMap: env(renderer) })); g.add(A.gem); }
+    if (acc === "handacc-stones") {
+      A.rings = new THREE.InstancedMesh(bandGeo, gold, 5); A.rings.frustumCulled = false; g.add(A.rings);
+      A.gems = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .05, flatShading: true, emissive: 0xffffff, emissiveIntensity: .6 }), 5);
+      STONES.forEach((c, i) => A.gems.setColorAt(i, new THREE.Color(c))); A.gems.frustumCulled = false; g.add(A.gems);
+    }
+    if (acc === "handacc-watch") {
+      A.band = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 30), new THREE.MeshStandardMaterial({ color: 0x3a2d63, roughness: .6 })); g.add(A.band);
+      const fc = document.createElement("canvas"); fc.width = fc.height = 128; const fg = fc.getContext("2d");
+      fg.fillStyle = "#0b0820"; fg.fillRect(0, 0, 128, 128); fg.fillStyle = "#f4b13a"; fg.font = "800 44px sans-serif"; fg.textAlign = "center"; fg.textBaseline = "middle"; fg.fillText("D", 64, 66);
+      const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+      A.face = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.35, 28), [new THREE.MeshStandardMaterial({ color: 0xd9d9e3, metalness: 1, roughness: .2, envMap: env(renderer) }), new THREE.MeshBasicMaterial({ map: ft }), new THREE.MeshStandardMaterial({ color: 0xd9d9e3, metalness: 1, roughness: .2 })]);
+      g.add(A.face);
+    }
+    if (acc === "handacc-bracelet") {
+      A.beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshStandardMaterial({ roughness: .35 }), 16); A.beads.frustumCulled = false;
+      const bc = ["#ff4fb8", "#ffd60a", "#3aa8ff", "#2fbf6f", "#ff9500", "#a57bff", "#ffffff"]; for (let i = 0; i < 16; i++) A.beads.setColorAt(i, new THREE.Color(bc[i % bc.length])); g.add(A.beads);
+    }
+    // (the aura needs the skin's shape even when only the accessory shows)
+    const auraFing = (!smooth && acc === "handacc-aura") ? [0, 1, 2, 3, 4].map(() => Loft(FS + CAP * 2, 12, L.body, true, true)) : null;
+    const auraPalm = auraFing ? Loft(AROWS.length + BLEND.length + PROWS.length + PEND.length, 16, L.body, true, true) : null;
+    if (acc === "handacc-aura") {
+      const am = new THREE.MeshBasicMaterial({ color: 0xffc84a, transparent: true, opacity: .3, depthWrite: false, side: THREE.BackSide });
+      am.onBeforeCompile = sh => { sh.uniforms.puff = A.puff = { value: 0.006 }; sh.vertexShader = "uniform float puff;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed += normal * puff;"); };
+      const src = auraFing ? [...auraFing, auraPalm] : [...fing, palmL];
+      A.aura = src.map(l => { const m = new THREE.Mesh(l.geo, am); m.frustumCulled = false; m.renderOrder = 2; g.add(m); return m; }); A.auraMat = am;
+    }
+    if (acc === "handacc-trail") {
+      const N = 90; A.trail = { pos: new Float32Array(N * 3), life: new Float32Array(N), vel: new Float32Array(N * 3), n: 0, N };
+      const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(A.trail.pos, 3)); pg.setAttribute("alpha", new THREE.BufferAttribute(A.trail.life, 1));
+      const tc = document.createElement("canvas"); tc.width = tc.height = 64; const tg = tc.getContext("2d"); tg.fillStyle = "#ff9a2e"; tg.beginPath(); tg.moveTo(32, 6); tg.lineTo(58, 54); tg.lineTo(6, 54); tg.closePath(); tg.fill();
+      A.points = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.011, map: new THREE.CanvasTexture(tc), transparent: true, alphaTest: .3, depthWrite: false }));
+      A.points.frustumCulled = false; g.add(A.points);
+    }
+    const M = new THREE.Matrix4(), tmp = V3(), tq = Q4(), sc = V3();
+    const place = (mesh, i, a, b, r) => {   // a tapered bone from point a to point b
+      if (i == null) return;
+      tmp.subVectors(b, a); const len = tmp.length(); tq.setFromUnitVectors(UP, tmp.normalize());
+      M.compose(a, tq, sc.set(r, len, r)); mesh.setMatrixAt(i, M);
+    };
+    // fingers: [control joints], [radii]; the thumb's base is the fleshy pad at the bottom of the palm
+    function skin(pts, back, F, P) {
+      const dir = V3().subVectors(pts[10], pts[0]).normalize();
+      const tube = (lo, ctrl, rad, w, d, K, fi) => {
+        K = lo.K || K; const tp = ctrl.length - 1, end = ctrl[tp], tdir = V3().subVectors(end, ctrl[tp - 1]).normalize();
+        ctrl[tp] = end.clone().addScaledVector(tdir, -rad[tp] * .95);   // (the round tip ends right at the fingertip)
+        const curve = new THREE.CatmullRomCurve3(ctrl, false, "centripetal"), P = lo.pool, I = lo.info;
+        let n = null, c = V3(), T = V3(), r = 0, c0, T0, r0, ay0, ax0;
+        for (let s = 0; s < FS; s++) {
+          const u = s / (FS - 1); curve.getPoint(u, c); curve.getTangent(u, T).normalize();
+          n = n ? n.addScaledVector(T, -T.dot(n)).normalize() : back.clone().addScaledVector(T, -T.dot(back)).normalize();
+          const f = u * (rad.length - 1), i0 = Math.min(rad.length - 2, Math.floor(f)), k = f - i0, sm = k * k * (3 - 2 * k);
+          r = rad[i0] + (rad[i0 + 1] - rad[i0]) * sm;
+          const ax = V3().crossVectors(T, n).normalize(), ay = n.clone();
+          ringPts(c, ax, ay, r * w, r * d, K, P[CAP + s]); I[CAP + s] = { ax, ay, w: r * w, d: r * d, T: T.clone(), z: 0 };
+          if (s === 0) { c0 = c.clone(); T0 = T.clone(); r0 = r; ax0 = ax; ay0 = ay; }
+        }
+        // round ends at both ends (a base that shows is a soft bump)
+        const ax = V3().crossVectors(T, n).normalize(), ay = n.clone();
+        for (let j = 1; j <= CAP; j++) { const a = j / (CAP + 1) * Math.PI / 2, kk = Math.cos(a), sn = Math.sin(a);
+          ringPts(V3().copy(c0).addScaledVector(T0, -sn * r0 * .9), ax0, ay0, r0 * w * kk, r0 * d * kk, K, P[CAP - j]); I[CAP - j] = { ax: ax0, ay: ay0, w: r0 * w * kk, d: r0 * d * kk, T: T0, z: -sn };
+          ringPts(V3().copy(c).addScaledVector(T, sn * r * .95), ax, ay, r * w * kk, r * d * kk, K, P[CAP + FS - 1 + j]); I[CAP + FS - 1 + j] = { ax, ay, w: r * w * kk, d: r * d * kk, T: T.clone(), z: sn }; }
+        if (fi != null) tipF[fi] = { c: c.clone(), T: T.clone(), n: n.clone(), r, w, d };
+        lo.set(null, V3().copy(c0).addScaledVector(T0, -r0 * .9), V3().copy(c).addScaledVector(T, r * .95), T0.clone().negate(), T.clone());
+      };
+      const th = thin * (L.facets ? 1.04 : 1);
+      tube(F[0], [pts[0].clone().lerp(pts[1], .45).lerp(pts[10], .4).addScaledVector(back, -0.0095), pts[0].clone().lerp(pts[1], .8).lerp(pts[6], .08).addScaledVector(back, -0.004), pts[1].clone().lerp(pts[2], .5), pts[2].clone(), pts[3].clone(), pts[4].clone()], [0.0165, 0.0158, 0.0142, R[2] * 1.03, R[3], R[4]].map(x => x * th), 1.08, .9, F[0].K || KR, 0);
+      [5, 10, 15, 20].forEach((m, i) => tube(F[i + 1], [pts[m + 1].clone().lerp(pts[m], .55).addScaledVector(back, -0.0025), pts[m + 1].clone(), pts[m + 2].clone(), pts[m + 3].clone(), pts[m + 4].clone()], [R[m + 1] * .78, R[m + 1] * .97, R[m + 2], R[m + 3], R[m + 4]].map(x => x * th), 1.06, .9, KR, i + 1));
+      // the palm and forearm, as one piece
+      const K = P.K || KP, rows = [];
+      const ay = back.clone().addScaledVector(dir, -back.dot(dir)).normalize(); let ax = V3().crossVectors(ay, dir).normalize(); if (ax.dot(V3().subVectors(pts[6], pts[21])) < 0) ax.negate();
+      const palmRow = (u) => {
+        const Cs = [6, 11, 16, 21].map(kn => pts[kn - 1].clone().lerp(pts[kn], u)), mid = Cs.reduce((a, q) => a.add(q), V3()).multiplyScalar(.25);
+        const spread = 1 + (1 - Math.min(1, u)) * .38; Cs.forEach(q => q.sub(mid).multiplyScalar(spread).add(mid));   // (the heel of the hand is wider than the bones)
+        const ac = V3().subVectors(Cs[0], Cs[3]).normalize(), tt = (0.0118 - 0.0026 * u) * th, tb = (0.0165 - 0.005 * u) * th, eI = (0.0125 - 0.003 * u) * th, eP = (0.0165 - 0.0055 * u) * th;
+        const ctrl = [Cs[3].clone().addScaledVector(back, tt * .95), Cs[2].clone().addScaledVector(back, tt * 1.06), Cs[1].clone().addScaledVector(back, tt * 1.08), Cs[0].clone().addScaledVector(back, tt),
+          Cs[0].clone().addScaledVector(ac, eI), Cs[0].clone().addScaledVector(back, -tb * .9), Cs[1].clone().addScaledVector(back, -tb), Cs[2].clone().addScaledVector(back, -tb), Cs[3].clone().addScaledVector(back, -tb * 1.04), Cs[3].clone().addScaledVector(ac, -eP)];
+        const cv = new THREE.CatmullRomCurve3(ctrl, true, "centripetal"), out = []; for (let k = 0; k < K; k++) out.push(cv.getPoint(k / K)); return out;
+      };
+      // (the wrist's rings follow the palm's first row point for point, so the join doesn't twist)
+      const p0 = palmRow(0), c0 = p0.reduce((a, q) => a.add(q), V3()).multiplyScalar(1 / K);
+      const ang = p0.map(q => { const v = V3().subVectors(q, c0); return Math.atan2(v.dot(ay) / 0.016, v.dot(ax) / 0.035); });
+      const ell = (d) => { const c = pts[0].clone().addScaledVector(dir, -d).addScaledVector(ay, -0.002), w = (0.0265 + d * 0.06) * th, h = (0.0185 + d * 0.05) * th;
+        return ang.map(a => c.clone().addScaledVector(ax, Math.cos(a) * w).addScaledVector(ay, Math.sin(a) * h)); };
+      AROWS.forEach(d => rows.push(ell(d)));
+      const w0 = ell(0);
+      BLEND.forEach(k => rows.push(w0.map((q, i) => q.clone().lerp(p0[i], k))));
+      PROWS.forEach(u => rows.push(u === 0 ? p0 : palmRow(u)));
+      // (past the knuckles the palm thins into the webbing between the fingers)
+      PEND.forEach(([u, k]) => { const r = palmRow(u), m = r.reduce((a, q) => a.add(q), V3()).multiplyScalar(1 / K), acr = V3().subVectors(r[3 * K / 10 | 0], r[(8 * K) / 10 | 0]).normalize();
+        rows.push(r.map(q => { const v = q.sub(m), a = v.dot(acr), b = v.dot(back); return m.clone().addScaledVector(acr, a * (.82 + .18 * k)).addScaledVector(back, b * k).addScaledVector(V3().crossVectors(acr, back).normalize(), 0); })); });
+      const last = rows[rows.length - 1], ce = last.reduce((a, q) => a.add(q), V3()).multiplyScalar(1 / K);
+      P.set(rows, pts[0].clone().addScaledVector(dir, -AROWS[0] - 0.004), ce);
+    }
+    fing.forEach(f => f.K = KR); if (palmL) palmL.K = KP; auraFing?.forEach(f => f.K = 12); if (auraPalm) auraPalm.K = 16;
+    let t0 = performance.now() / 1000, lastTips = null, lastPts = null;
+    // pts: the 25 joint positions (in this group's space)
+    function update(pts) {
+      const t = performance.now() / 1000;
+      SEGS.forEach(([a, b], i) => place(segs, i, pts[a], pts[b], R[a] * thin));
+      if (L.palmBones) PALM_BONES.forEach(([a, b], i) => place(segs, SEGS.length + i, pts[a], pts[b], R[b] * thin * 0.8));
+      segs.instanceMatrix.needsUpdate = true;
+      // the joints (the wrist and the knuckle bones inside the palm are hidden, except on the skeleton)
+      const hidden = j => smooth ? !(j % 5 === 2 || j % 5 === 3) || j < 2 : !L.palmBones && (j === 0 || j === 5 || j === 10 || j === 15 || j === 20);
+      for (let j = 0; j < 25; j++) { const r = hidden(j) ? 0 : (j === 0 ? 0.012 : R[j]) * thin * (L.facets ? 1.12 : smooth ? 1.1 : 1); M.compose(pts[j], tq.identity(), sc.set(r, r, r)); joints.setMatrixAt(j, M); }
+      joints.instanceMatrix.needsUpdate = true;
+      // which way the back of the hand faces
+      const across = V3().subVectors(pts[20], pts[5]), along = V3().subVectors(pts[10], pts[0]), back = V3().crossVectors(across, along).normalize();
+      const flip = V3().subVectors(pts[4], pts[0]).dot(across) > 0 ? 1 : -1;   // (left and right hands are mirrored)
+      back.multiplyScalar(flip);
+      // (the skin is only rebuilt when the hand has moved, so still hands cost nothing)
+      if ((smooth || auraFing) && (!lastPts || pts.some((q, i) => q.distanceToSquared(lastPts[i]) > 3.6e-7))) { skin(pts, back, smooth ? fing : auraFing, smooth ? palmL : auraPalm); lastPts = pts.map(q => q.clone()); }
+      // the forearm, back from the wrist
+      { const dir = V3().subVectors(pts[10], pts[0]).normalize(), elbow = pts[0].clone().addScaledVector(dir, -0.075).addScaledVector(back, -0.003);
+        place(arm, null, elbow, pts[0].clone().addScaledVector(dir, 0.006), 0); arm.position.copy(elbow); arm.quaternion.setFromUnitVectors(UP, V3().subVectors(pts[0], elbow).normalize()); arm.scale.set(0.022, elbow.distanceTo(pts[0]) + 0.006, 0.022);
+        armCap.position.copy(elbow); armCap.scale.setScalar(0.0215); }
+      if (!L.noPalm) {
+        // the outline: wrist (both sides), thumb base, then each knuckle round to the pinky side
+        const wl = pts[0].clone().addScaledVector(across.clone().normalize(), -0.018), wr = pts[0].clone().addScaledVector(across.clone().normalize(), 0.016);
+        const ring = [wl, pts[1].clone().lerp(pts[2], .35), pts[6], pts[11].clone().lerp(pts[6], .02), pts[16], pts[21], pts[20].clone().lerp(pts[21], .4), wr];
+        const pa = palmGeo.attributes.position, th = 0.0105;
+        ring.forEach((p, i) => { const k = i === 0 || i === 7 ? .8 : i === 1 ? .7 : 1;
+          pa.setXYZ(i, p.x + back.x * th * k, p.y + back.y * th * k, p.z + back.z * th * k);
+          pa.setXYZ(PN + i, p.x - back.x * th * k * .9, p.y - back.y * th * k * .9, p.z - back.z * th * k * .9); });
+        pa.needsUpdate = true; palmGeo.computeVertexNormals(); palmGeo.computeBoundingSphere();
+      }
+      if (nails.visible && tipF.length) tipF.forEach((f, i) => {
+        const b = V3().crossVectors(f.T, f.n).normalize(), p = f.c.clone().addScaledVector(f.n, f.r * f.d * .8).addScaledVector(f.T, f.r * .15);
+        M.compose(p, Q4().setFromRotationMatrix(new THREE.Matrix4().makeBasis(b, f.T, f.n)), sc.set(f.r * f.w * .74, f.r * 1.08, f.r * .26)); nails.setMatrixAt(i, M);
+      });
+      else if (nails.visible) TIPS.forEach((tp, i) => {
+        const dir = V3().subVectors(pts[tp], pts[tp - 1]).normalize(), p = pts[tp].clone().addScaledVector(back, R[tp] * .86).addScaledVector(dir, -0.0045);
+        const q = Q4().setFromUnitVectors(UP, dir); M.compose(p, q, sc.set(R[tp] * .78, R[tp] * 1.05, R[tp] * .3).applyQuaternion(Q4())); // (flat, along the finger)
+        const basis = new THREE.Matrix4().makeBasis(V3().crossVectors(dir, back).normalize(), dir, back);
+        M.compose(p, Q4().setFromRotationMatrix(basis), sc.set(R[tp] * .78, R[tp] * 1.15, R[tp] * .32)); nails.setMatrixAt(i, M);
+      });
+      if (nails.visible) nails.instanceMatrix.needsUpdate = true;
+      const wristAt = (d) => { const dir = V3().subVectors(pts[10], pts[0]).normalize(), ay = back.clone().addScaledVector(dir, -back.dot(dir)).normalize(), ax = V3().crossVectors(ay, dir).normalize();
+        if (ax.dot(V3().subVectors(pts[6], pts[21])) < 0) ax.negate();
+        return { c: pts[0].clone().addScaledVector(dir, -d), dir, ax, ay, w: 0.0265 + d * 0.06, h: 0.0185 + d * 0.05, q: Q4().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3().crossVectors(ay, dir), ay, dir)) }; };
+      if (cuff) { const W = wristAt(0.03); cuff.position.copy(W.c); cuff.quaternion.copy(W.q); cuff.scale.set(W.w / 0.03 * 1.12, W.h / 0.03 * 1.18, 1); }
+      if (kStones) [2, 6, 11, 16, 21].forEach((j, i) => { M.compose(pts[j].clone().addScaledVector(back, R[j] * .95), tq.identity(), sc.setScalar(0.0055)); kStones.setMatrixAt(i, M); });
+      if (kStones) { const c = V3().addVectors(pts[0], pts[10]).multiplyScalar(.5).addScaledVector(back, 0.013); M.compose(c, tq.identity(), sc.setScalar(0.009)); kStones.setMatrixAt(5, M); kStones.instanceMatrix.needsUpdate = true; }
+      if (L.pulse) L.pulse.emissiveIntensity = .7 + Math.sin(t * 3) * .35;
+      if (L.scroll) L.scroll.offset.set((t * .02) % 1, (t * .013) % 1);
+      // accessories
+      const fingerRing = (mesh, i, a, b, k, r) => { const dir = V3().subVectors(pts[b], pts[a]).normalize(); M.compose(pts[a].clone().lerp(pts[b], k), Q4().setFromUnitVectors(UP, dir), sc.setScalar(r)); if (i == null) M.decompose(mesh.position, mesh.quaternion, mesh.scale); else mesh.setMatrixAt(i, M); return dir; };
+      if (A.ring) fingerRing(A.ring, null, 16, 17, .4, R[16] * 1.14);
+      if (A.gem) { const p = pts[16].clone().lerp(pts[17], .4).addScaledVector(back, R[16] * 1.5); A.gem.position.copy(p); A.gem.scale.setScalar(0.0058 + Math.sin(t * 4) * .0004); A.gem.rotation.y = t * 1.5; }
+      if (A.rings) { [[2, 3], [6, 7], [11, 12], [16, 17], [21, 22]].forEach(([a, b], i) => { fingerRing(A.rings, i, a, b, .4, R[a] * (a < 5 ? 1.17 : 1.13)); M.compose(pts[a].clone().lerp(pts[b], .4).addScaledVector(back, R[a] * 1.35), tq.identity(), sc.setScalar(0.0045)); A.gems.setMatrixAt(i, M); }); A.rings.instanceMatrix.needsUpdate = A.gems.instanceMatrix.needsUpdate = true; A.gems.material.emissiveIntensity = .5 + Math.sin(t * 2.5) * .25; }
+      if (A.band) { const W = wristAt(0.032); A.band.position.copy(W.c); A.band.quaternion.copy(W.q); A.band.scale.set(W.w * 1.07, W.h * 1.1, 0.06);
+        A.face.position.copy(W.c).addScaledVector(W.ay, W.h * 1.1 + 0.003); A.face.quaternion.setFromUnitVectors(UP, W.ay); A.face.scale.set(0.012, 0.014, 0.012); }
+      if (A.beads) { const W = wristAt(0.022);
+        for (let i = 0; i < 16; i++) { const an = i / 16 * Math.PI * 2; M.compose(W.c.clone().addScaledVector(W.ax, Math.cos(an) * (W.w + 0.004)).addScaledVector(W.ay, Math.sin(an) * (W.h + 0.004)), tq.identity(), sc.setScalar(0.0046)); A.beads.setMatrixAt(i, M); } A.beads.instanceMatrix.needsUpdate = true; }
+      if (A.aura) { A.auraMat.opacity = .28 + Math.sin(t * 2.2) * .07; if (A.puff) A.puff.value = 0.0055 + Math.sin(t * 2.2) * .0012; }
+      if (A.trail) {   // David Dust falling from your fingertips as you move
+        const tr = A.trail, dt = Math.min(.05, t - t0);
+        TIPS.forEach((tp, i) => { const moved = lastTips ? lastTips[i].distanceTo(pts[tp]) : 0; if (moved > 0.0015 || Math.random() < (lastTips ? .08 : 1)) { const n = tr.n++ % tr.N; tr.pos.set([pts[tp].x + (Math.random() - .5) * .02, pts[tp].y - .008 - Math.random() * .02, pts[tp].z + (Math.random() - .5) * .02], n * 3); tr.vel.set([(Math.random() - .5) * .02, -.02 - Math.random() * .03, (Math.random() - .5) * .02], n * 3); tr.life[n] = 1; } });
+        for (let n = 0; n < tr.N; n++) { if (tr.life[n] <= 0) { tr.pos[n * 3 + 1] = -99; continue; } tr.life[n] -= dt * 1.4; for (let k = 0; k < 3; k++) tr.pos[n * 3 + k] += tr.vel[n * 3 + k] * dt; }
+        A.points.geometry.attributes.position.needsUpdate = true; lastTips = TIPS.map(tp => pts[tp].clone());
+      }
+      t0 = t;
+    }
+    // (on your own hand, with no model on: only the accessory shows, on your real hand)
+    if (accOnly) { segs.visible = joints.visible = false; palm.visible = false; skinMeshes.forEach(m => m.visible = false); arm.visible = armCap.visible = false; if (acc !== "handacc-nails") nails.visible = false; if (cuff) cuff.visible = false; }
+    function dispose() { [...fing, ...(auraFing || [])].forEach(f => f.geo.dispose()); palmL?.geo.dispose(); auraPalm?.geo.dispose(); g.traverse(o => { if (o.geometry && o.geometry !== segGeo && o.geometry !== jointGeo && o.geometry !== facetSeg && o.geometry !== facetJoint && o.geometry !== nailGeo) o.geometry.dispose(); }); }
+    return { group: g, update, dispose, model, acc };
+  }
+  return { make, R };
+}
+
+// ============================================================================
+export async function start(ctx) {
+  // ctx: { tableId, call(path, body), fmt, say, sfx, dust, take, give, onEnd, leave, myDawn (your equipped Dawn's picture) }
+  const fmt = n => String(ctx.fmt(n)).replace(/\.00(?=\D|$)/, "");
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setClearColor(0x000000, 0);
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType("local-floor");
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.domElement.className = "arcanvas";
+  document.body.append(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 30);
+  scene.add(new THREE.HemisphereLight(0xfff4e6, 0x3a2a40, 1.25));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.002;
+  Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.1, far: 4 });
+  scene.add(sun, sun.target);
+
+  // ---------- the session ----------
+  const session = await navigator.xr.requestSession("immersive-ar", {
+    requiredFeatures: ["local-floor"],
+    optionalFeatures: ["hand-tracking", "hit-test"],
+  });
+  await renderer.xr.setSession(session);
+  let refSpace = renderer.xr.getReferenceSpace();
+  let hitSource = null;
+  try { const viewer = await session.requestReferenceSpace("viewer"); hitSource = await session.requestHitTestSource?.({ space: viewer }); } catch { hitSource = null; }
+
+  // ============================================================================
+  // TEXT AND PICTURES (drawn on canvases)
+  // ============================================================================
+  // (canvases are power-of-two sized, so every GPU can make clean mipmaps; drawing still uses the logical w × h)
+  const pot = n => 2 ** Math.ceil(Math.log2(Math.max(2, n)));
+  function canvasTex(w, h, draw) {
+    w = Math.ceil(w); h = Math.ceil(h);
+    const c = document.createElement("canvas"); c.width = Math.min(2048, pot(w)); c.height = Math.min(2048, pot(h));
+    const g = c.getContext("2d"); g.setTransform(c.width / w, 0, 0, c.height / h, 0, 0); draw(g, w, h);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    t.userData = { canvas: c, g, w, h };
+    return t;
+  }
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  const FONT = '"Inter", "Segoe UI", system-ui, sans-serif';
+  // a flat label in the room; billboard ones turn to face you
+  function label(text, { size = 0.05, color = "#fff", bg = "rgba(14,10,24,.82)", bold = 700, billboard = true, pad = 0.35, maxW = 1400 } = {}) {
+    const fs = 96;
+    const meas = document.createElement("canvas").getContext("2d"); meas.font = `${bold} ${fs}px ${FONT}`;
+    const lines = String(text).split("\n");
+    const w = Math.min(maxW, Math.ceil(Math.max(...lines.map(l => meas.measureText(l).width)) + fs * pad * 2)), hgt = Math.ceil(fs * (1.25 * lines.length + pad * 1.2));
+    const tex = canvasTex(w, hgt, (g) => {
+      if (bg) { g.fillStyle = bg; rr(g, 0, 0, w, hgt, Math.min(hgt / 2, 60)); g.fill(); }
+      g.font = `${bold} ${fs}px ${FONT}`; g.fillStyle = color; g.textAlign = "center"; g.textBaseline = "middle";
+      lines.forEach((l, i) => g.fillText(l, w / 2, hgt / 2 + (i - (lines.length - 1) / 2) * fs * 1.25, w - fs * pad));
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size * w / hgt * lines.length, size * lines.length), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+    m.renderOrder = 10; m.userData.billboard = billboard; m.userData.text = text;
+    return m;
+  }
+  function setLabel(m, text, opts) {
+    const key = text + "|" + (opts?.bg ?? "") + "|" + (opts?.size ?? "") + "|" + (opts?.color ?? "");
+    if (m.userData.key === key) return m;
+    m.userData.key = key;
+    const n = label(text, opts); m.geometry.dispose(); m.material.map.dispose();
+    m.geometry = n.geometry; m.material.map = n.material.map; m.material.needsUpdate = true; m.userData.text = text;
+    return m;
+  }
+  const billboards = () => scene.traverse(o => { if (o.userData.billboard && o.visible) { o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(camera.getWorldQuaternion(Q()))); } });
+
+  // ============================================================================
+  // THE TABLE
+  // ============================================================================
+  const table = new THREE.Group(); table.visible = false; scene.add(table);
+  const seatAngle = i => i * Math.PI * 2 / SEATS;
+  const rimPoint = (phi, inset = 0) => { const n = new THREE.Vector2(Math.sin(phi) / A, Math.cos(phi) / B).normalize(); return new THREE.Vector3(A * Math.sin(phi) - n.x * inset, 0, B * Math.cos(phi) - n.y * inset); };
+  const seatFrames = [];
+  for (let i = 0; i < SEATS; i++) {
+    const f = new THREE.Group(), phi = seatAngle(i), p = rimPoint(phi), n = new THREE.Vector2(Math.sin(phi) / A, Math.cos(phi) / B).normalize();
+    f.position.copy(p); f.rotation.y = Math.atan2(n.x, n.y);
+    table.add(f); seatFrames.push(f);
+  }
+  // spots in a seat (seat frame: +z toward the player, the player looks toward -z)
+  const SPOT = { cards: new THREE.Vector3(0, 0, -0.17), chips: new THREE.Vector3(-0.03, 0, -0.075), bet: new THREE.Vector3(0, 0, -0.31), pamphlet: new THREE.Vector3(0.2, 0, -0.1), button: new THREE.Vector3(-0.17, 0, -0.25) };
+  const seatSpot = (i, key, out = V()) => out.copy(SPOT[key]).applyMatrix4(seatFrames[i].matrix);
+  table.updateMatrixWorld(true); seatFrames.forEach(f => f.updateMatrix());
+
+  // the felt, with the seat lines and the Dawn Poker mark printed on it
+  const feltTex = canvasTex(2048, 1252, (g, w, h) => {
+    const sx = w / (2 * A), sz = h / (2 * B), X = x => (x + A) * sx, Z = z => (z + B) * sz;
+    const grd = g.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, w * .62); grd.addColorStop(0, "#1d7a5a"); grd.addColorStop(.7, "#0f5a42"); grd.addColorStop(1, "#093b2c");
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    const img = g.getImageData(0, 0, w, h), d = img.data;          // the weave of the cloth
+    for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - .5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    g.putImageData(img, 0, 0);
+    g.strokeStyle = "rgba(255,230,160,.55)"; g.lineWidth = 5;
+    g.beginPath(); g.ellipse(w / 2, h / 2, (A - .08) * sx, (B - .08) * sz, 0, 0, Math.PI * 2); g.stroke();
+    g.setLineDash([22, 16]); g.lineWidth = 4; g.strokeStyle = "rgba(255,240,200,.5)";
+    for (let i = 0; i < SEATS; i++) {   // each seat's betting line
+      const c = V().copy(SPOT.bet).add(new THREE.Vector3(0, 0, 0.06)).applyMatrix4(seatFrames[i].matrix), yaw = seatFrames[i].rotation.y;
+      g.save(); g.translate(X(c.x), Z(c.z)); g.rotate(-yaw); g.beginPath(); g.arc(0, 0, 0.13 * sx, Math.PI * 1.18, Math.PI * 1.82); g.stroke(); g.restore();
+    }
+    g.setLineDash([]); g.strokeStyle = "rgba(255,240,200,.35)"; g.lineWidth = 4;
+    rr(g, X(-0.2), Z(-0.06), 0.4 * sx, 0.12 * sz, 18); g.stroke();       // the board
+    g.fillStyle = "rgba(255,240,200,.16)"; g.font = `900 ${0.07 * sz}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("DAWN POKER", w / 2, Z(0.155)); g.font = `700 ${0.028 * sz}px ${FONT}`; g.fillText("NO-LIMIT TEXAS HOLD'EM · DAVID DUST", w / 2, Z(0.21));
+    g.beginPath(); g.arc(X(0), Z(-0.17), 0.1 * sx, 0, Math.PI * 2); g.strokeStyle = "rgba(255,240,200,.25)"; g.setLineDash([10, 12]); g.stroke(); g.setLineDash([]);   // where folded cards go
+    g.fillText("MUCK", X(0), Z(-0.17));
+  });
+  const feltShape = new THREE.Shape(); feltShape.absellipse(0, 0, A, B, 0, Math.PI * 2);
+  const feltGeo = new THREE.ShapeGeometry(feltShape, 96); feltGeo.rotateX(-Math.PI / 2);
+  { const uv = feltGeo.attributes.uv, pos = feltGeo.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + A) / (2 * A), 1 - (pos.getZ(i) + B) / (2 * B)); }
+  const felt = new THREE.Mesh(feltGeo, new THREE.MeshStandardMaterial({ map: feltTex, roughness: 0.95, metalness: 0 }));
+  felt.receiveShadow = true; table.add(felt);
+  const ellipseCurve = new THREE.CatmullRomCurve3(Array.from({ length: 96 }, (_, i) => { const t = i / 96 * Math.PI * 2; return new THREE.Vector3((A + RAIL_R * .55) * Math.sin(t), RAIL_R * .55, (B + RAIL_R * .55) * Math.cos(t)); }), true);
+  const rail = new THREE.Mesh(new THREE.TubeGeometry(ellipseCurve, 192, RAIL_R, 20, true), new THREE.MeshStandardMaterial({ color: 0x241612, roughness: 0.55, metalness: 0.05 }));
+  rail.castShadow = rail.receiveShadow = true; table.add(rail);
+  const woodCurve = new THREE.CatmullRomCurve3(Array.from({ length: 96 }, (_, i) => { const t = i / 96 * Math.PI * 2; return new THREE.Vector3((A - 0.012) * Math.sin(t), 0.004, (B - 0.012) * Math.cos(t)); }), true);
+  table.add(new THREE.Mesh(new THREE.TubeGeometry(woodCurve, 192, 0.012, 10, true), new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.4 })));
+  const base = new THREE.Group(); table.add(base);   // legs: only when the table stands on the floor
+  { const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.07, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: .7, side: THREE.DoubleSide })); skirt.scale.set(A + .02, 1, B + .02); skirt.position.y = -0.04; base.add(skirt);
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, FLOOR_H - 0.1, 24), new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: .6 })); ped.position.y = -(FLOOR_H) / 2 - 0.03; ped.castShadow = true; base.add(ped);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.04, 40), new THREE.MeshStandardMaterial({ color: 0x120a08, roughness: .6 })); foot.scale.z = 0.6; foot.position.y = -FLOOR_H + 0.02; base.add(foot); }
+  const deckSpot = new THREE.Vector3(-0.34, 0, -0.02);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(CARD_W, 0.018, CARD_H), null); deck.position.copy(deckSpot).setY(0.009); deck.rotation.y = 0.3; deck.castShadow = true; table.add(deck);
+  const potLabel = label("", { size: 0.034 }); potLabel.position.set(0, 0.1, -0.08); table.add(potLabel);
+  const dealerBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.008, 32), [new THREE.MeshStandardMaterial({ color: 0xeeeeee }), new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 128, 128); g.fillStyle = "#111"; g.font = `900 52px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("D", 64, 66); }) }), new THREE.MeshStandardMaterial({ color: 0xeeeeee })]);
+  dealerBtn.castShadow = true; dealerBtn.position.y = 0.004; table.add(dealerBtn);
+
+  // ============================================================================
+  // CARDS
+  // ============================================================================
+  const imgCache = {};
+  const loadImg = src => imgCache[src] || (imgCache[src] = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
+  // the same cards as normal Dawn Poker (poker.js / style.css .pcard): cream faces, Georgia corners, Dawn face cards, and the purple and gold back
+  const K = 256 / 60;   // (the 2D card is 60 × 84 px)
+  function pmark(g, x, y, size, ring1, ring2) {   // the Dawn Poker mark: a rounded orange and gold square with two rings
+    const r = size * 5 / 18;
+    g.fillStyle = ring2; rr(g, x - size / 2 - 3 * K, y - size / 2 - 3 * K, size + 6 * K, size + 6 * K, r + 3 * K); g.fill();
+    g.fillStyle = ring1; rr(g, x - size / 2 - 2 * K, y - size / 2 - 2 * K, size + 4 * K, size + 4 * K, r + 2 * K); g.fill();
+    const grd = g.createLinearGradient(x - size / 2, y - size / 2, x + size / 2, y + size / 2); grd.addColorStop(0, "#e8590c"); grd.addColorStop(.5, "#f2b100"); grd.addColorStop(1, "#e8590c");
+    g.fillStyle = grd; rr(g, x - size / 2, y - size / 2, size, size, r); g.fill();
+  }
+  const backTex = canvasTex(256, 358, (g, w, h) => {
+    g.fillStyle = "#2a1450"; rr(g, 0, 0, w, h, 7 * K); g.fill();
+    g.save(); rr(g, 4 * K, 4 * K, w - 8 * K, h - 8 * K, 5 * K); g.clip();
+    g.fillStyle = "#2a1450"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#3a1d6e"; g.lineWidth = 4 * K / Math.SQRT2 * 1.0;   // repeating-linear-gradient(45deg, #3a1d6e 0 4px, #2a1450 4px 8px)
+    for (let x = -h; x < w + h; x += 8 * K * Math.SQRT2) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + h, 0); g.lineWidth = 4 * K; g.stroke(); }
+    g.restore();
+    g.strokeStyle = "#f2b100"; g.lineWidth = 2 * K; rr(g, 5 * K, 5 * K, w - 10 * K, h - 10 * K, 5 * K); g.stroke();
+    pmark(g, w / 2, h / 2 - 7 * K, 18 * K, "#2a1450", "#f2b100");
+    g.fillStyle = "#f2b100"; g.font = `900 ${9 * K}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+    const word = "DAWN", sp = 2 * K; let tw = [...word].reduce((a, ch) => a + g.measureText(ch).width + sp, -sp), x = w / 2 - tw / 2;
+    for (const ch of word) { const cw = g.measureText(ch).width; g.fillText(ch, x + cw / 2, h / 2 + 13 * K); x += cw + sp; }
+  });
+  const faceTexCache = {};
+  function faceTex(code) {
+    if (faceTexCache[code]) return faceTexCache[code];
+    const r = code[0], s2 = code[1], col = RED[s2] ? "#c3122e" : "#1c1530", rank = r === "T" ? "10" : r;
+    const draw = (g, w, h, img) => {
+      g.clearRect(0, 0, w, h);
+      const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#fffdf8"); bg.addColorStop(1, "#f2ece0");
+      g.fillStyle = bg; rr(g, 0, 0, w, h, 7 * K); g.fill();
+      const corner = () => {   // .pcorner: rank (Georgia, 15px, 900) over the suit (13px), 4px in from the corner
+        g.fillStyle = col; g.textAlign = "center"; g.textBaseline = "top";
+        g.font = `900 ${15 * K}px Georgia, "Times New Roman", serif`; g.fillText(rank, 4 * K + 5.5 * K, 3 * K);
+        g.font = `${13 * K}px ${FONT}`; g.fillText(SUIT[s2], 4 * K + 5.5 * K, 3 * K + 14.5 * K);
+      };
+      corner(); g.save(); g.translate(w, h); g.rotate(Math.PI); corner(); g.restore();
+      if (FACES[r]) {   // .pface: the Dawn picture, inset 15% (the ace: an oval, inset 22% 14%)
+        const ace = r === "A", ix = (ace ? .14 : .15) * w, iy = (ace ? .22 : .15) * h, pw = w - ix * 2, ph = h - iy * 2;
+        g.save();
+        if (ace) { g.beginPath(); g.ellipse(w / 2, h / 2, pw / 2, ph / 2, 0, 0, Math.PI * 2); } else rr(g, ix, iy, pw, ph, 4 * K);
+        g.clip();
+        if (img) { const k = Math.max(pw / img.width, ph / img.height); g.drawImage(img, w / 2 - img.width * k / 2, h / 2 - img.height * k / 2, img.width * k, img.height * k); } else { g.fillStyle = "#e6dfd2"; g.fillRect(0, 0, w, h); }
+        g.restore();
+        g.strokeStyle = col; g.lineWidth = 2 * K;
+        if (ace) { g.beginPath(); g.ellipse(w / 2, h / 2, pw / 2 - K, ph / 2 - K, 0, 0, Math.PI * 2); g.stroke(); } else { rr(g, ix + K, iy + K, pw - 2 * K, ph - 2 * K, 4 * K); g.stroke(); }
+        // .psuit: the suit in the picture's bottom right, with a white glow
+        g.font = `${14 * K}px ${FONT}`; g.textAlign = "right"; g.textBaseline = "bottom";
+        g.shadowColor = "#fff"; g.shadowBlur = 3 * K; g.fillStyle = col;
+        for (let n = 0; n < 3; n++) g.fillText(SUIT[s2], w - ix - 2 * K, h - iy);
+        g.shadowBlur = 0;
+      } else {   // .ppips: inset 12% 18%, 15px suits, the bottom half upside down
+        g.fillStyle = col; g.font = `${15 * K}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+        const ix = .18 * w, iy = .12 * h, pw = w - ix * 2, ph = h - iy * 2;
+        for (const [x, y] of PIPS[r === "T" ? 10 : +r]) { g.save(); g.translate(ix + pw * x / 100, iy + ph * y / 100); if (y > 55) g.rotate(Math.PI); g.fillText(SUIT[s2], 0, 0); g.restore(); }
+      }
+    };
+    const t = canvasTex(256, 358, (g, w, h) => draw(g, w, h, null));
+    if (FACES[r]) loadImg(FACES[r]).then(img => { const { g, w, h } = t.userData; draw(g, w, h, img); t.needsUpdate = true; });
+    return faceTexCache[code] = t;
+  }
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e6, roughness: .6 });
+  const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: .45, alphaTest: .5 });
+  deck.material = [edgeMat, edgeMat, backMat, edgeMat, edgeMat, edgeMat];
+  const cardGeo = new THREE.BoxGeometry(CARD_W, CARD_T, CARD_H);
+  // a card: its back is on top (+y) and its face underneath (-y), like a card lying face down
+  function makeCard() {
+    const faceMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: .45, alphaTest: .5 });
+    const m = new THREE.Mesh(cardGeo, [edgeMat, edgeMat, backMat, faceMat, edgeMat, edgeMat]);
+    m.castShadow = true; m.receiveShadow = true; m.userData = { code: "??", faceMat };
+    table.add(m); return m;
+  }
+  function setFace(card, code) {
+    if (card.userData.code === code) return;
+    card.userData.code = code;
+    card.userData.faceMat.map = code && code !== "??" ? faceTex(code) : backTex; card.userData.faceMat.needsUpdate = true;
+  }
+  // a pose (position + rotation) in table space
+  const FLAT_DOWN = new THREE.Quaternion(), FLAT_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
+  const yawQ = y => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), y);
+  function slotPose(seat, k) {   // where seat's card k rests, face down
+    const p = V().copy(SPOT.cards).add(new THREE.Vector3(k ? 0.019 : -0.019, CARD_T / 2 + k * 0.0008, k ? 0.003 : 0)).applyMatrix4(seatFrames[seat].matrix);
+    return { p, q: yawQ(seatFrames[seat].rotation.y + (k ? -0.07 : 0.07)) };
+  }
+  function boardPose(k) { return { p: new THREE.Vector3(-0.152 + k * 0.076, CARD_T / 2, 0), q: FLAT_UP.clone() }; }
+  // a card moving somewhere: an arc, a spin, and a little flip
+  function flyCard(card, to, { dur = 0.55, delay = 0, arc = 0.12, spin = 0 } = {}) {
+    card.userData.fly = { fromP: card.position.clone(), fromQ: card.quaternion.clone(), toP: to.p.clone(), toQ: to.q.clone(), t0: now() + delay, dur, arc, spin };
+  }
+  function stepFly(card, t) {
+    const f = card.userData.fly; if (!f) return false;
+    const k = (t - f.t0) / f.dur;
+    if (k < 0) { card.visible = !!card.userData.shownBeforeFly; return true; }
+    card.visible = true;
+    const e = ease(k);
+    card.position.lerpVectors(f.fromP, f.toP, e); card.position.y += Math.sin(Math.PI * clamp(k, 0, 1)) * f.arc;
+    card.quaternion.slerpQuaternions(f.fromQ, f.toQ, e);
+    if (f.spin) card.quaternion.multiply(yawQ(f.spin * (1 - e)));
+    if (k >= 1) { card.position.copy(f.toP); card.quaternion.copy(f.toQ); card.userData.fly = null; card.userData.onLand?.(); card.userData.onLand = null; }
+    return true;
+  }
+
+  // ============================================================================
+  // CHIPS (David Dust): every value is 10 times the one below it, starting at the big blind
+  // ============================================================================
+  const chipGeo = new THREE.CylinderGeometry(CHIP_R, CHIP_R, CHIP_T, 32);
+  // the same David Dust chips as normal Dawn Poker (poker.js CHIPS, style.css .dchip): values in big blinds
+  const CHIPS = [[200, "galaxy"], [50, "onyx"], [10, "violet"], [2, "ember"], [1, "cream"]];
+  const CHIP_COLORS = { cream: ["#efe6d2", "#c9b994", "#7a3df0"], ember: ["#e8590c", "#a33a03", "#ffffff"], violet: ["#7a3df0", "#4b1fa3", "#ffffff"], onyx: ["#1b1724", "#050408", "#f2b100"], galaxy: ["#3b1c78", "#120a2c", "#ff7be0"] };
+  const chipMats = {};
+  function chipMat(k) {
+    if (chipMats[k]) return chipMats[k];
+    const kind = CHIPS[k][1], [c1, c2, edge] = CHIP_COLORS[kind];
+    const top = canvasTex(256, 256, (g, w) => {
+      const c = w / 2, R = w / 2, S = w / 26;   // (the 2D chip is 26 px across)
+      if (kind === "galaxy") { const grd = g.createRadialGradient(c * .6, c * .6, 0, c, c, R); grd.addColorStop(0, "#8a5cff"); grd.addColorStop(.6, "#2a1260"); grd.addColorStop(1, "#0c0620"); g.fillStyle = grd; }
+      else g.fillStyle = c1;
+      g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fill();
+      // the edge marks: 18° of the edge color in every 60°
+      g.fillStyle = edge;
+      for (let n = 0; n < 6; n++) { const a0 = (8 + n * 60 - 90) * Math.PI / 180; g.beginPath(); g.moveTo(c, c); g.arc(c, c, R, a0, a0 + 18 * Math.PI / 180); g.closePath(); g.fill(); }
+      // the middle: inset 5px, a gradient from c1 to c2 with a thin edge-colored ring
+      const ri = R - 5 * S, grd2 = g.createRadialGradient(c - ri * .2, c - ri * .3, 0, c, c, ri); grd2.addColorStop(0, c1); grd2.addColorStop(1, c2);
+      g.fillStyle = edge; g.beginPath(); g.arc(c, c, ri + S, 0, Math.PI * 2); g.fill();
+      g.fillStyle = grd2; g.beginPath(); g.arc(c, c, ri, 0, Math.PI * 2); g.fill();
+      // the orange David Dust mark
+      const tw = 10 * S, th = 9 * S, ty = c + .04 * w, tg = g.createLinearGradient(c - tw / 2, ty - th / 2, c + tw / 2, ty + th / 2); tg.addColorStop(0, "#ffd29a"); tg.addColorStop(.5, "#ff9a2e"); tg.addColorStop(1, "#c45a00");
+      g.fillStyle = tg; g.beginPath(); g.moveTo(c, ty - th / 2); g.lineTo(c + tw / 2, ty + th / 2); g.lineTo(c - tw / 2, ty + th / 2); g.closePath(); g.fill();
+    });
+    const side = canvasTex(256, 16, (g, w, h) => { g.fillStyle = c1; g.fillRect(0, 0, w, h); g.fillStyle = edge; for (let n = 0; n < 6; n++) g.fillRect((n * 60 + 8) / 360 * w, 0, 18 / 360 * w, h); });
+    const sideM = new THREE.MeshStandardMaterial({ map: side, roughness: .35 }), topM = new THREE.MeshStandardMaterial({ map: top, roughness: .35 });
+    return chipMats[k] = [sideM, topM, topM];
+  }
+  let BB = 1;
+  const chipValue = k => BB * CHIPS[k][0];
+  // break an amount into chips: [[k, count], ...], biggest first. Like a dealer would: some of every small chip
+  // first (so you can always bet small amounts), then the rest in the biggest chips that fit
+  const SPREAD = [10, 10, 10, 10];   // how many cream, ember, violet and onyx to keep (smallest first) when there's enough
+  function breakdown(amount, spread = true) {
+    if (!(amount > 0)) return [];
+    let left = Math.max(1, Math.floor(amount / BB + 1e-9));
+    const n = CHIPS.map(() => 0), asc = CHIPS.map((c, k) => k).reverse();   // (CHIPS goes biggest first)
+    if (spread) for (let a = 0; a < asc.length - 1; a++) { const k = asc[a], v = CHIPS[k][0], take = Math.min(SPREAD[a], Math.floor(left * 0.3 / v)); n[k] += take; left -= take * v; }
+    CHIPS.forEach(([v], k) => { const m = Math.floor(left / v); n[k] += m; left -= m * v; });
+    return n.map((c, k) => [k, c]).filter(([, c]) => c > 0);
+  }
+  // every chip in the room is drawn from this list each frame: [k, position, quaternion]
+  const chipMeshes = new Map();   // k -> InstancedMesh
+  function chipMesh(k) {
+    if (!chipMeshes.has(k)) { const m = new THREE.InstancedMesh(chipGeo, chipMat(k), 600); m.castShadow = true; m.receiveShadow = true; m.count = 0; m.frustumCulled = false; table.add(m); chipMeshes.set(k, m); }
+    return chipMeshes.get(k);
+  }
+  const chipDraw = [];
+  const M4 = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
+  function flushChips() {
+    const counts = new Map();
+    for (const [k, p, q] of chipDraw) {
+      const m = chipMesh(k), n = counts.get(k) || 0; if (n >= 600) continue;
+      M4.compose(p, q, ONE); m.setMatrixAt(n, M4); counts.set(k, n + 1);
+    }
+    for (const [k, m] of chipMeshes) { m.count = counts.get(k) || 0; m.instanceMatrix.needsUpdate = true; }
+    chipDraw.length = 0;
+  }
+  // a pile of chips at a spot in a seat (or the middle): towers side by side, biggest on the left
+  const towerSpots = [];   // my towers this frame: { k, count, p (table space), top } for grabbing
+  function drawPile(amount, center, yaw, { towers = null, spread = 0.042, maxPer = 20, skipK = null, skipN = 0 } = {}) {
+    const bd = breakdown(amount, !!towers), qy = yawQ(yaw), right = new THREE.Vector3(1, 0, 0).applyQuaternion(qy);
+    const cols = [];   // one stack per 20 chips (at most 3 stacks of a kind are drawn)
+    bd.forEach(([k, n]) => { for (let left = n, c = 0; left > 0 && c < 3; c++) { const m = Math.min(maxPer, left); cols.push([k, m, c === 0 ? n : 0]); left -= m; } });
+    cols.forEach(([k, m, real], i) => {
+      const base = center.clone().addScaledVector(right, (i - (cols.length - 1) / 2) * spread);
+      for (let j = 0; j < m; j++) chipDraw.push([k, base.clone().setY(CHIP_T * (j + .5)), qy]);
+      if (towers) towers.push({ k, count: m, real: m, p: base, top: CHIP_T * m });
+    });
+    return bd;
+  }
+  const flyingChips = [];   // chips sliding across the table: { k, from, to, t0, dur }
+  function slideChips(amount, from, to, delay = 0) {
+    const bd = breakdown(amount), t = now() + delay;
+    bd.forEach(([k, n], i) => { for (let j = 0; j < Math.min(n, 6); j++) flyingChips.push({ k, from: from.clone().add(new THREE.Vector3((i - 1) * 0.03, 0, 0)), to: to.clone().add(new THREE.Vector3((i - 1) * 0.03, 0, j * 0.002)), t0: t + j * 0.03 + i * 0.05, dur: 0.45, h: CHIP_T * (j + .5) }); });
+  }
+
+  // ============================================================================
+  // THE PAMPHLET: a tri-fold guide at every seat. Pick it up and it opens
+  // ============================================================================
+  const PAN_W = 0.1, PAN_H = 0.15;
+  function pamphletPages() {
+    const page = (draw) => canvasTex(600, 900, (g, w, h) => { g.fillStyle = "#fbf6ea"; g.fillRect(0, 0, w, h); g.fillStyle = "#1c1430"; draw(g, w, h); });
+    const title = (g, t, y) => { g.font = `900 40px ${FONT}`; g.fillStyle = "#5a2bbf"; g.textAlign = "left"; g.fillText(t, 36, y); g.fillStyle = "#1c1430"; };
+    const para = (g, text, x, y, w, fs = 24, lh = 1.3) => { g.font = `500 ${fs}px ${FONT}`; g.textAlign = "left"; let line = "", yy = y; for (const word of text.split(" ")) { if (g.measureText(line + word).width > w) { g.fillText(line, x, yy); line = ""; yy += fs * lh; } line += word + " "; } g.fillText(line, x, yy); return yy + fs * lh; };
+    const cover = page((g, w, h) => {
+      const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, "#2a1260"); grd.addColorStop(1, "#7b3fe4"); g.fillStyle = grd; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#ffd34a"; g.beginPath(); g.arc(w / 2, 300, 110, 0, Math.PI * 2); g.fill(); g.fillStyle = "#2a1600"; g.font = `900 130px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("D", w / 2, 308);
+      g.textBaseline = "alphabetic"; g.fillStyle = "#fff"; g.font = `900 70px ${FONT}`; g.fillText("DAWN", w / 2, 520); g.fillText("POKER", w / 2, 595);
+      g.font = `600 30px ${FONT}`; g.fillStyle = "#e6dcff"; g.fillText("How to Play", w / 2, 660); g.fillText("Texas Hold'em for David Dust", w / 2, 705);
+      g.font = `500 22px ${FONT}`; g.fillText("Pick me up to open", w / 2, 840);
+    });
+    const hands = page((g, w) => {
+      title(g, "Winning Hands", 70); g.font = `500 21px ${FONT}`; g.fillText("Best at the top", 36, 102);
+      [["Royal Flush", "A K Q J 10, same suit"], ["Straight Flush", "5 in a row, same suit"], ["Four of a Kind", "4 of one rank"], ["Full House", "3 of a kind + a pair"], ["Flush", "5 of one suit"], ["Straight", "5 in a row"], ["Three of a Kind", "3 of one rank"], ["Two Pair", "2 different pairs"], ["One Pair", "2 of one rank"], ["High Card", "Your highest card"]]
+        .forEach(([n, d], i) => { const y = 160 + i * 72; g.fillStyle = i < 3 ? "#5a2bbf" : "#1c1430"; g.font = `800 28px ${FONT}`; g.fillText(`${i + 1}. ${n}`, 36, y); g.fillStyle = "#5b5470"; g.font = `500 22px ${FONT}`; g.fillText(d, 62, y + 28); });
+    });
+    const moves = page((g, w) => {
+      title(g, "Using Your Hands", 70);
+      let y = 125;
+      for (const [t, d] of [["Look at Your Cards", "Pinch a card to pick it up. Pinch both to hold them in one hand, then slide one up with your other finger."], ["Bet, Call or Raise", "Pinch chips off your stacks (lower = more chips, or grab a whole stack) and put them past your line. Take your hand away to bet."], ["Check", "Tap the table twice in front of you."], ["Fold", "Toss your cards into the muck in the middle."], ["Menu", "Look at your left wrist: Sit Out, Move Table, Leave Table and Exit AR."]]) {
+        g.font = `800 28px ${FONT}`; g.fillStyle = "#5a2bbf"; g.fillText(t, 36, y); g.fillStyle = "#1c1430"; y = para(g, d, 36, y + 34, w - 72, 23) + 18;
+      }
+    });
+    const back = page((g, w) => {
+      title(g, "A Hand, Step by Step", 70);
+      let y = 125;
+      for (const [t, d] of [["Blinds", "The two seats left of the dealer button put in the small and big blind."], ["Your Two Cards", "Only you can see them. First round of betting."], ["The Flop", "3 shared cards. Betting."], ["The Turn", "A 4th shared card. Betting."], ["The River", "The 5th card. Last betting."], ["Showdown", "Best 5 cards from your 2 and the 5 shared wins the pot."]]) {
+        g.font = `800 27px ${FONT}`; g.fillStyle = "#5a2bbf"; g.fillText(t, 36, y); g.fillStyle = "#1c1430"; y = para(g, d, 36, y + 32, w - 72, 22) + 14;
+      }
+    });
+    const blank = page((g, w, h) => { g.fillStyle = "#efe6d2"; g.fillRect(0, 0, w, h); g.fillStyle = "#8a7fa6"; g.font = `600 24px ${FONT}`; g.textAlign = "center"; g.fillText("Dawn Clicker", w / 2, h - 60); });
+    return { cover, hands, moves, back, blank };
+  }
+  const PAGES = pamphletPages();
+  function makePamphlet() {
+    // three panels: left (hinged at its right edge), middle, right (hinged at its left edge). Closed: they fold over the middle.
+    const g = new THREE.Group(), geo = new THREE.BoxGeometry(PAN_W, 0.0008, PAN_H);
+    const mat = t => new THREE.MeshStandardMaterial({ map: t, roughness: .8 });
+    const panel = (topT, botT) => { const m = new THREE.Mesh(geo, [edgeMat, edgeMat, mat(topT), mat(botT), edgeMat, edgeMat]); m.castShadow = true; m.receiveShadow = true; return m; };
+    // flat open, looking down from above: [hands | moves | back]; folded closed, the cover is on top
+    const mid = panel(PAGES.moves, PAGES.blank);
+    const leftHinge = new THREE.Group(), left = panel(PAGES.hands, PAGES.cover); leftHinge.position.x = -PAN_W / 2; left.position.x = -PAN_W / 2; leftHinge.add(left);
+    const rightHinge = new THREE.Group(), right = panel(PAGES.back, PAGES.blank); rightHinge.position.x = PAN_W / 2; right.position.x = PAN_W / 2; rightHinge.add(right);
+    g.add(mid, leftHinge, rightHinge);
+    g.userData = { open: 0, target: 0, leftHinge, rightHinge };
+    return g;
+  }
+  function stepPamphlet(p, dt) {
+    const u = p.userData; u.open += clamp(u.target - u.open, -dt * 2.5, dt * 2.5);
+    const o = ease(u.open);
+    // closed: right folds in first (under), then left folds on top so the cover shows
+    u.rightHinge.rotation.z = (1 - o) * Math.PI * 0.995; u.rightHinge.position.y = (1 - o) * 0.0009;
+    u.leftHinge.rotation.z = -(1 - o) * Math.PI * 0.995; u.leftHinge.position.y = (1 - o) * 0.0019;
+  }
+  const myPamphlet = makePamphlet(); myPamphlet.visible = false; table.add(myPamphlet);
+  const otherPamphlets = [];
+  for (let i = 0; i < SEATS; i++) { const p = makePamphlet(); p.scale.setScalar(1); const s = seatSpot(i, "pamphlet"); p.position.copy(s).setY(0.002); p.quaternion.copy(yawQ(seatFrames[i].rotation.y + Math.PI + 0.25)); table.add(p); otherPamphlets.push(p); }
+
+  // ============================================================================
+  // OTHER PLAYERS: a simple body with a photo of their equipped Dawn as the face, their name, and their live hands
+  // ============================================================================
+  const remotes = new Map();   // seat -> avatar
+  const KIT = HandKit(THREE);
+  const handLook = v => { const o = { model: "hand-none", acc: "handacc-none" }; if (v && HAND_MODELS.includes(v[0])) o.model = v[0]; if (v && HAND_ACCS.includes(v[1])) o.acc = v[1]; return o; };
+  const sphereGeo = new THREE.SphereGeometry(1, 12, 8), boneGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+  function makeAvatar(seat, name) {
+    const color = new THREE.Color(PLAYER_COLORS[seat % PLAYER_COLORS.length]);
+    const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color, roughness: .55, emissive: color.clone().multiplyScalar(.18) });
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 24, 16), skin); head.scale.set(.92, 1.08, 1); head.castShadow = true;
+    // their face: a photo of the Dawn they have equipped, in a frame of their color
+    const photoMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const photo = new THREE.Mesh(new THREE.CircleGeometry(0.085, 40), photoMat); photo.position.set(0, 0, -0.1); photo.rotation.y = Math.PI;
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.087, 0.007, 8, 40), skin); frame.position.copy(photo.position);
+    const headG = new THREE.Group(); headG.add(head, photo, frame);
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.28, 6, 16), new THREE.MeshStandardMaterial({ color: color.clone().multiplyScalar(.55), roughness: .8, transparent: true, opacity: .85 }));
+    body.scale.set(1.15, 1, .62); body.castShadow = true;
+    const tag = label(name, { size: 0.04 }); tag.position.y = 0.2;
+    headG.add(tag);
+    g.add(headG, body);
+    // their hands: the model and accessory they have on (from the Store), rebuilt when they change it
+    const hands = [0, 1].map(() => ({ model: null, key: "" }));
+    const cards = [makeCard(), makeCard()]; cards.forEach(c => { c.visible = false; });
+    table.add(g);
+    return { seat, name, g, headG, body, tag, hands, cards, color, samples: [], held: [false, false], photoMat, pic: "" };
+  }
+  // only pictures from the game itself (images/...), never an address someone else sends
+  const PIC_OK = /^images\/[\w\-./]+\.(jpe?g|png|gif|webp)$/i;
+  const picTex = {};
+  function setPic(a, pic) {
+    a.pic = pic;
+    if (!pic || !PIC_OK.test(pic) || pic.includes("..")) { a.photoMat.map = null; a.photoMat.color.copy(a.color); a.photoMat.needsUpdate = true; return; }
+    if (!picTex[pic]) picTex[pic] = loadImg(pic).then(img => img && canvasTex(256, 256, (g, w) => { const k = Math.max(w / img.width, w / img.height); g.drawImage(img, w / 2 - img.width * k / 2, w * .42 - img.height * k * .42, img.width * k, img.height * k); }));
+    picTex[pic].then(t => { if (a.pic !== pic || !t) return; a.photoMat.map = t; a.photoMat.color.set(0xffffff); a.photoMat.needsUpdate = true; });
+  }
+  function dropAvatar(a) { table.remove(a.g); a.cards.forEach(c => table.remove(c)); a.hands.forEach(H => H.model?.dispose()); }
+  const unpack = (arr, i, s = 1000) => new THREE.Vector3(arr[i] / s, arr[i + 1] / s, arr[i + 2] / s);
+  const unq = (arr, i) => new THREE.Quaternion(arr[i] / 1e4, arr[i + 1] / 1e4, arr[i + 2] / 1e4, arr[i + 3] / 1e4).normalize();
+  // where an avatar is drawn: 0.12 s behind the newest data, sliding smoothly between the last two updates
+  function stepAvatar(a, t) {
+    const s = a.samples; if (!s.length) { a.g.visible = false; return; }
+    a.g.visible = true;
+    const rt = t - 0.15; let s0 = s[0], s1 = s[s.length - 1];
+    for (let i = s.length - 1; i > 0; i--) if (s[i - 1].t <= rt) { s0 = s[i - 1]; s1 = s[i]; break; }
+    const k = s1.t > s0.t ? clamp((rt - s0.t) / (s1.t - s0.t), 0, 1) : 1, P0 = s0.p, P1 = s1.p;
+    if (P1.d !== a.pic) setPic(a, P1.d);
+    if (P1.h) {
+      const hp = unpack(P0.h, 0).lerp(unpack(P1.h, 0), k), hq = unq(P0.h, 3).slerp(unq(P1.h, 3), k);
+      a.headG.position.copy(hp); a.headG.quaternion.copy(hq);
+      const e = new THREE.Euler().setFromQuaternion(hq, "YXZ");
+      a.body.position.set(hp.x, hp.y - 0.42, hp.z).add(new THREE.Vector3(0, 0, 0.06).applyQuaternion(yawQ(e.y)));
+      a.body.quaternion.copy(yawQ(e.y));
+    }
+    const hl = handLook(P1.hk), hkey = hl.model + "|" + hl.acc;
+    ["l", "r"].forEach((side, hi) => {
+      const H = a.hands[hi], j0 = P0[side], j1 = P1[side];
+      if (H.key !== hkey) { if (H.model) { a.g.remove(H.model.group); H.model.dispose(); } H.model = KIT.make(hl.model, hl.acc, { tint: a.color, renderer, lod: true }); H.key = hkey; a.g.add(H.model.group); }
+      if (!j1 || j1.length !== 75) { H.model.group.visible = false; return; }
+      H.model.group.visible = true;
+      const pts = [];
+      for (let j = 0; j < 25; j++) pts.push(j0 && j0.length === 75 ? unpack(j0, j * 3).lerp(unpack(j1, j * 3), k) : unpack(j1, j * 3));
+      H.model.update(pts);
+    });
+    // the cards they're holding (face down: nobody sees them until the showdown)
+    a.held = [false, false];
+    (P1.c || []).forEach((c, ci) => {
+      if (!c || ci > 1) return;
+      const c0 = P0.c && P0.c[ci];
+      a.held[ci] = true;
+      const card = a.cards[ci]; card.visible = true;
+      card.position.copy(c0 ? unpack(c0, 0).lerp(unpack(c, 0), k) : unpack(c, 0));
+      card.quaternion.copy(c0 ? unq(c0, 3).slerp(unq(c, 3), k) : unq(c, 3));
+    });
+    // chips in their hands
+    (P1.hc || []).forEach(hc => { if (!hc) return; const p = unpack(hc, 0); for (let j = 0; j < Math.min(hc[3], 12); j++) chipDraw.push([hc[4] | 0, p.clone().setY(p.y + j * CHIP_T), Q()]); });
+  }
+
+  // ============================================================================
+  // YOUR HANDS: tracked by the Quest. Drawn invisibly so cards and chips go behind your real fingers
+  // ============================================================================
+  // (it writes clear pixels, so the passthrough shows your real hand in front of anything behind it)
+  const occluder = new THREE.MeshBasicMaterial({ colorWrite: false });
+  let occlusion = true; try { occlusion = localStorage.getItem("dawn-ar-occlusion") !== "off"; } catch { /* private */ }
+  const hands = [0, 1].map(i => {
+    const group = renderer.xr.getHand(i); scene.add(group);
+    const occ = new THREE.InstancedMesh(sphereGeo, occluder, 25 + BONES.length); occ.renderOrder = -1; occ.frustumCulled = false; scene.add(occ);
+    const H = { i, group, occ, side: null, tracked: false, pinch: false, grip: false, pinchPt: V(), prevPt: V(), vel: V(), frame: new THREE.Matrix4(), holding: null,
+      tip: V(), tipPrevY: 1, taps: [], local: V(), palmN: V() };
+    group.addEventListener("connected", e => {
+      H.side = e.data.handedness; H.src = e.data;
+      // a ray from your hand into the room, to aim where the table goes
+      H.hit = null; session.requestHitTestSource?.({ space: e.data.targetRaySpace })?.then(s => { H.hit = s; }).catch(() => {});
+    });
+    group.addEventListener("disconnected", () => { H.tracked = false; H.side = null; release(H, true); });
+    return H;
+  });
+  const J = (H, name) => H.group.joints?.[name];
+  const tmpV = V(), tmpQ = Q();
+  function readHand(H, dt) {
+    const wrist = J(H, "wrist"), th = J(H, "thumb-tip"), ix = J(H, "index-finger-tip");
+    H.tracked = !!(wrist && th && ix && J(H, "pinky-finger-tip") && wrist.visible !== false && H.side);
+    if (!H.tracked) { H.occ.visible = false; if (H.view) H.view.group.visible = false; return; }
+    const tp = th.getWorldPosition(V()), ip = ix.getWorldPosition(V()), d = tp.distanceTo(ip);
+    H.prevPt.copy(H.pinchPt); H.pinchPt.addVectors(tp, ip).multiplyScalar(.5);
+    H.vel.lerp(V().subVectors(H.pinchPt, H.prevPt).divideScalar(Math.max(dt, 1e-3)), 0.35);
+    const wasPinch = H.pinch; H.pinch = H.pinch ? d < 0.045 : d < 0.025;
+    // a fist: the middle and ring fingertips curled in near the palm
+    const wp = wrist.getWorldPosition(V()), mt = J(H, "middle-finger-tip").getWorldPosition(V()), rt2 = J(H, "ring-finger-tip").getWorldPosition(V()), mm = J(H, "middle-finger-metacarpal").getWorldPosition(V());
+    const wasGrip = H.grip; H.grip = H.grip ? (mt.distanceTo(mm) < 0.07 && rt2.distanceTo(mm) < 0.075) : (mt.distanceTo(mm) < 0.055 && rt2.distanceTo(mm) < 0.06);
+    H.frame.compose(H.pinch || !H.grip ? H.pinchPt : mm.clone().lerp(mt, .5), wrist.getWorldQuaternion(Q()), ONE);
+    H.tip.copy(ip);
+    // which way the palm faces (for the wrist menu)
+    const ix0 = J(H, "index-finger-metacarpal").getWorldPosition(V()), pk0 = J(H, "pinky-finger-metacarpal").getWorldPosition(V());
+    H.palmN.crossVectors(V().subVectors(ix0, wp), V().subVectors(pk0, wp)).normalize(); if (H.side === "left") H.palmN.negate();
+    // the invisible copy of your hand
+    let n = 0; const pts = JOINTS.map(name => J(H, name)?.getWorldPosition(V()) || wp.clone());
+    pts.forEach((p, j) => { const r = (J(H, JOINTS[j])?.jointRadius || 0.008) * 1.1; M4.compose(p, tmpQ.identity(), new THREE.Vector3(r, r, r)); H.occ.setMatrixAt(n++, M4); });
+    BONES.forEach(([x, y]) => { const p = pts[x], q2 = pts[y]; M4.compose(V().addVectors(p, q2).multiplyScalar(.5), tmpQ.identity(), new THREE.Vector3(.009, .009, .009).multiplyScalar(1 + p.distanceTo(q2) * 0)); H.occ.setMatrixAt(n++, M4); });
+    // your hand look from the Store: a model over your real hand, or just the accessory
+    // (window.__dawnShowHands draws your own whole hand, for pictures of the game; players see their real hands)
+    const mh = handLook(ctx.myHand ? [ctx.myHand().model, ctx.myHand().acc] : null), show = window.__dawnShowHands === true, mkey = mh.model + "|" + mh.acc + "|" + show;
+    if (H.lookKey !== mkey) {
+      if (H.view) { scene.remove(H.view.group); H.view.dispose(); H.view = null; }
+      if (show || mh.model !== "hand-none" || mh.acc !== "handacc-none") { H.view = KIT.make(mh.model, mh.acc, { renderer, accOnly: mh.model === "hand-none" && !show }); scene.add(H.view.group); }
+      H.lookKey = mkey;
+    }
+    if (H.view) { H.view.group.visible = true; H.view.update(pts); }
+    H.occ.count = n; H.occ.instanceMatrix.needsUpdate = true; H.occ.visible = occlusion && !(H.view && (mh.model !== "hand-none" || show));
+    if (H.pinch && !wasPinch) onPinch(H, "pinch");
+    else if (H.grip && !wasGrip && !H.pinch && !H.holding) onPinch(H, "grip");
+    if (!H.pinch && wasPinch && H.holding?.by === "pinch") release(H);
+    if (!H.grip && wasGrip && H.holding?.by === "grip") release(H);
+  }
+  const toTable = (p, out = V()) => table.worldToLocal(out.copy(p));
+  const handTableFrame = H => new THREE.Matrix4().multiplyMatrices(new THREE.Matrix4().copy(table.matrixWorld).invert(), H.frame);
+  const other = H => hands[1 - H.i];
+
+  // ============================================================================
+  // GAME STATE (from the Pi)
+  // ============================================================================
+  let view = null, me = null, mode = "place", stopped = false, sending = false;
+  let myCards = [], boardCards = [], dealtHand = -1, shownBoard = 0, prevView = null;
+  let pending = 0, pendingSince = 0, awaySince = 0, prefold = false, message = "", messageUntil = 0, lastTurnSeen = -1;
+  const SEAT_CARDS = Array.from({ length: SEATS }, () => [null, null]);   // cards dealt to each seat (others' are face down)
+  function seatCards(i) { if (!SEAT_CARDS[i][0]) SEAT_CARDS[i] = [makeCard(), makeCard()].map(c => { c.visible = false; return c; }); return SEAT_CARDS[i]; }
+  for (let k = 0; k < 5; k++) { const c = makeCard(); c.visible = false; boardCards.push(c); }
+  const myTurn = () => view && me != null && view.toAct === me && view.options;
+  const mySeat = () => view && me != null ? view.seats[me] : null;
+  const inHand = () => { const s = mySeat(); return s && s.inHand && !s.folded && s.cards && s.cards.length === 2; };
+
+  async function poll() {
+    if (stopped) return;
+    try {
+      const v = await ctx.call(`/poker/state?table=${ctx.tableId}`);
+      if (v.version !== view?.version) applyState(view, v);
+      view = v; view.at = now();
+    } catch (e) { say(e.message, 3); }
+    setTimeout(poll, 450);
+  }
+  function applyState(old, v) {
+    BB = v.bb; me = v.me;
+    const t = now();
+    // a new hand: the cards fly out of the deck to everyone, one at a time round the table, twice
+    if (v.hand !== dealtHand && v.phase !== "waiting" && v.seats.some(s => s && s.inHand)) {
+      dealtHand = v.hand; shownBoard = 0; prefold = false; pending = 0;
+      boardCards.forEach(c => { c.visible = false; setFace(c, "??"); c.userData.fly = null; });
+      const order = []; for (let k = 1; k <= SEATS; k++) { const i = (v.button + k) % SEATS; if (v.seats[i]?.inHand) order.push(i); }
+      let n = 0;
+      for (let round = 0; round < 2; round++) for (const i of order) {
+        const c = seatCards(i)[round]; c.userData.held = null; c.userData.mucked = false;
+        setFace(c, i === me ? (v.seats[i].cards[round] || "??") : "??");
+        c.position.copy(deckSpot).setY(0.02); c.quaternion.copy(deck.quaternion); c.userData.shownBeforeFly = false; c.visible = false;
+        flyCard(c, slotPose(i, round), { dur: 0.5, delay: n * 0.16, arc: 0.06, spin: Math.PI * 2 });
+        const d = n * 160; setTimeout(() => ctx.sfx("card"), d); n++;
+      }
+      for (let i = 0; i < SEATS; i++) if (!order.includes(i) && SEAT_CARDS[i][0]) SEAT_CARDS[i].forEach(c => { c.visible = false; });
+    }
+    // my real cards (they're known once dealt)
+    if (me != null && v.seats[me]?.cards?.length === 2) seatCards(me).forEach((c, k) => setFace(c, v.seats[me].cards[k]));
+    // the board: flop, turn, river turn over as they come
+    for (let k = shownBoard; k < v.board.length; k++) {
+      const c = boardCards[k]; setFace(c, v.board[k]);
+      c.position.copy(deckSpot).setY(0.02); c.quaternion.copy(FLAT_DOWN); c.userData.shownBeforeFly = false; c.visible = false;
+      const delay = (k - shownBoard) * 0.25 + (k >= 3 ? 0 : 0);
+      flyCard(c, boardPose(k), { dur: 0.55, delay, arc: 0.08 });
+      setTimeout(() => ctx.sfx("card"), delay * 1000);
+    }
+    shownBoard = v.board.length;
+    // folded: their cards go to the muck
+    v.seats.forEach((s, i) => {
+      if (!s || !SEAT_CARDS[i][0]) return;
+      if (s.folded && !SEAT_CARDS[i][0].userData.mucked) SEAT_CARDS[i].forEach((c, k) => { c.userData.mucked = true; c.userData.held = null; flyCard(c, { p: new THREE.Vector3(k * 0.02 - 0.01, CARD_T / 2 + 0.001 * i, -0.17 + k * 0.01), q: yawQ(Math.random() * 6) }, { dur: 0.45, arc: 0.05 }); c.userData.onLand = () => { setTimeout(() => { c.visible = false; }, 1200); }; });
+      // showdown: cards turn face up where they are
+      if (s.cards && s.cards.length === 2 && s.cards[0] !== "??" && i !== me && v.phase === "showdown") SEAT_CARDS[i].forEach((c, k) => { setFace(c, s.cards[k]); if (!c.userData.shown) { c.userData.shown = true; const sp = slotPose(i, k); flyCard(c, { p: sp.p, q: sp.q.multiply(FLAT_UP) }, { dur: 0.5, arc: 0.06 }); } });
+      if (v.phase !== "showdown") SEAT_CARDS[i].forEach(c => { c.userData.shown = false; });
+    });
+    if (me != null && v.phase === "showdown" && inHandAtShow(v) && v.results?.some(r => r.hand)) seatCards(me).forEach((c, k) => { if (!c.userData.shown && !c.userData.held) { c.userData.shown = true; const sp = slotPose(me, k); flyCard(c, { p: sp.p, q: sp.q.multiply(FLAT_UP) }, { dur: 0.5, arc: 0.06 }); } });
+    // chips: new bets slide from the stacks to the line; at the end of a round they slide into the pot; the pot goes to the winner
+    if (old) {
+      v.seats.forEach((s, i) => {
+        const o = old.seats[i]; if (!s || !o) return;
+        if (s.bet > o.bet && i !== me) { slideChips(s.bet - o.bet, seatSpot(i, "chips"), seatSpot(i, "bet")); ctx.sfx("chip"); }
+        if (s.bet < o.bet && o.bet > 0) slideChips(o.bet, seatSpot(i, "bet"), new THREE.Vector3(0, 0, -0.08), 0.15);
+      });
+      if (v.results?.length && !old.results?.length) {
+        v.results.forEach((r, n) => slideChips(r.amount, new THREE.Vector3(0, 0, -0.08), seatSpot(r.seat, "chips"), 0.6 + n * .3));
+        setTimeout(() => ctx.sfx("chips", 8), 700);
+        const top = v.results[0]; say(`${top.name} wins ${fmt(top.amount)}${top.hand ? " with " + top.hand : ""}`, 5, true);
+      }
+      const s = v.seats[me];
+      if (s && old.seats[me] && s.last && s.last !== old.seats[me].last && /fold|check|call|bet|raise|all/i.test(s.last)) haptic();
+    }
+    if (me != null && v.toAct === me && lastTurnSeen !== v.version && (!old || old.toAct !== me)) { lastTurnSeen = v.version; ctx.sfx("notice"); say(v.options?.canCheck ? "Your turn: tap the table twice to check, or bet" : `Your turn: ${fmt(v.options?.toCall || 0)} to call`, 3); haptic(); }
+    if (me == null || v.phase === "waiting" || v.phase === "showdown" || v.hand !== dealtHand) prefold = false;
+    if (prefold && me != null && v.toAct === me) { prefold = false; act("fold"); }
+    if (me != null && v.seats[me]?.out && !(old?.seats[me]?.out)) say("You're sitting out. Look at your left wrist and poke I'm Back", 5);
+    prevView = v;
+  }
+  const inHandAtShow = v => { const s = v.seats[me]; return s && s.inHand && !s.folded; };
+  async function act(action, amount = 0) {
+    if (sending) return false; sending = true;
+    try { await ctx.call("/poker/act", { action, amount }); ctx.sfx(action === "fold" ? "card" : action === "check" ? "chip" : "chips", 3); return true; }
+    catch (e) { say(e.message, 3); return false; } finally { sending = false; setTimeout(poll0, 50); }
+  }
+  let poll0 = () => {};
+  function haptic() { for (const H of hands) H.src?.gamepad?.hapticActuators?.[0]?.pulse?.(0.4, 60); }
+
+  // ============================================================================
+  // GRABBING AND LETTING GO
+  // ============================================================================
+  function onPinch(H, by) {
+    if (mode !== "play") return;   // (placing and sitting down use pokes and pinches of their own)
+    if (H.holding) return;
+    const lp = toTable(H.pinchPt), mine = me != null ? seatCards(me) : [];
+    // the pamphlet
+    if (myPamphlet.visible && myPamphlet.position.distanceTo(lp) < 0.1) { H.holding = { type: "pamphlet", by, offset: handTableFrame(H).invert().multiply(myPamphlet.matrix.clone()) }; myPamphlet.userData.target = 1; return; }
+    // your cards and your chip stacks: whichever is closest to your pinch
+    let cardHit = null, cardD = 1, towerHit = null, towerD = 1;
+    if (inHand()) for (const c of mine) {
+      if (!c.visible || c.userData.mucked || c.userData.fly) continue;
+      const d = cardDist(c, lp); if (d < (c.userData.held ? 0.05 : 0.03) && d < cardD) { cardD = d; cardHit = c; }
+    }
+    if (me != null) for (const tw of towerSpots) {
+      const d = Math.max(0, V().copy(tw.p).setY(0).distanceTo(lp.clone().setY(0)) - CHIP_R);
+      if (d < 0.018 && lp.y < tw.top + 0.025 && d < towerD) { towerD = d; towerHit = tw; }
+    }
+    if (cardHit && (!towerHit || cardD <= towerD)) {
+      let take = [cardHit];
+      // the two cards lying on top of each other: pinch where they overlap and you pick both up, fanned
+      const otherCard = mine.find(c => c !== cardHit);
+      if (!cardHit.userData.held && otherCard && !otherCard.userData.held && !otherCard.userData.fly && !otherCard.userData.mucked && cardDist(otherCard, lp) < 0.012) take = [cardHit, otherCard];
+      for (const c of take) if (c.userData.held && c.userData.held !== H) dropFrom(c.userData.held, c);
+      grabCards(H, take, by);
+      ctx.sfx("card"); return;
+    }
+    // the chips you've put out but not bet yet: pick them back up
+    if (pending > 0 && V().copy(seatSpot(me, "bet")).setY(0).distanceTo(lp.clone().setY(0)) < 0.07 && lp.y < 0.06) {
+      H.holding = { type: "chips", by, amount: pending, k: breakdown(pending)[0][0], n: Math.min(12, breakdown(pending).reduce((a, b) => a + b[1], 0)) }; pending = 0; ctx.sfx("chip"); return;
+    }
+    // your chip stacks: pinch lower to take more, or grab the whole stack with your fist
+    if (towerHit) {
+      const tw = towerHit, n = by === "grip" ? tw.real : clamp(Math.ceil((tw.top - Math.max(0, lp.y - 0.004)) / CHIP_T), 1, tw.real);
+      const amount = Math.min(n * chipValue(tw.k), myBehind());
+      if (amount <= 0) return;
+      H.holding = { type: "chips", by, amount, k: tw.k, n: Math.min(n, 12) };
+      ctx.sfx("chip"); return;
+    }
+  }
+  const cardDist = (c, lp) => { const d = lp.clone().sub(c.position).applyQuaternion(c.quaternion.clone().invert()); return Math.hypot(Math.max(0, Math.abs(d.x) - CARD_W / 2), Math.max(0, Math.abs(d.z) - CARD_H / 2), Math.abs(d.y)); };
+  // holding cards: one card where you pinched it; two cards fanned, like a real hand of cards
+  function grabCards(H, cards, by) {
+    const hf = handTableFrame(H), inv = hf.clone().invert();
+    const prev = H.holding?.type === "cards" ? H.holding.cards : [];
+    const all = [...new Set([...prev, ...cards])];
+    let offsets;
+    if (all.length === 1) offsets = [inv.clone().multiply(cards[0].matrix.clone())];
+    else {
+      // a fan: both cards share a corner at your fingers, spread 16 degrees apart, faces toward your palm
+      const base = prev.length ? H.holding.offsets[0].clone() : inv.clone().multiply(cards[0].matrix.clone());
+      const bp = V(), bq = Q(); base.decompose(bp, bq, V());
+      offsets = all.map((c, n) => new THREE.Matrix4().compose(bp.clone().add(new THREE.Vector3((n - .5) * 0.012, n * 0.0008, 0).applyQuaternion(bq)), bq.clone().multiply(yawQ((n - .5) * 0.28)), ONE));
+    }
+    all.forEach(c => { c.userData.held = H; c.userData.fly = null; c.userData.slide = 0; });
+    H.holding = { type: "cards", by, cards: all, offsets, from: all[0].position.clone(), armed: false };
+  }
+  function dropFrom(H, card) {
+    if (H.holding?.type !== "cards") return;
+    const i = H.holding.cards.indexOf(card); if (i < 0) return;
+    H.holding.cards.splice(i, 1); H.holding.offsets.splice(i, 1);
+    if (!H.holding.cards.length) H.holding = null;
+  }
+  const myBehind = () => { const s = mySeat(); return s ? Math.max(0, s.stack - pending - hands.reduce((a, H) => a + (H.holding?.type === "chips" ? H.holding.amount : 0), 0)) : 0; };
+  function release(H, lost = false) {
+    const hd = H.holding; if (!hd) return; H.holding = null;
+    if (hd.type === "pamphlet") {
+      myPamphlet.userData.target = 0;
+      const p = myPamphlet.position;
+      if (lost || !onFelt(p) || p.y > 0.25) { const s = seatSpot(me ?? 0, "pamphlet"); flyObj(myPamphlet, s.setY(0.002), yawQ(seatFrames[me ?? 0].rotation.y + Math.PI + 0.25)); }
+      else flyObj(myPamphlet, p.clone().setY(0.002), yawQ(new THREE.Euler().setFromQuaternion(myPamphlet.quaternion, "YXZ").y));
+      return;
+    }
+    if (hd.type === "cards") {
+      const c0 = hd.cards[0], p = c0.position.clone(), v = H.vel.clone().applyQuaternion(table.getWorldQuaternion(Q()).invert());
+      const toMiddle = V().sub(p).setY(0);
+      // a toss: let go in the air (not setting them down), moving quickly toward the middle; or dropped onto the muck
+      const flat = v.clone().setY(0);
+      const tossed = !lost && p.y > 0.05 && flat.length() > 0.9 && flat.normalize().dot(toMiddle.normalize()) > 0.7;
+      const inMuck = !lost && Math.hypot(p.x, p.z + 0.17) < 0.12 && p.y < 0.2;
+      hd.cards.forEach(c => { c.userData.held = null; });
+      if ((tossed || inMuck) && inHand()) {   // FOLD
+        hd.cards.forEach((c, k) => flyCard(c, { p: new THREE.Vector3(k * 0.02, CARD_T + 0.002, -0.17), q: yawQ(Math.random() * 6) }, { dur: 0.4, arc: 0.04 }));
+        const other2 = seatCards(me).find(c => !hd.cards.includes(c));
+        if (other2) { other2.userData.held && dropFrom(other2.userData.held, other2); other2.userData.held = null; flyCard(other2, { p: new THREE.Vector3(0.015, CARD_T + 0.003, -0.16), q: yawQ(2) }, { dur: 0.5, arc: 0.06 }); }
+        seatCards(me).forEach(c => { c.userData.mucked = true; c.userData.onLand = () => setTimeout(() => { if (c.userData.mucked) c.visible = false; }, 1200); });
+        if (myTurn()) act("fold"); else { prefold = true; say("You'll fold when it's your turn", 2.5); }
+        return;
+      }
+      hd.cards.forEach((c, k) => {
+        const lp = c.position.clone();
+        const faceUp = V(0, 1, 0).applyQuaternion(c.quaternion).y < -0.2;   // (its face was showing toward the ceiling)
+        const yaw = new THREE.Euler().setFromQuaternion(c.quaternion, "YXZ").y;
+        if (!lost && onFelt(lp) && lp.y < 0.3) flyCard(c, { p: lp.setY(CARD_T / 2 + k * 0.0008), q: faceUp ? yawQ(yaw).multiply(FLAT_UP) : yawQ(yaw) }, { dur: 0.22 + lp.y * 0.6, arc: 0.0 });
+        else flyCard(c, slotPose(me, seatCards(me).indexOf(c)), { dur: 0.45, arc: 0.05 });
+      });
+      ctx.sfx("card");
+      return;
+    }
+    if (hd.type === "chips") {
+      const p = toTable(H.frame.elements ? V().setFromMatrixPosition(H.frame) : H.pinchPt);
+      const bet = seatSpot(me, "bet");
+      if (!lost && Math.hypot(p.x - bet.x, p.z - bet.z) < 0.12 && p.y < 0.3) {
+        if (!myTurn() && view?.phase !== "waiting") { say("Wait for your turn to bet", 2); ctx.sfx("chip"); return; }
+        pending += hd.amount; pendingSince = now(); ctx.sfx("chips", 3); haptic();
+      } else ctx.sfx("chip");
+    }
+  }
+  const onFelt = p => (p.x / (A - 0.04)) ** 2 + (p.z / (B - 0.04)) ** 2 < 1;
+  const flyingObjs = [];
+  function flyObj(o, p, q, dur = 0.35) { flyingObjs.push({ o, fromP: o.position.clone(), fromQ: o.quaternion.clone(), toP: p.clone(), toQ: q.clone(), t0: now(), dur }); }
+
+  // the chips you put past your line: they're bet once your hand is away for a moment
+  function stepPending(t) {
+    if (!(pending > 0) || me == null) { awaySince = 0; return null; }
+    const o = view?.options, s = mySeat();
+    if (!myTurn() || !o || !s) return { text: "Wait for your turn", ok: false };
+    const bet = seatSpot(me, "bet"), near = hands.some(H => H.tracked && Math.hypot(toTable(H.pinchPt).x - bet.x, toTable(H.pinchPt).z - bet.z) < 0.13);
+    const all = pending >= s.stack - BB * 0.999, to = s.bet + pending;   // (all your chips: the last half big blind goes in too)
+    let what, ok = true, action, amount = 0;
+    if (all) { what = "All In"; action = "allin"; }
+    else if (pending < o.toCall) { what = `${fmt(o.toCall)} to call: add ${fmt(o.toCall - pending)}`; ok = false; }
+    else if (o.toCall > 0 && to < o.minTo) { what = `Call ${fmt(o.toCall)}`; action = "call"; }
+    else if (o.toCall === 0 && pending < o.minTo - s.bet) { what = `Bet at least ${fmt(o.minTo - s.bet)}`; ok = false; }
+    else if (!o.canRaise) { what = `Call ${fmt(o.toCall)}`; action = "call"; }
+    else { what = o.betting ? `Bet ${fmt(to)}` : `Raise to ${fmt(to)}`; action = "raise"; amount = to; }
+    if (!ok || near) { awaySince = 0; return { text: what + (ok ? "\nTake your hand away to bet" : ""), ok, k: 0 }; }
+    if (!awaySince) awaySince = t;
+    const k = (t - awaySince) / 0.9;
+    if (k >= 1) { const put = pending; pending = 0; awaySince = 0; act(action, amount).then(okk => { if (!okk) pending = put; }); return null; }
+    return { text: what, ok, k };
+  }
+  // CHECK: tap the table twice in front of you
+  function stepTaps(t) {
+    if (me == null || mode !== "play") return;
+    for (const H of hands) {
+      if (!H.tracked || H.holding || H.pinch) { H.tipPrevY = 1; continue; }
+      const lp = toTable(H.tip), area = seatSpot(me, "cards");
+      const inArea = Math.hypot(lp.x - area.x, lp.z - area.z) < 0.28;
+      const down = lp.y < 0.014 && H.tipPrevY >= 0.014;
+      H.tipPrevY = lp.y;
+      if (!down || !inArea) continue;
+      H.taps = H.taps.filter(x => t - x < 0.8); H.taps.push(t);
+      ctx.sfx("chip");
+      if (H.taps.length >= 2) {
+        H.taps = [];
+        const o = myTurn() && view.options;
+        if (pending > 0) continue;
+        if (o && o.canCheck) { act("check"); say("Check", 1.2); }
+        else if (o) say(`You can't check: ${fmt(o.toCall)} to call. Bet, call or fold`, 2.5);
+        else say("Wait for your turn", 1.5);
+      }
+    }
+  }
+
+  // ============================================================================
+  // BUTTONS YOU POKE (with your index fingertip)
+  // ============================================================================
+  const buttons = [];
+  function button(text, onPress, { w = 0.16, h = 0.05, color = "#7b3fe4", parent = scene } = {}) {
+    const tex = canvasTex(Math.round(w * 2000), Math.round(h * 2000), () => {});
+    const paint = (txt, hover, disabled) => { const { g, w: cw, h: ch } = tex.userData, c = { width: cw, height: ch }; g.clearRect(0, 0, c.width, c.height); g.fillStyle = disabled ? "#4a4458" : hover ? "#a98bff" : color; rr(g, 4, 4, c.width - 8, c.height - 8, c.height / 2.4); g.fill(); g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 4; g.stroke(); g.fillStyle = "#fff"; g.font = `800 ${c.height * .42}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, c.width / 2, c.height / 2 + 2, c.width - 30); tex.needsUpdate = true; };
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012), [0, 1, 2, 3].map(() => new THREE.MeshStandardMaterial({ color: 0x2a2140 })).concat([new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), new THREE.MeshStandardMaterial({ color: 0x2a2140 })]));
+    m.userData = { button: true, w, h, onPress, text, paint, pressedAt: 0, disabled: false };
+    paint(text); parent.add(m); buttons.push(m);
+    m.setText = t => { if (m.userData.text !== t) { m.userData.text = t; paint(t, false, m.userData.disabled); } };
+    m.setDisabled = d => { if (m.userData.disabled !== d) { m.userData.disabled = d; paint(m.userData.text, false, d); } };
+    return m;
+  }
+  function stepButtons(t) {
+    for (const b of buttons) {
+      if (!b.visible || !visibleUp(b)) { b.userData.wasIn = false; continue; }
+      const inv = b.matrixWorld.clone().invert(); let hit = false;
+      for (const H of hands) {
+        if (!H.tracked || (b.parent === menu && H.side === "left")) continue;
+        const p = H.tip.clone().applyMatrix4(inv);
+        if (Math.abs(p.x) < b.userData.w / 2 && Math.abs(p.y) < b.userData.h / 2 && p.z < 0.012 && p.z > -0.03) hit = true;
+      }
+      if (hit && !b.userData.wasIn && t - b.userData.pressedAt > 0.5 && !b.userData.disabled) {
+        b.userData.pressedAt = t; b.position.z -= 0.006; setTimeout(() => { b.position.z += 0.006; }, 120);
+        ctx.sfx("chip"); haptic(); b.userData.onPress();
+      }
+      b.userData.wasIn = hit;
+    }
+  }
+  const visibleUp = o => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+
+  // a message in front of you that follows your gaze lazily
+  const hud = label(" ", { size: 0.032 }); hud.userData.billboard = true; hud.visible = false; scene.add(hud);
+  function say(text, secs = 2.5, big = false) { message = text; messageUntil = now() + secs; setLabel(hud, text, { size: big ? 0.04 : 0.032 }); hud.visible = true; }
+
+  // ============================================================================
+  // 1. PLACING THE TABLE
+  // ============================================================================
+  const reticle = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd34a, transparent: true, opacity: .9 }));
+  reticle.visible = false; scene.add(reticle);
+  let placePose = null, placeSurface = false, placeYaw = 0, pinchHeld = false;
+  const aimRay = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V()]), new THREE.LineBasicMaterial({ color: 0xffd34a, transparent: true, opacity: .8 }));
+  aimRay.visible = false; scene.add(aimRay);
+  // while you're choosing a spot, the table is see-through
+  function ghost(on) {
+    table.traverse(o => {
+      if (!o.material || o.userData.billboard) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m || m === occluder) continue;
+        if (m.userData.op == null) m.userData.op = [m.transparent, m.opacity, m.depthWrite];
+        m.transparent = on || m.userData.op[0]; m.opacity = on ? 0.45 : m.userData.op[1]; m.depthWrite = on ? false : m.userData.op[2]; m.needsUpdate = true;
+      }
+    });
+  }
+  function stepPlacing(frame) {
+    const head = camera.getWorldPosition(V()), fwd = camera.getWorldDirection(V()).setY(0).normalize();
+    let p = null, surface = false, from = null;
+    // aim with your hand (a ray from your palm) at the floor or a table in your room
+    for (const H of [...hands].sort((a, b) => (b.side === "right") - (a.side === "right"))) {
+      if (!H.hit || !H.tracked) continue;
+      const hits = frame.getHitTestResults(H.hit);
+      if (hits.length) { const pose = hits[0].getPose(refSpace); if (pose) { p = new THREE.Vector3().copy(pose.transform.position); from = J(H, "wrist").getWorldPosition(V()); break; } }
+    }
+    // or where you're looking
+    if (!p && hitSource) {
+      const hits = frame.getHitTestResults(hitSource);
+      if (hits.length) { const pose = hits[0].getPose(refSpace); if (pose) { p = new THREE.Vector3().copy(pose.transform.position); } }
+    }
+    aimRay.visible = !!from;
+    if (from) { aimRay.geometry.setFromPoints([from, p]); }
+    if (!p) p = head.clone().addScaledVector(fwd, 1.1).setY(0);
+    // a real table or desk (above knee height): the felt goes on it. The floor: the table stands on legs
+    surface = p.y > 0.45 && p.y < 1.2;
+    const y = surface ? p.y + 0.004 : FLOOR_H;
+    // keep the table in front of you, with its nearest seat (yours, if you have one) toward you
+    const toHead = V().subVectors(head, p).setY(0);
+    const center = p.clone(); center.y = y;
+    if (toHead.length() < B + 0.35) center.addScaledVector(toHead.clone().normalize(), -(B + 0.35 - toHead.length()));
+    placeYaw = Math.atan2(head.x - center.x, head.z - center.z) - seatFrames[me ?? 0].rotation.y;
+    placePose = center; placeSurface = surface;
+    reticle.visible = true; reticle.position.copy(p).setY(p.y + 0.002);
+    table.visible = true; table.position.copy(center); table.quaternion.copy(yawQ(placeYaw)); base.visible = !surface;
+    if (!ghostOn) { ghost(true); ghostOn = true; }
+    say(surface ? "Pinch to put the table on this surface" : "Point at the floor where you want the table, then pinch", 0.3);
+    // pinch to set it down (also: the spot has to be in your space: not too far away)
+    if (V().subVectors(center, head).setY(0).length() > 4) { say("That's too far away: pick a spot closer to you", 0.3); pinchHeld = hands.some(H => H.tracked && H.pinch); return; }
+    const pinching = hands.some(H => H.tracked && H.pinch);
+    if (pinching && !pinchHeld) placeTable();
+    pinchHeld = pinching;
+  }
+  let ghostOn = false;
+  function placeTable() {
+    reticle.visible = false; aimRay.visible = false; ghost(false); ghostOn = false; ctx.sfx("chips", 4); haptic();
+    mode = me == null ? "seat" : "play";
+    if (mode === "seat") say("Poke Sit Here at an open seat", 4);
+    else say("Welcome back to the table", 2.5);
+  }
+
+  // ============================================================================
+  // 2. SITTING DOWN AND BUYING IN
+  // ============================================================================
+  const seatUI = Array.from({ length: SEATS }, (_, i) => {
+    const g = new THREE.Group(); seatFrames[i].add(g); g.position.set(0, 0.16, 0.06);
+    const b = button("Sit Here", () => openBuy(i), { w: 0.15, h: 0.05, parent: g });
+    const tag = label("", { size: 0.032 }); tag.position.y = 0.06; g.add(tag);
+    const pad = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.115, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd34a, transparent: true, opacity: .6 }));
+    pad.position.set(0, -0.155, -0.17); g.add(pad);
+    return { g, b, tag, pad };
+  });
+  // the buy-in panel
+  const buy = new THREE.Group(); buy.visible = false; scene.add(buy);
+  const buyBg = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.3), new THREE.MeshBasicMaterial({ color: 0x150f24, transparent: true, opacity: .92 })); buy.add(buyBg);
+  const buyTitle = label("Buy In", { size: 0.032, bg: null, billboard: false }); buyTitle.position.set(0, 0.11, 0.002); buy.add(buyTitle);
+  const buyAmt = label("", { size: 0.05, bg: null, color: "#ffd34a", billboard: false }); buyAmt.position.set(0, 0.055, 0.002); buy.add(buyAmt);
+  const buyNote = label("", { size: 0.018, bg: null, color: "#cfc6e6", billboard: false, bold: 500 }); buyNote.position.set(0, 0.012, 0.002); buy.add(buyNote);
+  let buySeat = null, buyAmount = 0;
+  const presets = [["Min", () => view.minBuy], ["100 BB", () => 100 * view.bb], ["¼ Dust", () => Math.floor(ctx.dust() / 4)], ["½ Dust", () => Math.floor(ctx.dust() / 2)], ["All Dust", () => Math.floor(ctx.dust())]];
+  presets.forEach(([t, f], i) => { const b = button(t, () => { buyAmount = clamp(Math.floor(f()), view.minBuy, Math.min(view.maxBuy, Math.floor(ctx.dust()))); drawBuy(); }, { w: 0.088, h: 0.036, color: "#3a2d63", parent: buy }); b.position.set(-0.196 + i * 0.098, -0.04, 0.006); });
+  const buyCancel = button("Cancel", () => { buy.visible = false; buySeat = null; }, { w: 0.14, h: 0.045, color: "#4a4458", parent: buy }); buyCancel.position.set(-0.1, -0.105, 0.006);
+  const buyGo = button("Sit Down", () => join(), { w: 0.18, h: 0.045, parent: buy }); buyGo.position.set(0.09, -0.105, 0.006);
+  function drawBuy() {
+    const most = Math.min(view.maxBuy, Math.floor(ctx.dust()));
+    setLabel(buyTitle, `Buy In at ${view.name}`, { size: 0.032, bg: null, billboard: false });
+    setLabel(buyAmt, most < view.minBuy ? "Not Enough David Dust" : `${fmt(buyAmount)} David Dust`, { size: most < view.minBuy ? 0.032 : 0.05, bg: null, color: "#ffd34a", billboard: false });
+    setLabel(buyNote, `You have ${fmt(Math.floor(ctx.dust()))}. Blinds ${fmt(view.sb)} / ${fmt(view.bb)}. What you have left comes back when you stand up.`, { size: 0.016, bg: null, color: "#cfc6e6", billboard: false, bold: 500, maxW: 3600 });
+    buyGo.setDisabled(most < view.minBuy);
+  }
+  function openBuy(i) {
+    if (!view || view.seats[i]) return;
+    buySeat = i; buyAmount = clamp(100 * view.bb, view.minBuy, Math.max(view.minBuy, Math.min(view.maxBuy, Math.floor(ctx.dust()))));
+    const head = camera.getWorldPosition(V()), fwd = camera.getWorldDirection(V());
+    buy.position.copy(head).addScaledVector(fwd, 0.55).add(new THREE.Vector3(0, -0.12, 0));
+    buy.lookAt(head.x, buy.position.y, head.z);
+    buy.visible = true; drawBuy();
+  }
+  async function join() {
+    if (sending || buySeat == null) return;
+    const amount = Math.floor(buyAmount);
+    if (!ctx.take(amount)) return say("You don't have that much David Dust", 2.5);
+    sending = true;
+    try {
+      await ctx.call("/poker/join", { table: ctx.tableId, seat: buySeat, buyin: amount, ar: true });
+      buy.visible = false; const seat = buySeat; buySeat = null;
+      say(`You sat down with ${fmt(amount)} David Dust`, 3); ctx.sfx("chips", 6); haptic();
+      // the table turns so your seat is right in front of you
+      turnTableTo(seat);
+      mode = "play";
+    } catch (e) { ctx.give(amount); say(e.message, 3); }
+    sending = false; setTimeout(poll0, 30);
+  }
+  let turn = null;
+  function turnTableTo(seat) {
+    const head = camera.getWorldPosition(V());
+    const want = Math.atan2(head.x - table.position.x, head.z - table.position.z) - seatFrames[seat].rotation.y;
+    let from = new THREE.Euler().setFromQuaternion(table.quaternion, "YXZ").y, d = ((want - from) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    turn = { from, d, t0: now(), dur: 1.4 };
+  }
+
+  // ============================================================================
+  // THE WRIST MENU: look at your left wrist
+  // ============================================================================
+  const menu = new THREE.Group(); menu.visible = false; scene.add(menu);
+  const mSit = button("Sit Out", () => { const s = mySeat(); act(s?.out ? "back" : "sitout"); }, { w: 0.12, h: 0.034, color: "#3a2d63", parent: menu }); mSit.position.set(0, 0.11, 0);
+  const mMove = button("Move Table", () => { mode = "place"; pinchHeld = true; menu.visible = false; }, { w: 0.12, h: 0.034, color: "#3a2d63", parent: menu }); mMove.position.set(0, 0.07, 0);
+  const mLeave = button("Leave Table", () => leaveTable(), { w: 0.12, h: 0.034, color: "#a33a3a", parent: menu }); mLeave.position.set(0, 0.03, 0);
+  const mExit = button("Exit AR", () => end(), { w: 0.12, h: 0.034, color: "#4a4458", parent: menu }); mExit.position.set(0, -0.01, 0);
+  // cards and chips go behind your real hands; switch it off if your hands ever look wrong
+  const mOcc = button("Hand Hiding: On", () => { occlusion = !occlusion; try { localStorage.setItem("dawn-ar-occlusion", occlusion ? "on" : "off"); } catch { /* private */ } }, { w: 0.12, h: 0.028, color: "#3a2d63", parent: menu }); mOcc.position.set(0, -0.045, 0);
+  let menuShown = 0, dtNow = 0.016;
+  function stepMenu(t) {
+    const L = hands.find(H => H.side === "left" && H.tracked);
+    let show = false;
+    if (L && !L.holding) {
+      // you're looking at your wrist: the inside of your wrist is turned toward you, and it's near the middle of your view
+      const wrist = J(L, "wrist").getWorldPosition(V()), head = camera.getWorldPosition(V()), toWrist = V().subVectors(wrist, head);
+      const looking = camera.getWorldDirection(V()).angleTo(toWrist) < (menuShown > 0.5 ? 0.6 : 0.42);
+      show = looking && L.palmN.dot(toWrist.clone().negate().normalize()) > (menuShown > 0.5 ? 0.45 : 0.6) && toWrist.length() < 0.7;
+      if (show) { menu.position.copy(wrist).addScaledVector(L.palmN, 0.035).add(new THREE.Vector3(0, 0.075, 0)); menu.lookAt(head); }
+    }
+    menuShown = show ? Math.min(1, menuShown + dtNow * 6) : Math.max(0, menuShown - dtNow * 6);   // (about a sixth of a second, at any frame rate)
+    menu.visible = menuShown > 0.5 && mode !== "seat";
+    mSit.setText(mySeat()?.out ? "I'm Back" : "Sit Out"); mSit.visible = me != null; mLeave.visible = me != null; mOcc.setText(occlusion ? "Hand Hiding: On" : "Hand Hiding: Off");
+  }
+  async function leaveTable() {
+    if (me == null) return;
+    const seat = me;   // (remembered: once you've left, you have no seat)
+    hands.forEach(H => { H.holding = null; }); pending = 0; prefold = false;
+    seatCards(seat).forEach(c => { c.visible = false; c.userData.held = null; c.userData.fly = null; });
+    await ctx.leave(); say("You left the table. Your chips go back to your David Dust", 3);
+    mode = "seat"; myPamphlet.userData.placed = false;
+  }
+
+  // ============================================================================
+  // SHARING YOU WITH THE TABLE: your head, hands, held cards and chips, 10 times a second
+  // ============================================================================
+  const pk = (v, s = 1000) => [Math.round(v.x * s), Math.round(v.y * s), Math.round(v.z * s)];
+  const pq = q => [Math.round(q.x * 1e4), Math.round(q.y * 1e4), Math.round(q.z * 1e4), Math.round(q.w * 1e4)];
+  let poseBusy = false, lastPose = 0;
+  async function sendPose(t) {
+    if (poseBusy || me == null || t - lastPose < 0.1 || mode === "place") return;
+    lastPose = t; poseBusy = true;
+    const tq = table.getWorldQuaternion(Q()).invert();
+    const head = toTable(camera.getWorldPosition(V())), hq = tq.clone().multiply(camera.getWorldQuaternion(Q()));
+    const mh = ctx.myHand?.() || {};
+    const pose = { h: [...pk(head), ...pq(hq)], d: String(ctx.myDawn?.() || "").slice(0, 80), hk: [String(mh.model || "hand-none").slice(0, 24), String(mh.acc || "handacc-none").slice(0, 24)] };
+    for (const H of hands) {
+      if (!H.tracked) continue;
+      pose[H.side === "left" ? "l" : "r"] = JOINTS.flatMap(n => pk(toTable(J(H, n).getWorldPosition(V()))));
+    }
+    const mine = seatCards(me);
+    const c = mine.map(card => card.userData.held || (card.visible && !card.userData.mucked && card.position.distanceTo(slotPose(me, mine.indexOf(card)).p) > 0.01) ? [...pk(card.position), ...pq(card.quaternion)] : null);
+    if (c.some(Boolean)) pose.c = c;
+    const hc = hands.filter(H => H.holding?.type === "chips").map(H => [...pk(toTable(V().setFromMatrixPosition(H.frame))), H.holding.n, H.holding.k]);
+    if (hc.length) pose.hc = hc;
+    try {
+      const d = await ctx.call("/poker/pose", { pose });
+      const tt = now(), seen = new Set();
+      for (const o of d.others || []) {
+        seen.add(o.seat);
+        let a = remotes.get(o.seat);
+        if (!a || a.name !== o.name) { if (a) dropAvatar(a); a = makeAvatar(o.seat, o.name); remotes.set(o.seat, a); }
+        const last = a.samples[a.samples.length - 1], js = JSON.stringify(o.pose);
+        // (kept in time order, so a late update never pulls them backward)
+        if (!last || last.js !== js) { a.samples.push({ t: Math.max(tt - (o.age || 0), last ? last.t + 0.02 : 0), p: o.pose, js }); if (a.samples.length > 8) a.samples.shift(); }
+      }
+      for (const [s, a] of remotes) if (!seen.has(s)) { dropAvatar(a); remotes.delete(s); }
+    } catch { /* try again next time */ }
+    poseBusy = false;
+  }
+
+  // ============================================================================
+  // EVERY FRAME
+  // ============================================================================
+  const turnRing = new THREE.Mesh(new THREE.RingGeometry(0.135, 0.15, 64, 1, 0, Math.PI * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd34a, transparent: true, opacity: .85, depthWrite: false })); turnRing.visible = false; table.add(turnRing);
+  let ringK = -1;
+  const betLabel = label(" ", { size: 0.026 }); betLabel.visible = false; table.add(betLabel);
+  const commitRing = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.097, 48, 1, 0, 0.01).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7dffa8, depthWrite: false, transparent: true })); commitRing.visible = false; table.add(commitRing);
+  const seatTags = Array.from({ length: SEATS }, (_, i) => { const l = label(" ", { size: 0.028 }); l.visible = false; table.add(l); return l; });
+  let lastT = now();
+  let frames = 0;
+  renderer.setAnimationLoop((time, frame) => {
+    frames++;
+    if (stopped) return;
+    const t = now(), realDt = t - lastT, dt = Math.min(0.05, realDt); lastT = t; dtNow = Math.min(0.25, realDt);
+    refSpace = renderer.xr.getReferenceSpace();
+    if (renderer.xr.isPresenting && renderer.xr.updateCamera) renderer.xr.updateCamera(camera);
+    table.updateMatrixWorld(true);
+    hands.forEach(H => readHand(H, dt));
+    if (mode === "place" && frame) stepPlacing(frame);
+    if (turn) { const k = ease((t - turn.t0) / turn.dur); table.quaternion.copy(yawQ(turn.from + turn.d * k)); if (k >= 1) turn = null; }
+    // seats: open ones offer "Sit Here" while you're choosing; taken ones show who's there
+    seatUI.forEach((u, i) => {
+      const s = view?.seats[i];
+      u.g.visible = mode === "seat" && !!view;
+      u.b.visible = !s; u.pad.visible = !s;
+      setLabel(u.tag, s ? s.name : "Open Seat", { size: 0.032 });
+      u.tag.position.y = s ? 0.02 : 0.06;
+      // the "Sit Here" button turns to face you, wherever you're standing
+      if (u.g.visible) { const head = u.g.parent.worldToLocal(camera.getWorldPosition(V())); u.g.rotation.y = Math.atan2(head.x - u.g.position.x, head.z - u.g.position.z); }
+    });
+    // held things follow your hands
+    for (const H of hands) {
+      const hd = H.holding; if (!hd || !H.tracked) continue;
+      const hf = handTableFrame(H);
+      if (hd.type === "cards") {
+        // looking through the fan: your other index finger slides the card under it up (only that one)
+        const O = other(H); let under = null, best = 1;
+        if (hd.cards.length > 1 && O.tracked && !O.holding) hd.cards.forEach(c => {
+          const tipL = c.worldToLocal(O.tip.clone());
+          if (Math.abs(tipL.x) < CARD_W / 2 && Math.abs(tipL.y) < 0.02 && tipL.z > -CARD_H / 2 && tipL.z < CARD_H / 2 + 0.03 && Math.abs(tipL.x) < best) { best = Math.abs(tipL.x); under = c; }
+        });
+        hd.cards.forEach((c, n) => {
+          const m = hf.clone().multiply(hd.offsets[n]); m.decompose(c.position, c.quaternion, V());
+          if (hd.cards.length > 1) {
+            let slide = c.userData.slide || 0;
+            if (c === under) { const tipL = c.worldToLocal(O.tip.clone()); slide = clamp(CARD_H / 2 + 0.02 - tipL.z, 0, 0.035); }
+            else if (!O.tracked || O.holding) slide = Math.max(0, slide - 0.004);   // (it slides back when you let go of it)
+            c.userData.slide = slide; c.position.add(new THREE.Vector3(0, 0, -slide).applyQuaternion(c.quaternion));
+          }
+        });
+        // bring a held card to your other card (on the table or in your other hand): they gather into this hand
+        if (hd.cards.length === 1 && inHand()) {
+          const c = hd.cards[0], o2 = seatCards(me).find(x => x !== c);
+          if (!hd.armed && c.position.distanceTo(hd.from) > 0.06) hd.armed = true;   // (you've moved it away from where it was)
+          if (!hd.armed) continue;
+          if (o2 && !o2.userData.fly && !o2.userData.mucked && Math.hypot(o2.position.x - c.position.x, o2.position.z - c.position.z) < 0.05 && Math.abs(o2.position.y - c.position.y) < 0.035) { if (o2.userData.held) dropFrom(o2.userData.held, o2); grabCards(H, [o2], hd.by); ctx.sfx("card"); haptic(); }
+        }
+      } else if (hd.type === "pamphlet") hf.clone().multiply(hd.offset).decompose(myPamphlet.position, myPamphlet.quaternion, V());
+    }
+    // cards
+    const allCards = [...boardCards, ...SEAT_CARDS.flat().filter(Boolean)];
+    for (const c of allCards) if (!c.userData.held) stepFly(c, t);
+    for (let i = flyingObjs.length - 1; i >= 0; i--) { const f = flyingObjs[i], k = ease((t - f.t0) / f.dur); f.o.position.lerpVectors(f.fromP, f.toP, k); f.o.quaternion.slerpQuaternions(f.fromQ, f.toQ, k); if (k >= 1) flyingObjs.splice(i, 1); }
+    // other players' held cards take the place of the ones on their table spot
+    for (const [s, a] of remotes) {
+      stepAvatar(a, t);
+      const sc = SEAT_CARDS[s][0] ? SEAT_CARDS[s] : null;
+      a.cards.forEach((c, k) => { if (!a.held[k] || !sc || sc[k].userData.mucked || !view?.seats[s]?.inHand) c.visible = false; });
+      if (sc) sc.forEach((c, k) => { if (!c.userData.fly && !c.userData.mucked && view?.seats[s]?.inHand && view.phase !== "showdown") c.visible = !a.held[k]; });
+    }
+    // pamphlets: yours can be picked up; the others lie at their seats
+    stepPamphlet(myPamphlet, dt);
+    myPamphlet.visible = me != null && mode === "play";
+    if (myPamphlet.visible && !myPamphlet.userData.placed) { myPamphlet.userData.placed = true; myPamphlet.position.copy(seatSpot(me, "pamphlet")).setY(0.002); myPamphlet.quaternion.copy(yawQ(seatFrames[me].rotation.y + Math.PI + 0.25)); }
+    if (me == null) myPamphlet.userData.placed = false;
+    otherPamphlets.forEach((p, i) => { p.visible = i !== me && !!view?.seats[i] && mode !== "place"; stepPamphlet(p, dt); });
+    // chips: stacks, bets, the pot, and chips sliding about
+    towerSpots.length = 0;
+    if (view) {
+      view.seats.forEach((s, i) => {
+        if (!s) { seatTags[i].visible = false; return; }
+        const yaw = seatFrames[i].rotation.y;
+        if (i === me) drawPile(myBehind(), seatSpot(i, "chips"), yaw, { towers: towerSpots, spread: 0.041 });
+        else drawPile(s.stack, seatSpot(i, "chips"), yaw, { towers: [], spread: 0.041 });
+        if (s.bet > 0) drawPile(s.bet, seatSpot(i, "bet"), yaw, { spread: 0.04 });
+        // name and stack over remote seats; what they did last
+        const tag = seatTags[i];
+        tag.visible = i !== me;
+        if (tag.visible) { setLabel(tag, `${s.name} · ${fmt(s.stack)}${s.last ? "\n" + s.last : s.out ? "\nSitting Out" : ""}`, { size: 0.026, bg: view.toAct === i ? "rgba(90,50,10,.9)" : "rgba(14,10,24,.8)" }); tag.position.copy(seatSpot(i, "cards")).setY(0.07); }
+      });
+      if (pending > 0 && me != null) drawPile(pending, seatSpot(me, "bet"), seatFrames[me].rotation.y, { spread: 0.04 });
+      const inBets = view.seats.reduce((a, s) => a + (s ? s.bet : 0), 0), pot = Math.max(0, view.pot - inBets);
+      if (pot > 0) drawPile(pot, new THREE.Vector3(0, 0, -0.08), 0, { spread: 0.045 });
+      setLabel(potLabel, pot > 0 ? `Pot ${fmt(view.pot)}` : view.phase === "waiting" ? "Waiting for players" : " ", { size: 0.032 }); potLabel.visible = pot > 0 || view.phase === "waiting";
+      dealerBtn.visible = view.seats[view.button] != null; if (dealerBtn.visible) dealerBtn.position.copy(seatSpot(view.button, "button")).setY(0.004);
+      // whose turn: a ring of light at their betting line that runs down with their time
+      if (view.toAct != null) {
+        const left = Math.max(0, view.timeLeft - (t - view.at)), k = clamp(left / view.turnTime, 0, 1), kk = Math.round(k * 60) / 60;
+        if (kk !== ringK) { ringK = kk; turnRing.geometry.dispose(); turnRing.geometry = new THREE.RingGeometry(0.135, 0.15, 64, 1, Math.PI / 2, Math.max(0.01, k * Math.PI * 2)).rotateX(-Math.PI / 2); }
+        turnRing.visible = true; turnRing.position.copy(seatSpot(view.toAct, "bet")).setY(0.002); turnRing.material.color.set(k < 0.25 ? 0xff5a4a : view.toAct === me ? 0x7dffa8 : 0xffd34a);
+      } else turnRing.visible = false;
+    }
+    for (const H of hands) if (H.holding?.type === "chips" && H.tracked) { const p = toTable(V().setFromMatrixPosition(H.frame)); for (let j = 0; j < H.holding.n; j++) chipDraw.push([H.holding.k, p.clone().add(new THREE.Vector3(0, -0.012 + j * CHIP_T, 0)), Q()]); }
+    for (let i = flyingChips.length - 1; i >= 0; i--) { const f = flyingChips[i], k = (t - f.t0) / f.dur; if (k < 0) continue; const e = ease(k); const p = V().lerpVectors(f.from, f.to, e); p.y = f.h + Math.sin(Math.PI * clamp(k, 0, 1)) * 0.03; chipDraw.push([f.k, p, Q()]); if (k >= 1) flyingChips.splice(i, 1); }
+    // the bet you're putting out
+    const pend = mode === "play" ? stepPending(t) : null;
+    betLabel.visible = !!pend; commitRing.visible = !!(pend && pend.ok && pend.k > 0);
+    if (pend) { setLabel(betLabel, pend.text, { size: 0.024, bg: pend.ok ? "rgba(10,60,30,.9)" : "rgba(80,20,20,.9)" }); betLabel.position.copy(seatSpot(me, "bet")).setY(0.09); }
+    if (commitRing.visible) { commitRing.geometry.dispose(); commitRing.geometry = new THREE.RingGeometry(0.085, 0.097, 48, 1, Math.PI / 2, Math.max(0.01, pend.k * Math.PI * 2)).rotateX(-Math.PI / 2); commitRing.position.copy(seatSpot(me, "bet")).setY(0.003); }
+    stepTaps(t); stepButtons(t); stepMenu(t);
+    // the message in front of you
+    if (hud.visible) {
+      if (t > messageUntil) hud.visible = false;
+      const head = camera.getWorldPosition(V()), fwd = camera.getWorldDirection(V()), want = head.clone().addScaledVector(fwd, 0.7).add(new THREE.Vector3(0, -0.18, 0));
+      hud.position.lerp(want, hud.userData.placed ? 0.06 : 1); hud.userData.placed = true;
+    }
+    // the light comes from above the table, so cards and chips cast soft shadows on the felt
+    sun.position.copy(table.position).add(new THREE.Vector3(0.3, 1.6, 0.4)); sun.target.position.copy(table.position);
+    flushChips(); billboards();
+    sendPose(t);
+    renderer.render(scene, camera);
+  });
+
+  // ============================================================================
+  // ENDING
+  // ============================================================================
+  function end() { if (!stopped) session.end().catch(() => {}); }
+  session.addEventListener("end", () => {
+    stopped = true; renderer.setAnimationLoop(null);
+    renderer.domElement.remove(); renderer.dispose();
+    ctx.onEnd?.();
+  });
+  poll0 = async () => { try { const v = await ctx.call(`/poker/state?table=${ctx.tableId}`); if (v.version !== view?.version) applyState(view, v); view = v; view.at = now(); } catch { /* the next poll */ } };
+  await poll0(); poll();
+  say("Point your hand where you want the poker table, then pinch", 4);
+  return { end, debug: { said: () => message, frames: () => frames, hands, table, view: () => view, scene, camera, seatCards, myPamphlet, pending: () => pending, mode: () => mode, buttons, towerSpots, seatSpot, remotes, boardCards,
+    btn: text => buttons.filter(b => b.userData.text === text && visibleUp(b)).map(b => { const v = b.getWorldPosition(V()); return [v.x, v.y, v.z]; }) } };
+}

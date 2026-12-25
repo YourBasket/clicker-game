@@ -557,6 +557,9 @@ const GAME = {
       text: "The Dawnverse cracked open! Once you reach the goals in Verse 1, open the Compound D tab and press Move On to Verse 2 to see the event and step into the light.\n\nVerse 2 starts with Dawncraft: your collectors become miners, you dig out Dawern, Glawn and Dawmond, craft gear at the Crafting Table, and take on the Ender Dragdawn.\n\nAlso new: the Dawn Stock Exchange (trade Dawn stocks with David Dust), new badges, new Shop and David Store items with a Featured tab, a new look for chat with your clicking Dawn as your picture, and you can now install Dawn Clicker as an app from Settings." },
     { t: "2026-12-24T16:00:00Z", tag: "Fix", title: "Helpers Now Keep Working While You're Away",
       text: "If you switched tabs, closed the game or your computer went to sleep, your helpers and Dawn Force stopped earning. Now, when you come back, you get everything they earned while you were gone (up to 12 hours), and a popup shows how much.\n\nThe big name on Dawn's card now shows the Dawn you're clicking as, and there's this News tab, where updates and news from the developer show up live." },
+    { t: "2026-12-25T12:00:00Z", tag: "Update", title: "Further Into the Dawnverse",
+      text: "Dawn Poker comes into your room: play at the new AR table on a Meta Quest 3 with your hands, and dress them up with new hand models and accessories. You can also link your computer and your Quest to play the same game on both, and there are new upgrades, shop items and Phase Up changes.",
+      link: "notes/further-into-the-dawnverse.html", linkText: "Read the Update Notes" },
   ],
   badges: [
     { id: "temu",          name: "Temu Takedown",     image: "images/badges/temu.png",          how: "Beat Temu Dawn" },

@@ -40,9 +40,9 @@ function startDawnClicker() {
     backupBest = best(read(SAVES.backup));
   }
   function save() {
-    if (stopped) return;   // another tab has the game now
+    if (stopped) return;   // another tab has the game now (or a game from another device is being put here)
     const raw = JSON.stringify(C.s);
-    keep(SAVES.main, raw);
+    keep(SAVES.main, raw); keep(G.saveKey + "-at", String(Date.now()));
     if (C.s.best >= backupBest) { keep(SAVES.backup, raw); backupBest = C.s.best; }   // never back up a step backwards
   }
 
@@ -2072,12 +2072,17 @@ function startDawnClicker() {
     Music.sfx("slot", 3);
   }
   saveMe();
+  // AR poker and linking devices are being tried out by the developer ("Cade") before everyone gets them
+  const devOnly = () => !!me.name && me.name.trim().toLowerCase() === "cade";
   // Dawn Poker (poker.js): it needs your leaderboard name, the Pi, and your David Dust
   if (typeof DawnPoker !== "undefined") DawnPoker.init({
     token: () => me.token, name: () => me.name, url: LB?.url, fmt, say: t => C.say(t), sfx: (n, a) => Music.sfx(n, a),
     ready: () => lbOn && C.s.dawnos.won, dust: () => C.s.product,
-    take: n => { if (!(n > 0) || C.s.product < n) return false; C.s.product -= n; save(); draw(); return true; },
-    give: n => { if (n > 0) { C.s.product += n; save(); draw(); } },
+    take: n => { if (!(n > 0) || C.s.product < n) return false; C.s.product -= n; save(); draw(); Devices.used(); return true; },
+    give: n => { if (n > 0) { C.s.product += n; save(); draw(); Devices.used(); } },
+    arOK: () => devOnly(),   // (AR poker is only for the developer while it's tried out)
+    dawnPic: () => C.shownDawn()?.image || "",   // (your face at the AR poker table)
+    handLook: () => ({ model: "hand-none", acc: "handacc-none" }),   // (your hands at the AR poker table)
   });
   // the Dawn Stock Exchange (stocks.js): Dawn stocks bought and sold with David Dust
   Stocks.init({ C, save, draw: () => draw(), say: t => C.say(t), sfx: n => Music.sfx(n) });
@@ -2141,7 +2146,9 @@ function startDawnClicker() {
         input.focus(); input.select();
       } }, h("div", { class: "row" }, input, go), note);
       check();
-      $("ask").replaceChildren(h("h2", null, "Choose Your Name"), h("p", null, plain("Welcome to Dawn Clicker! Pick a name that nobody else has.")), form);
+      // (on a Quest: look at the QR code on your computer to bring your game over)
+      const scanBtn = Devices.quest() ? h("button", { type: "button", class: "scanbtn", onclick: () => { asking = false; Devices.scan(); } }, h("b", null, "Already playing on your computer?"), h("small", null, plain("Scan to Link: look at the QR code from Settings → Devices on your computer"))) : "";
+      $("ask").replaceChildren(h("h2", null, "Choose Your Name"), h("p", null, plain("Welcome to Dawn Clicker! Pick a name that nobody else has.")), form, scanBtn);
       $("ask").oncancel = e => e.preventDefault();   // a name has to be picked
       $("ask").showModal(); setTimeout(() => input.focus(), 60);
     })();
@@ -2152,7 +2159,7 @@ function startDawnClicker() {
   let news = [], newsHidden = [], newsAt = 0, newsDraw = null;
   const NEWSKEY = "dawn-clicker-news-seen", isDev = () => !!me.name && me.name.trim().toLowerCase() === "cade";
   // (an update note's key is its date; the developer can hide one, which the Pi remembers for everyone)
-  const allNews = () => [...(G.news || []).filter(n => !newsHidden.includes(n.t)).map(n => ({ ...n, key: n.t, t: Date.parse(n.t) / 1000 })), ...news.map(n => ({ ...n, live: true }))].sort((a, b) => b.t - a.t);
+  const allNews = () => [...(G.news || []).filter(n => !newsHidden.includes(n.t) && (!n.only || (me.name || "").trim().toLowerCase() === n.only)).map(n => ({ ...n, key: n.t, t: Date.parse(n.t) / 1000 })), ...news.map(n => ({ ...n, live: true }))].sort((a, b) => b.t - a.t);
   function newsDot() {
     let seen = 0; try { seen = +localStorage.getItem(NEWSKEY) || 0; } catch { /* private */ }
     const top = allNews()[0]; $("newsBtn").querySelector(".newsdot").hidden = !top || top.t <= seen || tab === "news";
@@ -2233,7 +2240,9 @@ function startDawnClicker() {
       body.replaceChildren(...(isDev() && lbOn ? [compose] : []), ...(list.length ? list.map(n => h("article", { class: "nitem card" },
         h("div", { class: "nmeta" }, h("span", { class: "ntag " + n.tag.toLowerCase() }, n.tag), h("small", null, when(n.t)),
           isDev() && lbOn ? h("button", { type: "button", class: "small danger ndel", onclick: async () => { if (confirm(`Delete "${n.title}" from the News for everyone?`) && await newsSend("/news/delete", n.live ? { id: n.id } : { key: n.key })) C.say("Deleted for everyone"); } }, "Delete") : ""),
-        h("h3", null, raw(n.title)), h("p", { class: "ntext" }, document.createTextNode(n.text)))) : [h("p", { class: "storeintro" }, plain("No news yet."))]));
+        h("h3", null, raw(n.title)), h("p", { class: "ntext" }, document.createTextNode(n.text)),
+        // a built-in post can link to a page that comes with the game (like the full update notes)
+        typeof n.link === "string" && /^notes\/[\w-]+\.html$/.test(n.link) ? h("a", { class: "nlink", href: n.link, target: "_blank", rel: "noopener" }, n.linkText || "Read More") : "")) : [h("p", { class: "storeintro" }, plain("No news yet."))]));
       try { localStorage.setItem(NEWSKEY, String(Math.max(...list.map(n => n.t), 0))); } catch { /* private */ }
       newsDot();
     }
@@ -2403,6 +2412,204 @@ function startDawnClicker() {
   const nameWait = () => me.name && me.namedAt ? Math.max(0, me.namedAt + NAME_LOCK - Date.now() / 1000) : 0;
   /* ---------- DAWN CLICKER AS A BROWSER APP (manifest.webmanifest and sw.js): an Install button in Settings,
      and once, after a few minutes of play, a popup asking if they'd like to install it ---------- */
+  /* ---------- YOUR DEVICES: one game on your computer, your Quest and anywhere else ----------
+     Every device with your player shares one cloud save on the Pi. "Link Another Device" makes a 6-letter code;
+     typing it on the other device (Settings → Devices, or the name popup) moves your player there. After that
+     the newest game wins: when another device has played more recently, you're asked to load it. */
+  const Devices = (() => {
+    const DEV = "dawn-clicker-device", AT = G.saveKey + "-at", UA = navigator.userAgent;
+    let device = "";
+    try {
+      device = localStorage.getItem(DEV) || "";
+      if (!device) { device = (/OculusBrowser|Quest/i.test(UA) ? "Quest" : /iPhone|Android.*Mobile/i.test(UA) ? "Phone" : /iPad|Android/i.test(UA) ? "Tablet" : "Computer") + "-" + Math.random().toString(36).slice(2, 8); localStorage.setItem(DEV, device); }
+    } catch { device = "Computer-x"; }
+    const kind = d => (d || "").split("-")[0] || "device";
+    const localAt = () => { try { return +localStorage.getItem(AT) || 0; } catch { return 0; } };
+    // "lastSync": the cloud save (stamped by the Pi's clock) this device last uploaded or loaded. A cloud save newer than that,
+    // from another device, means you played there since: you're asked which game to keep, and nothing is overwritten until you choose
+    const SYNC = G.saveKey + "-sync";
+    let lastRaw = "", asked = 0, cloudSeen = 0, lastSync = 0, upping = false;
+    try { lastSync = +localStorage.getItem(SYNC) || 0; } catch { /* private */ }
+    const setSync = at => { lastSync = at; cloudSeen = Math.max(cloudSeen, at); keep(SYNC, String(at)); };
+    // only the device you're actually using sends its game up (an open one that's just earning in the background doesn't)
+    let used = false;
+    for (const ev of ["pointerdown", "keydown", "touchstart"]) addEventListener(ev, () => { used = true; }, { capture: true, passive: true });
+    const reach = () => lbOn && !!LB?.url && !stopped;
+    const on = () => reach() && devOnly();   // (cloud saves and link codes: only the developer, while it's tried out)
+    const newerElsewhere = c => c.at && c.at > lastSync + 1 && c.device !== device && c.data;
+    async function down(token = me.token) {
+      const r = await fetch(`${LB.url}/save?token=${token}`, { cache: "no-store" });
+      if (!r.ok) throw new Error("The cloud save can't be reached right now");
+      return r.json();
+    }
+    async function up(force) {
+      if (!on() || upping) return false;
+      const raw = JSON.stringify(C.s);
+      if (!force && (raw === lastRaw || !used)) return true;
+      upping = true;
+      try {
+        if (!force) { const c = await down(); if (newerElsewhere(c)) { offer(c); return false; } }   // (never write over a newer game from your other device)
+        const r = await fetch(LB.url + "/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: me.token, device, data: raw }) });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.at) { lastRaw = raw; setSync(d.at); used = false; return true; }
+      } catch { /* offline: next time */ } finally { upping = false; }
+      return false;
+    }
+    const ago = at => { const m = Math.round((Date.now() - at) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} days ago`; };
+    const about = data => { try { const d = JSON.parse(data); return `Level ${Math.floor(d.level || 1).toLocaleString()} · ${fmt(Math.floor(d.points || 0))} Dawns`; } catch { return ""; } };
+    // put a game from another device here, then start again with it
+    function use(data, at) {
+      try { JSON.parse(data); } catch { return C.say("That save couldn't be loaded"); }
+      stopped = true;   // (so this page doesn't save over it on the way out)
+      keep(SAVES.main, data); keep(SAVES.backup, data); keep(AT, String(Date.now())); keep(G.saveKey + "-seen", String(Date.now())); keep(SYNC, String(at));
+      location.replace(location.pathname);
+    }
+    // a newer game on another device: ask before swapping
+    function offer(c) {
+      if (asked === c.at || !c.data) return;
+      if (document.querySelector("dialog[open]")) return setTimeout(() => offer(c), 2000);
+      asked = c.at;
+      popup(`Newer Game on Your ${kind(c.device)}`, `Your ${kind(c.device)} played ${ago(c.at)}: ${about(c.data)}. This ${kind(device)}: ${about(JSON.stringify(C.s))}. Load the newer game here?`,
+        [["Keep This One", () => { up(true); }], ["Load It", () => use(c.data, c.at), true]]);
+    }
+    async function check() {
+      if (!on()) return;
+      try {
+        const c = await down();
+        if (!c.at) return up(true);            // nothing in the cloud yet
+        if (newerElsewhere(c)) return offer(c);   // you played on another device since
+        cloudSeen = Math.max(cloudSeen, c.at);
+        up();
+      } catch { /* offline */ }
+    }
+    const isQuest = /OculusBrowser|Quest/i.test(UA);
+    // the QR code tools load only when they're needed
+    const libs = {};
+    const lib = (src, name) => libs[name] || (libs[name] = new Promise((ok, no) => {
+      if (window[name]) return ok(window[name]);
+      const sc = document.createElement("script"); sc.src = src; sc.onload = () => ok(window[name]);
+      sc.onerror = () => { delete libs[name]; no(new Error("The QR code tools couldn't load. Try again")); }; document.head.append(sc);
+    }));
+    async function newCode() {
+      save(); await up(true);
+      const r = await fetch(LB.url + "/link/make", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: me.token }) });
+      const d = await r.json(); if (!r.ok) throw new Error(d.error || "Couldn't make a code. Try again");
+      return d;
+    }
+    const linkUrl = code => location.origin + location.pathname + "?link=" + code;
+    const show = (...kids) => { $("ask").replaceChildren(...kids); $("ask").oncancel = null; if (!$("ask").open) $("ask").showModal(); };
+    // LINK ANOTHER DEVICE: a QR code for a Quest 3, or a code to type on any other device
+    function make() {
+      if (!on()) return C.say("Linking needs the leaderboard server, which can't be reached right now");
+      show(h("h2", null, "Link Another Device"), h("p", null, plain("Play the same game here and on your other device.")),
+        h("div", { class: "linkpick" },
+          h("button", { type: "button", class: "linkopt main", onclick: () => showQR() }, h("b", null, "Link Quest 3"), h("small", null, plain("Show a QR code, then just look at it from your Quest"))),
+          h("button", { type: "button", class: "linkopt", onclick: () => showCode() }, h("b", null, "Use a Code"), h("small", null, plain("Type a 6-letter code on your other device")))),
+        h("div", { class: "row" }, h("button", { type: "button", onclick: () => $("ask").close() }, "Cancel")));
+    }
+    async function showCode(d) {
+      if (!d) { try { d = await newCode(); } catch (e) { return C.say(e.message); } }
+      show(h("h2", null, "Link Another Device"),
+        h("p", null, plain(`On your other device, open Dawn Clicker, go to Settings → Devices → Enter a Code, and type this code. It works once, for ${d.minutes} minutes.`)),
+        h("div", { class: "linkcode", "aria-label": "Link code " + d.code.split("").join(" ") }, d.code.slice(0, 3), h("span"), d.code.slice(3)),
+        h("small", { class: "snote" }, plain("Or open this address on it: "), h("b", { class: "linkurl" }, document.createTextNode(linkUrl(d.code)))),
+        h("div", { class: "row" }, h("button", { class: "main", onclick: () => $("ask").close() }, "Done")));
+    }
+    // LINK QUEST 3: a QR code of the link address (a phone's camera can open it too)
+    async function showQR() {
+      let d, QR;
+      try { [d, QR] = await Promise.all([newCode(), lib("lib/qrcode.min.js", "qrcode")]); } catch (e) { return C.say(e.message); }
+      const q = QR(0, "M"); q.addData(linkUrl(d.code)); q.make();
+      const n = q.getModuleCount(), quiet = 4, px = 8, cv = document.createElement("canvas"), g = cv.getContext("2d");
+      cv.width = cv.height = (n + quiet * 2) * px; g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#0b0820";
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect((c + quiet) * px, (r + quiet) * px, px, px);
+      cv.className = "linkqrimg"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "QR code to link your Quest");
+      show(h("h2", null, "Link Quest 3"),
+        h("p", null, plain("On your Quest, open Dawn Clicker in the Meta Quest Browser and choose Scan to Link (on the name screen, or Settings → Devices). Then look at this code.")),
+        h("div", { class: "linkqr" }, cv),
+        h("small", { class: "snote" }, plain(`It works once, for ${d.minutes} minutes. Can't scan? Type ${d.code} in Settings → Devices → Enter a Code.`)),
+        h("div", { class: "row" }, h("button", { type: "button", onclick: () => showQR() }, "New Code"), h("button", { class: "main", onclick: () => $("ask").close() }, "Done")));
+    }
+    // use a link code: become the player from the other device. A brand-new device (no name yet) links straight away;
+    // one that already has a game asks first, since its game is replaced
+    async function linkWith(code, scanned) {
+      const r = await fetch(LB.url + "/link/use", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+      const d = await r.json(); if (!r.ok) throw new Error(d.error || "That code didn't work");
+      if (d.token === me.token) { $("ask").close(); return C.say("This device is already playing as you"); }
+      const c = await down(d.token);
+      const go = () => { me = { name: d.name, token: d.token, namedAt: undefined }; saveMe(); if (c.data) use(c.data, c.at); else { stopped = true; location.replace(location.pathname); } };
+      if (scanned && !me.name) { show(h("h2", null, d.name ? `Linked as ${d.name}!` : "Linked!"), h("p", null, plain("Loading your game..."))); return setTimeout(go, 900); }
+      show(h("h2", null, d.name ? `Play as ${d.name}?` : "Use Your Other Game?"),
+        h("p", null, plain(`This device's game is replaced with the one from your other device${c.data ? ` (${about(c.data)})` : ""}. From now on both devices share one game.`)),
+        h("div", { class: "row" }, h("button", { onclick: () => $("ask").close() }, "Cancel"), h("button", { class: "main", onclick: go }, "Link This Device")));
+    }
+    // ENTER A CODE: type the 6 letters from the other device
+    function enter(pre = "") {
+      if (!reach()) return C.say("Linking needs the leaderboard server, which can't be reached right now");
+      const input = h("input", { type: "text", maxlength: 7, placeholder: "ABC123", "aria-label": "Link code", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", class: "linkinput", value: pre });
+      const note = h("small", { class: "snote" }, plain("Make the code on your other device: Settings → Devices → Link Another Device."));
+      const go = h("button", { type: "submit", class: "main" }, "Link");
+      const form = h("form", { class: "sname", onsubmit: async e => {
+        e.preventDefault();
+        go.disabled = true; go.textContent = "Linking...";
+        try { await linkWith(input.value, false); }
+        catch (err) { go.disabled = false; go.textContent = "Link"; note.textContent = err.message || "That code didn't work"; note.classList.add("wait"); }
+      } }, h("div", { class: "row" }, input, go), note);
+      show(h("h2", null, "Enter a Link Code"), form, h("div", { class: "row" }, h("button", { type: "button", onclick: () => { $("ask").close(); if (!me.name) setTimeout(askName, 300); } }, "Cancel")));
+      setTimeout(() => input.focus(), 60);
+    }
+    // SCAN TO LINK (on a Quest 3): the headset's cameras read the QR code on your computer screen
+    async function scan() {
+      if (!reach()) return C.say("Linking needs the leaderboard server, which can't be reached right now");
+      const video = h("video", { class: "scanvid", playsinline: "", autoplay: "" }); video.muted = true;
+      const note = h("p", { class: "snote scanmsg" }, plain("Starting the camera..."));
+      let stream = null, done = false, timer = 0;
+      const stop = () => { done = true; clearTimeout(timer); stream?.getTracks().forEach(t => t.stop()); stream = null; };
+      show(h("h2", null, "Scan to Link"),
+        h("p", null, plain("On your computer, open Dawn Clicker and go to Settings → Devices → Link Another Device → Link Quest 3. Then look at the QR code.")),
+        h("div", { class: "scanbox" }, video, h("i", { class: "scanframe", "aria-hidden": "true" })), note,
+        h("div", { class: "row" }, h("button", { type: "button", onclick: () => { stop(); $("ask").close(); if (!me.name) setTimeout(askName, 300); } }, "Cancel"),
+          h("button", { type: "button", onclick: () => { stop(); enter(); } }, "Enter a Code Instead")));
+      $("ask").oncancel = () => stop();
+      $("ask").addEventListener("close", stop, { once: true });
+      let jsQR;
+      try { jsQR = await lib("lib/jsqr.min.js", "jsQR"); } catch (e) { note.textContent = e.message; return; }
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
+      catch { note.textContent = "The camera couldn't start. Allow Dawn Clicker to use your headset cameras (the lock icon next to the address), or enter a code instead."; note.classList.add("wait"); return; }
+      if (done) return stop();
+      video.srcObject = stream; video.play().catch(() => {});
+      note.textContent = "Look at the QR code on your computer screen";
+      const cv = document.createElement("canvas"), g = cv.getContext("2d", { willReadFrequently: true });
+      const tick = async () => {
+        if (done) return;
+        if (video.readyState >= 2 && video.videoWidth) {
+          const w = Math.min(960, video.videoWidth), ht = Math.round(w * video.videoHeight / video.videoWidth);
+          if (cv.width !== w) { cv.width = w; cv.height = ht; }
+          g.drawImage(video, 0, 0, w, ht);
+          const found = jsQR(g.getImageData(0, 0, w, ht).data, w, ht, { inversionAttempts: "dontInvert" });
+          const m = found && /[?&]link=([A-Z0-9]{6})\b/i.exec(found.data);
+          if (m) {
+            stop(); note.textContent = "Found it! Linking..."; note.classList.remove("wait");
+            try { return await linkWith(m[1].toUpperCase(), true); }
+            catch (err) { note.textContent = (err.message || "That code didn't work") + ". Make a new QR code on your computer and try again."; note.classList.add("wait"); return; }
+          }
+        }
+        timer = setTimeout(tick, 120);
+      };
+      tick();
+    }
+    if (lbOn) {
+      setTimeout(check, 2500);
+      setInterval(() => up(), 60000);          // keep the cloud copy fresh
+      setInterval(check, 120000);              // and notice games played on your other devices
+      addEventListener("pagehide", () => save());
+      document.addEventListener("visibilitychange", () => { if (document.hidden) { save(); up(); } else check(); });
+      // opened from a link address (?link=ABC123)
+      const code = new URLSearchParams(location.search).get("link");
+      if (code) { history.replaceState(null, "", location.pathname); setTimeout(() => enter(code.toUpperCase()), 1500); }
+    }
+    return { make, enter, scan, quest: () => isQuest, up, check, device: () => kind(device), cloudAt: () => cloudSeen, used: () => { used = true; } };
+  })();
   const AppInstall = (() => {
     let later = null;   // the browser's own install prompt, kept for when they say yes
     const KEY = "dawn-clicker-app-asked";
@@ -2478,6 +2685,13 @@ function startDawnClicker() {
           v => { C.sci = v === "sci"; try { localStorage.setItem(NUMKEY, v); } catch { /* private */ } draw(); })),
       h("section", null, h("h3", null, "Game"),
         h("div", { class: "srow" }, h("span", null, "Start Over From Level 1"), h("button", { type: "button", class: "small danger", onclick: () => { d.close(); askReset(); } }, "Reset Game"))),
+      devOnly() ? h("section", null, h("h3", null, "Devices"),
+        h("div", { class: "srow" }, h("span", null, `This ${Devices.device()}`), h("small", { class: "snote" }, Devices.cloudAt() ? plain(`Cloud save: ${new Date(Devices.cloudAt()).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`) : plain("Cloud save: not yet"))),
+        h("div", { class: "srow" }, h("span", null, "Play on Another Device"), h("span", { class: "sbtns" },
+          h("button", { type: "button", class: "small main", onclick: () => { d.close(); Devices.make(); } }, "Link Another Device"),
+          Devices.quest() ? h("button", { type: "button", class: "small", onclick: () => { d.close(); Devices.scan(); } }, "Scan to Link") : "",
+          h("button", { type: "button", class: "small", onclick: () => { d.close(); Devices.enter(); } }, "Enter a Code"))),
+        h("small", { class: "snote" }, plain("Link your computer and your Quest (or any browser) to play the same game on both. On a Quest 3, choose Scan to Link and look at the QR code from your computer. Whichever device played last has the newest game; the other asks to load it."))) : "",
       h("section", null, h("h3", null, "App"),
         h("div", { class: "srow" }, h("span", null, "Play as an App"), AppInstall.installed() ? h("span", { class: "sdone" }, "✓ Installed")
           : h("button", { type: "button", class: "small main", "aria-disabled": String(!AppInstall.can()), onclick: () => { d.close(); AppInstall.ask(true); } }, "Install")),

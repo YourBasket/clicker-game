@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Further Into the Dawnverse · Dawn Clicker Update Notes</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<style>
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("../fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("../fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("../fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("../fonts/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 800; font-display: swap; src: url("../fonts/inter-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("../fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 600; font-display: swap; src: url("../fonts/space-grotesk-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; font-display: swap; src: url("../fonts/space-grotesk-latin-700-normal.woff2") format("woff2"); }
+:root {
+  color-scheme: dark;
+  --bg: #09061a; --card: #140f2a; --raise: #1a1336; --ink: #efeaff; --muted: #a89ec9; --line: #ffffff17; --soft: #ffffff0b;
+  --gold: #f4b13a; --pu: #a57bff; --pu2: #6a3df0; --green: #2ea86b; --cdblue: #49d3ff;
+  --head: "Space Grotesk", Inter, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; color: var(--ink); font: 400 16px/1.6 Inter, system-ui, sans-serif;
+  background: radial-gradient(900px 600px at 30% 0%, #2a1460 0%, transparent 60%), radial-gradient(700px 500px at 92% 100%, #0f3a52 0%, transparent 60%), var(--bg);
+  background-attachment: fixed; min-height: 100vh;
+}
+a { color: var(--pu); }
+b, strong { color: #fff; font-weight: 700; }
+
+/* the top bar, like the game's */
+.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 12px clamp(16px, 4vw, 40px);
+  background: #0b0820cc; backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.logo { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font: 800 22px var(--head); color: #2a1600;
+  background: linear-gradient(135deg, #ffd56a, #f4b13a 50%, #e8590c); box-shadow: 0 6px 18px #f4b13a44; }
+.brand { font: 700 19px var(--head); }
+.chip { font: 800 11px var(--head); letter-spacing: .08em; padding: 4px 10px; border-radius: 999px; background: linear-gradient(135deg, #8b5cff, #6a3df0); color: #fff; }
+.top .sp { flex: 1; }
+.back { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; text-decoration: none; color: #2a1600;
+  font: 700 14px var(--head); background: linear-gradient(135deg, #ffd56a, #f4b13a); box-shadow: 0 6px 18px #f4b13a33; }
+.back:hover { filter: brightness(1.08); }
+
+main { max-width: 980px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 80px; }
+
+/* the hero */
+.hero { position: relative; overflow: hidden; border-radius: 28px; padding: clamp(26px, 5vw, 48px); min-height: 330px;
+  background: radial-gradient(600px 360px at 80% 30%, #f4b13a33, transparent 60%), radial-gradient(500px 400px at 10% 100%, #49d3ff22, transparent 60%), linear-gradient(140deg, #2a1460, #140f2a 55%, #0f2a3e);
+  border: 1px solid #ffffff1f; box-shadow: 0 1px 2px #0009, 0 24px 60px #0008; }
+.hero::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, #ffffff06 0 2px, transparent 2px 16px); pointer-events: none; }
+.kick { font: 700 13px var(--head); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+.hero h1 { margin: 10px 0 12px; font: 700 clamp(38px, 6.4vw, 64px)/1.02 var(--head); letter-spacing: -.02em; max-width: 9.5em; text-shadow: 0 4px 24px #0008; position: relative; z-index: 1; }
+.hero p { max-width: 30em; margin: 0; color: #ddd6f5; position: relative; z-index: 1; }
+.hero img { position: absolute; right: 3%; bottom: 2%; width: min(50%, 480px); filter: drop-shadow(0 24px 30px #000a); }
+.when { display: flex; gap: 10px; align-items: center; margin-top: 18px; position: relative; z-index: 1; flex-wrap: wrap; }
+.tag { font: 800 11px var(--head); letter-spacing: .08em; padding: 5px 11px; border-radius: 999px; text-transform: uppercase; }
+.tag.update { background: linear-gradient(135deg, #8ef0b4, #2fbf6f); color: #04210f; }
+.when small { color: var(--muted); font-size: 14px; }
+
+/* contents */
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 6px; }
+.toc a { text-decoration: none; color: var(--ink); font: 600 14px var(--head); padding: 8px 14px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
+.toc a:hover { background: #ffffff16; }
+
+/* sections: cards like the game's */
+section.card { margin-top: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: clamp(20px, 3.6vw, 32px); box-shadow: 0 1px 2px #0009, 0 14px 40px #0006; scroll-margin-top: 84px; }
+.sechead { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+.sechead h2 { margin: 0; font: 700 clamp(24px, 3.4vw, 30px)/1.15 var(--head); }
+.badge { font: 800 11px var(--head); letter-spacing: .08em; padding: 5px 11px; border-radius: 999px; text-transform: uppercase; }
+.badge.new { background: linear-gradient(135deg, #8ef0b4, #2fbf6f); color: #04210f; }
+.badge.changed { background: linear-gradient(135deg, #ffd56a, #f4b13a); color: #2a1600; }
+.badge.balance { background: linear-gradient(135deg, #9cf0ff, #2aa7e8); color: #04161f; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+h3 { font: 700 19px var(--head); margin: 26px 0 8px; color: #fff; }
+ul { margin: 8px 0; padding-left: 22px; }
+li { margin: 6px 0; color: #ddd6f5; }
+li::marker { color: var(--gold); }
+
+/* the gestures */
+.moves { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 12px 0 4px; }
+.move { background: var(--raise); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+.move b { display: block; font: 700 16px var(--head); margin-bottom: 4px; }
+.move span { color: #cfc6e6; font-size: 14.5px; }
+
+/* pictures */
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 18px 0 4px; }
+figure { margin: 0; }
+.pic { border-radius: 18px; padding: 14px; background: radial-gradient(ellipse at 50% 40%, #2a1d56, #120d28 70%); border: 1px solid var(--line); display: grid; place-items: center; min-height: 200px; }
+.pic img { max-width: 100%; max-height: 300px; display: block; filter: drop-shadow(0 14px 20px #0009); }
+.pic.ui { padding: 0; background: none; border: 0; min-height: 0; }
+.pic.ui img { border-radius: 16px; max-height: 340px; box-shadow: 0 14px 40px #0008; filter: none; }
+figcaption { color: var(--muted); font-size: 13.5px; margin-top: 8px; text-align: center; }
+.wide .pic img { max-height: 360px; }
+
+.list2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.box { background: var(--raise); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; }
+.box h4 { margin: 0 0 6px; font: 700 15px var(--head); color: var(--gold); letter-spacing: .02em; }
+.box p { margin: 0; color: #ddd6f5; font-size: 14.5px; }
+
+.end { text-align: center; margin: 40px 0 0; color: var(--muted); }
+.end .back { margin-top: 14px; }
+@media (max-width: 520px) { .top .chip { display: none; } .brand { white-space: nowrap; font-size: 17px; } .back { padding: 9px 14px; font-size: 13px; white-space: nowrap; } }
+@media (max-width: 720px) { .hero img { position: relative; width: 100%; right: auto; bottom: auto; margin-top: 18px; } .hero { min-height: 0; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo">D</div><div class="brand">Dawn Clicker</div><span class="chip">UPDATE NOTES</span>
+  <div class="sp"></div>
+  <a class="back" href="../index.html">Back to the Game</a>
+</div>
+
+<main>
+  <div class="hero">
+    <div class="kick">Major Update</div>
+    <h1>Further Into the Dawnverse</h1>
+    <p>Dawn Poker comes off the screen and into your room. Play at the new AR table on a Meta Quest 3 with your hands, make those hands your own with new hand models and accessories, take your game between your computer and your Quest, and find new upgrades and shop items. The normal poker tables and everything before Dawnos are unchanged.</p>
+    <div class="when"><span class="tag update">Update</span><small>December 25, 2026</small></div>
+    <img src="img/ar-table.webp" alt="The AR poker table with another player">
+  </div>
+
+  <nav class="toc">
+    <a href="#ar">AR Poker</a><a href="#devices">Play on Every Device</a><a href="#hands">Hand Customization</a><a href="#more">Upgrades and Shop Items</a><a href="#phase">Phase Up</a><a href="#other">Other Changes</a><a href="#balance">Tuning</a>
+  </nav>
+
+  <section class="card" id="ar">
+    <div class="sechead"><span class="badge new">New</span><h2>AR Poker</h2></div>
+    <p class="sub"><b>Dawn Reality (AR)</b> is a new poker table in the Poker tab, played in mixed reality on a <b>Meta Quest 3</b> with passthrough and hand tracking. It's No-Limit Texas Hold'em for <b>David Dust</b>, with the same cards and chips as normal Dawn Poker. On a computer it shows as <b>Quest 3 Only</b>.</p>
+
+    <h3>Setting Up</h3>
+    <ul>
+      <li><b>Choose where the table goes in your room.</b> Point your hand at the floor or at a real table, and a see-through preview of the poker table follows it. Pinch to set it down.</li>
+      <li>On a real table or desk, the felt sits right on top of it. On the floor, the table stands on its own pedestal.</li>
+      <li><b>Sit down:</b> poke <b>Sit Here</b> at an open seat, choose your buy-in (Min, 100 BB, ¼, ½ or All Dust) and poke <b>Sit Down</b>. The table turns so your seat is right in front of you.</li>
+    </ul>
+    <div class="shots">
+      <figure><div class="pic"><img src="img/ar-place.webp" alt="Placing the table"></div><figcaption>A see-through preview follows your hand.</figcaption></figure>
+      <figure><div class="pic"><img src="img/ar-buy.webp" alt="Buying in"></div><figcaption>Poke Sit Here, then buy in.</figcaption></figure>
+    </div>
+
+    <h3>Playing with Your Hands</h3>
+    <div class="moves">
+      <div class="move"><b>Look at Your Cards</b><span>Pinch a card to pick it up, and turn your hand to see its face.</span></div>
+      <div class="move"><b>Hold Both Cards</b><span>Pinch where your cards overlap, or bring one back onto the other. They fan out in your hand.</span></div>
+      <div class="move"><b>Look Through Them</b><span>Slide a card up with the index finger of your other hand.</span></div>
+      <div class="move"><b>Bet, Call or Raise</b><span>Pinch chips off your stacks (lower for more, or grab a whole stack) and let go past your betting line. Take your hand away to bet.</span></div>
+      <div class="move"><b>Check</b><span>Tap the table twice in front of you.</span></div>
+      <div class="move"><b>Fold</b><span>Toss your cards into the middle. Before your turn, you fold when it comes.</span></div>
+      <div class="move"><b>How to Play</b><span>Pick up the pamphlet next to your chips. It opens in your hand.</span></div>
+      <div class="move"><b>Menu</b><span>Look at your left wrist: Sit Out, Move Table, Leave Table, Exit AR and Hand Hiding.</span></div>
+    </div>
+    <div class="shots wide">
+      <figure><div class="pic"><img src="img/ar-deal.webp" alt="Cards dealt in front of you"></div><figcaption>Your cards, chips and pamphlet in front of you.</figcaption></figure>
+    </div>
+    <div class="shots">
+      <figure><div class="pic"><img src="img/ar-fan.webp" alt="Cards fanned in one hand"></div><figcaption>Your cards fanned in one hand.</figcaption></figure>
+      <figure><div class="pic"><img src="img/ar-chips.webp" alt="Chips over the betting line"></div><figcaption>Putting chips past your line.</figcaption></figure>
+    </div>
+
+    <h3>At the Table</h3>
+    <ul>
+      <li><b>Other players</b> appear with a photo of the Dawn they have equipped as their face, along with their name.</li>
+      <li><b>Live hand tracking:</b> you see everyone's hands move as they really do, and the cards they're holding, always face down until a showdown.</li>
+      <li>Cards are <b>dealt</b> one at a time round the table, and the flop, turn and river fly to the middle and turn face up. Chips <b>slide</b> into bets, into the pot and to the winner.</li>
+      <li>A <b>ring of light</b> at the betting line shows whose turn it is and runs down with their time. Each turn is <b>45 seconds</b>.</li>
+      <li><b>Hand Hiding:</b> cards and chips go behind your real hands. You can switch it off in the wrist menu.</li>
+      <li>Leaving the table sends your chips back to your David Dust, just like normal poker.</li>
+    </ul>
+    <div class="shots">
+      <figure><div class="pic"><img src="img/ar-table.webp" alt="Another player at the table"></div><figcaption>Another player, with their equipped Dawn as their face.</figcaption></figure>
+      <figure><div class="pic"><img src="img/ar-menu.webp" alt="The wrist menu"></div><figcaption>Look at your left wrist for the menu.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="card" id="devices">
+    <div class="sechead"><span class="badge new">New</span><h2>Play on Every Device</h2></div>
+    <p class="sub">Play the same game on your computer and your Quest, or any other browser.</p>
+    <ul>
+      <li>On the device you already play on, go to <b>Settings → Devices → Link Another Device</b> for a 6-letter code. It works once, for 10 minutes.</li>
+      <li>On the other device, choose <b>Already playing on another device? Enter a link code</b> on the name screen, or go to <b>Settings → Devices → Enter a Code</b>.</li>
+      <li>That device then plays as you: the same game, David Dust, name and leaderboard spot.</li>
+      <li>When you pick up your other device, it notices you played somewhere else and asks you to <b>Load It</b> or <b>Keep This One</b>. Nothing is replaced until you choose.</li>
+    </ul>
+    <div class="shots">
+      <figure><div class="pic ui"><img src="img/link-code.webp" alt="Link Another Device"></div><figcaption>Your link code.</figcaption></figure>
+      <figure><div class="pic ui"><img src="img/link-newer.webp" alt="Newer game on your Quest"></div><figcaption>Your other device offers the newer game.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="card" id="hands">
+    <div class="sechead"><span class="badge new">New</span><h2>Hand Customization</h2></div>
+    <p class="sub">Make your hands in AR Poker your own. Everyone at the table sees what you wear.</p>
+    <div class="list2">
+      <div class="box"><h4>Hand Models</h4><p>Change your whole hand. Models cost more than accessories.</p></div>
+      <div class="box"><h4>Hand Accessories</h4><p>Add rings, nails, a bracelet, a watch and more to your own hand or to a model.</p></div>
+      <div class="box"><h4>Where to Find Them</h4><p>In the Store under Hand Models and Hand Accessories, and in the Locker to equip them. The coolest ones are in the David Store.</p></div>
+    </div>
+    <div class="shots">
+      <figure class="wide"><div class="pic"><img src="img/hands-shop.webp" alt="Shop hand models"></div><figcaption>Shop models: Dawn Glove, Skeleton Hand, Golden Hand and Robot Hand.</figcaption></figure>
+      <figure class="wide"><div class="pic"><img src="img/hands-david.webp" alt="David Store hand models"></div><figcaption>David Store models: Ghost Hand, Dawmond Hand, Galaxy Hand and David Gauntlet.</figcaption></figure>
+      <figure class="wide"><div class="pic"><img src="img/handacc-shop.webp" alt="Shop hand accessories"></div><figcaption>Shop accessories: Purple Nails, Gold Ring, Friendship Bracelet and Dawn Watch.</figcaption></figure>
+      <figure class="wide"><div class="pic"><img src="img/handacc-david.webp" alt="David Store hand accessories"></div><figcaption>David Store accessories: Dawmond Ring, Golden Aura, David Dust Trail and David Stone Rings.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="card" id="more">
+    <div class="sechead"><span class="badge new">New</span><h2>Upgrades and Shop Items</h2></div>
+    <p class="sub">The new upgrades unlock as you move through the Dawnverse.</p>
+    <div class="list2">
+      <div class="box"><h4>5 Click Upgrades</h4><p>Dawnku Kick, Milk Splash, Railway Punch, Soldier Strike and Verse Breaker</p></div>
+      <div class="box"><h4>6 Helpers</h4><p>Dawnku Gym, Dewghie Diner, Dawniko Studio, Mawn Palace, Soldier Barracks and Dawnverse Gate</p></div>
+      <div class="box"><h4>7 Boosts</h4><p>Dawnku Spirit, Compound Still, Force Formation, Shared Sunrise, Railway Rush, Dawnlander Drive and Soldier's Salute</p></div>
+      <div class="box"><h4>Shop</h4><p>Card Suits, Poker Chips and Dawern Sparks click effects, and Poker Felt, Glawn Vein and Mixed Reality banners</p></div>
+      <div class="box"><h4>David Store</h4><p>Glawn Coins and Royal Flush click effects, and High Roller and Hand Tracked animated banners</p></div>
+    </div>
+  </section>
+
+  <section class="card" id="phase">
+    <div class="sechead"><span class="badge changed">Changed</span><h2>Phase Up</h2></div>
+    <ul>
+      <li>Phasing up now <b>equips the new phase's Dawn</b>, whichever Dawn you were clicking as.</li>
+      <li>Phase progress counts only the <b>Dawns and Compound D you earn while you're in that phase</b>. It starts from zero at every new phase, and spending still never takes it back.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="other">
+    <div class="sechead"><span class="badge changed">Changed</span><h2>Other Changes</h2></div>
+    <ul>
+      <li><b>No level cap:</b> Verse 1 no longer stops at level 5,100. Level 5,000 is just one of the goals to Verse-Up, and you can keep levelling past it.</li>
+      <li><b>Verse levels on profiles:</b> once you Verse-Up, your leaderboard profile shows the level you reached in each verse you've finished. This replaces the Legacy Level.</li>
+      <li>The Mine is now called the <b>Dawn Mine</b>.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="balance">
+    <div class="sechead"><span class="badge balance">Balance</span><h2>Tuning</h2></div>
+    <ul>
+      <li>Phase Up costs were changed to go with the new upgrades and the new phase progress. For an average player, Verse 1 takes about the same time as before, and Dawncraft takes about 11 hours.</li>
+      <li>The goals to move on to Verse 2 are now <b>level 5,000</b>, <b>1e33 Dawns</b> and <b>5e14 Compound D</b>, about 45 minutes of play after first beating Soldier Dawn.</li>
+    </ul>
+  </section>
+
+  <div class="end">Thanks for playing Dawn Clicker!<br><a class="back" href="../index.html">Back to the Game</a></div>
+</main>
+</body>
+</html>
