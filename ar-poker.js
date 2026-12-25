@@ -696,38 +696,84 @@ export async function start(ctx) {
   // ============================================================================
   // THE PAMPHLET: a tri-fold guide at every seat. Pick it up and it opens
   // ============================================================================
-  const PAN_W = 0.1, PAN_H = 0.15;
+  const PAN_W = 0.12, PAN_H = 0.19;
+  // the pages look like the How to Play guide at the normal poker tables: green felt, gold headings, the real cards
   function pamphletPages() {
-    const page = (draw) => canvasTex(600, 900, (g, w, h) => { g.fillStyle = "#fbf6ea"; g.fillRect(0, 0, w, h); g.fillStyle = "#1c1430"; draw(g, w, h); });
-    const title = (g, t, y) => { g.font = `900 40px ${FONT}`; g.fillStyle = "#5a2bbf"; g.textAlign = "left"; g.fillText(t, 36, y); g.fillStyle = "#1c1430"; };
-    const para = (g, text, x, y, w, fs = 24, lh = 1.3) => { g.font = `500 ${fs}px ${FONT}`; g.textAlign = "left"; let line = "", yy = y; for (const word of text.split(" ")) { if (g.measureText(line + word).width > w) { g.fillText(line, x, yy); line = ""; yy += fs * lh; } line += word + " "; } g.fillText(line, x, yy); return yy + fs * lh; };
+    const PW = 768, PH = 1216, GOLD = "#ffd96b", CREAM = "#fff4d6", SOFT = "#d8d1c2";
+    const felt = (g, w, h) => {
+      const bg = g.createRadialGradient(w / 2, 0, 20, w / 2, h * .35, h * .95); bg.addColorStop(0, "#1a5a3b"); bg.addColorStop(.6, "#0d2a1e"); bg.addColorStop(1, "#0b1712");
+      g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      g.strokeStyle = "#c9a15a"; g.lineWidth = 6; rr(g, 14, 14, w - 28, h - 28, 26); g.stroke();
+      g.strokeStyle = "#5a331766"; g.lineWidth = 4; rr(g, 22, 22, w - 44, h - 44, 20); g.stroke();
+    };
+    const pages = [];
+    const page = (draw) => { const d = (g, w, h) => { g.textBaseline = "alphabetic"; felt(g, w, h); draw(g, w, h); }; const t = canvasTex(PW, PH, d); t.userData.draw = d; pages.push(t); return t; };
+    const head = (g, t, y) => { g.font = `900 34px ${FONT}`; g.fillStyle = GOLD; g.textAlign = "left"; g.fillText(t.toUpperCase().split("").join(String.fromCharCode(8202)), 48, y); };
+    const wrap = (g, text, x, y, w, fs, lh, color, weight = 500) => { g.font = `${weight} ${fs}px ${FONT}`; g.fillStyle = color; g.textAlign = "left"; let line = "", yy = y;
+      for (const word of text.split(" ")) { if (line && g.measureText(line + word).width > w) { g.fillText(line.trim(), x, yy); line = ""; yy += fs * lh; } line += word + " "; } g.fillText(line.trim(), x, yy); return yy + fs * lh; };
+    const box = (g, x, y, w, h) => { g.fillStyle = "#00000044"; rr(g, x, y, w, h, 16); g.fill(); g.strokeStyle = "#ffffff1a"; g.lineWidth = 2; rr(g, x, y, w, h, 16); g.stroke(); };
+    const mini = (g, code, x, y, w) => { const c = faceTex(code).userData.canvas, h = w * CARD_H / CARD_W; g.save(); g.shadowColor = "#0008"; g.shadowBlur = 6; g.shadowOffsetY = 2; g.drawImage(c, x, y, w, h); g.restore(); return h; };
+    const badge = (g, n, x, y, r = 19) => { g.fillStyle = GOLD; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.fillStyle = "#1c1530"; g.font = `900 ${r * 1.15}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(n), x, y + 1); g.textBaseline = "alphabetic"; };
     const cover = page((g, w, h) => {
-      const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, "#2a1260"); grd.addColorStop(1, "#7b3fe4"); g.fillStyle = grd; g.fillRect(0, 0, w, h);
-      g.fillStyle = "#ffd34a"; g.beginPath(); g.arc(w / 2, 300, 110, 0, Math.PI * 2); g.fill(); g.fillStyle = "#2a1600"; g.font = `900 130px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("D", w / 2, 308);
-      g.textBaseline = "alphabetic"; g.fillStyle = "#fff"; g.font = `900 70px ${FONT}`; g.fillText("DAWN", w / 2, 520); g.fillText("POKER", w / 2, 595);
-      g.font = `600 30px ${FONT}`; g.fillStyle = "#e6dcff"; g.fillText("How to Play", w / 2, 660); g.fillText("Texas Hold'em for David Dust", w / 2, 705);
-      g.font = `500 22px ${FONT}`; g.fillText("Pick me up to open", w / 2, 840);
+      pmark(g, w / 2, 330, 190, "#0d2a1e", "#f2b100");
+      g.textAlign = "center"; g.fillStyle = CREAM; g.font = `900 104px ${FONT}`; g.fillText("DAWN", w / 2, 600); g.fillText("POKER", w / 2, 708);
+      g.fillStyle = GOLD; g.font = `800 40px ${FONT}`; g.fillText("How to Play", w / 2, 790);
+      g.fillStyle = SOFT; g.font = `500 30px ${FONT}`; g.fillText("No-Limit Texas Hold'em for David Dust", w / 2, 842);
+      ["As", "Ks", "Qs", "Js", "Ts"].forEach((c, i) => mini(g, c, w / 2 - 2.5 * 92 + i * 92 + 6, 900, 80));
+      g.fillStyle = "#cfc8b8"; g.font = `600 28px ${FONT}`; g.fillText("Pick me up to open", w / 2, h - 60);
     });
+    const RANKS = [["Royal Flush", "A K Q J 10, all one suit", ["As", "Ks", "Qs", "Js", "Ts"]], ["Straight Flush", "Five in a row, one suit", ["9h", "8h", "7h", "6h", "5h"]],
+      ["Four of a Kind", "Four of one rank", ["Kc", "Kd", "Kh", "Ks", "4d"]], ["Full House", "Three of a kind + a pair", ["Qd", "Qs", "Qh", "7c", "7d"]],
+      ["Flush", "Five of one suit", ["Ad", "Jd", "8d", "6d", "2d"]], ["Straight", "Five in a row, any suits", ["Tc", "9d", "8s", "7h", "6c"]],
+      ["Three of a Kind", "Three of one rank", ["Js", "Jh", "Jc", "9d", "3s"]], ["Two Pair", "Two different pairs", ["Ah", "Ac", "5s", "5d", "Kc"]],
+      ["One Pair", "Two of one rank", ["Td", "Ts", "Ac", "8h", "4s"]], ["High Card", "Your highest card plays", ["Ah", "Js", "9c", "6d", "3h"]]];
     const hands = page((g, w) => {
-      title(g, "Winning Hands", 70); g.font = `500 21px ${FONT}`; g.fillText("Best at the top", 36, 102);
-      [["Royal Flush", "A K Q J 10, same suit"], ["Straight Flush", "5 in a row, same suit"], ["Four of a Kind", "4 of one rank"], ["Full House", "3 of a kind + a pair"], ["Flush", "5 of one suit"], ["Straight", "5 in a row"], ["Three of a Kind", "3 of one rank"], ["Two Pair", "2 different pairs"], ["One Pair", "2 of one rank"], ["High Card", "Your highest card"]]
-        .forEach(([n, d], i) => { const y = 160 + i * 72; g.fillStyle = i < 3 ? "#5a2bbf" : "#1c1430"; g.font = `800 28px ${FONT}`; g.fillText(`${i + 1}. ${n}`, 36, y); g.fillStyle = "#5b5470"; g.font = `500 22px ${FONT}`; g.fillText(d, 62, y + 28); });
+      head(g, "Hand Rankings", 92); wrap(g, "Best at the top. Same kind of hand: the higher cards win.", 48, 132, w - 96, 24, 1.3, "#cfc8b8");
+      RANKS.forEach(([n, d, cs], i) => {
+        const y = 162 + i * 103, cw = 50;
+        box(g, 36, y, w - 72, 95); badge(g, i + 1, 70, y + 47, 17);
+        cs.forEach((c, k) => mini(g, c, 98 + k * (cw + 5), y + 10, cw));
+        g.fillStyle = CREAM; g.font = `800 29px ${FONT}`; g.textAlign = "left"; g.fillText(n, 383, y + 42);
+        g.fillStyle = SOFT; g.font = `500 22px ${FONT}`; g.fillText(d, 383, y + 74);
+      });
     });
     const moves = page((g, w) => {
-      title(g, "Using Your Hands", 70);
-      let y = 125;
-      for (const [t, d] of [["Look at Your Cards", "Pinch a card to pick it up. Pinch both to hold them in one hand, then slide one up with your other finger."], ["Bet, Call or Raise", "Pinch chips off your stacks (lower = more chips, or grab a whole stack) and put them past your line. Take your hand away to bet."], ["Check", "Tap the table twice in front of you."], ["Fold", "Toss your cards into the muck in the middle."], ["Menu", "Look at your left wrist: Sit Out, Move Table, Leave Table and Exit AR."]]) {
-        g.font = `800 28px ${FONT}`; g.fillStyle = "#5a2bbf"; g.fillText(t, 36, y); g.fillStyle = "#1c1430"; y = para(g, d, 36, y + 34, w - 72, 23) + 18;
+      head(g, "Using Your Hands", 92);
+      let y = 124;
+      for (const [t, d] of [["Look at Your Cards", "Pinch a card to pick it up and turn your hand to see it. Pinch both to hold them in one hand, then slide one up with your other finger."],
+        ["Bet, Call or Raise", "Pinch chips off your stacks (lower down takes more, or grab a whole stack) and let go past your betting line. Take your hand away to bet."],
+        ["Check", "Tap the table twice in front of you."], ["Fold", "Toss your cards into the middle."],
+        ["Menu", "Look at your left wrist: Sit Out, Move Table, Leave Table and Exit AR."]]) {
+        const top = y; g.save(); g.globalAlpha = 0; const end = wrap(g, d, 64, top + 82, w - 128, 24, 1.35, SOFT); g.restore();
+        box(g, 36, top, w - 72, end - top - 6);
+        g.fillStyle = CREAM; g.font = `800 30px ${FONT}`; g.textAlign = "left"; g.fillText(t, 64, top + 46);
+        wrap(g, d, 64, top + 82, w - 128, 24, 1.35, SOFT); y = end + 14;
       }
+      head(g, "The Dawn Cards", y + 40);
+      const names = [["Jh", "Kid Dawn"], ["Qh", "Queen Mawn"], ["Kh", "Dawnsenberg"], ["Ah", "Dawnos"]];
+      names.forEach(([c, n], i) => { const x = 60 + i * 168; mini(g, c, x + 16, y + 64, 104); g.fillStyle = CREAM; g.font = `700 20px ${FONT}`; g.textAlign = "center"; g.fillText(n, x + 68, y + 64 + 104 * CARD_H / CARD_W + 30); });
     });
+    const STEPS = [["Blinds", "The two seats left of the dealer button put in the small and big blind."], ["Your Two Cards", "Only you can see them. First round of betting."],
+      ["The Flop", "Three shared cards go face up. Betting."], ["The Turn", "A fourth shared card. Betting."], ["The River", "The fifth and last card. Last betting."],
+      ["Showdown", "The best five cards from your two and the five shared win the pot."]];
     const back = page((g, w) => {
-      title(g, "A Hand, Step by Step", 70);
-      let y = 125;
-      for (const [t, d] of [["Blinds", "The two seats left of the dealer button put in the small and big blind."], ["Your Two Cards", "Only you can see them. First round of betting."], ["The Flop", "3 shared cards. Betting."], ["The Turn", "A 4th shared card. Betting."], ["The River", "The 5th card. Last betting."], ["Showdown", "Best 5 cards from your 2 and the 5 shared wins the pot."]]) {
-        g.font = `800 27px ${FONT}`; g.fillStyle = "#5a2bbf"; g.fillText(t, 36, y); g.fillStyle = "#1c1430"; y = para(g, d, 36, y + 32, w - 72, 22) + 14;
+      head(g, "How a Hand Goes", 92);
+      let y = 140;
+      STEPS.forEach(([t, d], i) => {
+        badge(g, i + 1, 70, y - 9, 19);
+        g.fillStyle = CREAM; g.font = `800 30px ${FONT}`; g.textAlign = "left"; g.fillText(t, 104, y);
+        y = wrap(g, d, 104, y + 36, w - 150, 24, 1.35, SOFT) + 22;
+      });
+      head(g, "Good to Know", y + 26);
+      y += 70;
+      for (const d of ["Each turn is 45 seconds. A ring of light by your bet line counts down.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust.", "Can't see your hands? Turn Hand Hiding off in the wrist menu."]) {
+        g.fillStyle = GOLD; g.beginPath(); g.arc(58, y - 8, 6, 0, Math.PI * 2); g.fill();
+        y = wrap(g, d, 78, y, w - 124, 24, 1.35, SOFT) + 14;
       }
     });
-    const blank = page((g, w, h) => { g.fillStyle = "#efe6d2"; g.fillRect(0, 0, w, h); g.fillStyle = "#8a7fa6"; g.font = `600 24px ${FONT}`; g.textAlign = "center"; g.fillText("Dawn Clicker", w / 2, h - 60); });
+    const blank = page((g, w, h) => { pmark(g, w / 2, h / 2 - 30, 120, "#0d2a1e", "#f2b100"); g.fillStyle = "#cfc8b8"; g.font = `700 30px ${FONT}`; g.textAlign = "center"; g.fillText("Dawn Clicker", w / 2, h / 2 + 120); });
+    // the Dawn pictures on the face cards load a moment later: draw the pages again once they're in
+    Promise.all(Object.values(FACES).map(src => loadImg(src).catch(() => null))).then(() => setTimeout(() => pages.forEach(t => { const u = t.userData; u.g.setTransform(u.canvas.width / u.w, 0, 0, u.canvas.height / u.h, 0, 0); u.draw(u.g, u.w, u.h); t.needsUpdate = true; }), 400));
     return { cover, hands, moves, back, blank };
   }
   const PAGES = pamphletPages();
@@ -753,7 +799,7 @@ export async function start(ctx) {
   }
   const myPamphlet = makePamphlet(); myPamphlet.visible = false; table.add(myPamphlet);
   const otherPamphlets = [];
-  for (let i = 0; i < SEATS; i++) { const p = makePamphlet(); p.scale.setScalar(1); const s = seatSpot(i, "pamphlet"); p.position.copy(s).setY(0.002); p.quaternion.copy(yawQ(seatFrames[i].rotation.y + Math.PI + 0.25)); table.add(p); otherPamphlets.push(p); }
+  for (let i = 0; i < SEATS; i++) { const p = makePamphlet(); p.scale.setScalar(1); const s = seatSpot(i, "pamphlet"); p.position.copy(s).setY(0.002); p.quaternion.copy(yawQ(seatFrames[i].rotation.y + 0.25)); table.add(p); otherPamphlets.push(p); }
 
   // ============================================================================
   // OTHER PLAYERS: a simple body with a photo of their equipped Dawn as the face, their name, and their live hands
@@ -839,6 +885,9 @@ export async function start(ctx) {
   // (it writes clear pixels, so the passthrough shows your real hand in front of anything behind it)
   const occluder = new THREE.MeshBasicMaterial({ colorWrite: false });
   let occlusion = true; try { occlusion = localStorage.getItem("dawn-ar-occlusion") !== "off"; } catch { /* private */ }
+  // your hand model and accessories: everyone else always sees them on your hands, live. On your OWN hands they're
+  // hidden unless you turn them on in the wrist menu, so nothing gets in the way of your real hands
+  let myLook = false; try { myLook = localStorage.getItem("dawn-ar-myhands") === "on"; } catch { /* private */ }
   const hands = [0, 1].map(i => {
     const group = renderer.xr.getHand(i); scene.add(group);
     const occ = new THREE.InstancedMesh(sphereGeo, occluder, 25 + BONES.length); occ.renderOrder = -1; occ.frustumCulled = false; scene.add(occ);
@@ -872,14 +921,16 @@ export async function start(ctx) {
     H.palmN.crossVectors(V().subVectors(ix0, wp), V().subVectors(pk0, wp)).normalize(); if (H.side === "left") H.palmN.negate();
     // the invisible copy of your hand
     let n = 0; const pts = JOINTS.map(name => J(H, name)?.getWorldPosition(V()) || wp.clone());
-    pts.forEach((p, j) => { const r = (J(H, JOINTS[j])?.jointRadius || 0.008) * 1.1; M4.compose(p, tmpQ.identity(), new THREE.Vector3(r, r, r)); H.occ.setMatrixAt(n++, M4); });
-    BONES.forEach(([x, y]) => { const p = pts[x], q2 = pts[y]; M4.compose(V().addVectors(p, q2).multiplyScalar(.5), tmpQ.identity(), new THREE.Vector3(.009, .009, .009).multiplyScalar(1 + p.distanceTo(q2) * 0)); H.occ.setMatrixAt(n++, M4); });
+    // (a little bigger than your fingers, so nothing peeks over them)
+    pts.forEach((p, j) => { const r = (J(H, JOINTS[j])?.jointRadius || 0.008) * 1.3; M4.compose(p, tmpQ.identity(), new THREE.Vector3(r, r, r)); H.occ.setMatrixAt(n++, M4); });
+    BONES.forEach(([x, y]) => { const p = pts[x], q2 = pts[y]; M4.compose(V().addVectors(p, q2).multiplyScalar(.5), tmpQ.identity(), new THREE.Vector3(.011, .011, .011)); H.occ.setMatrixAt(n++, M4); });
     // your hand look from the Store: a model over your real hand, or just the accessory
     // (window.__dawnShowHands draws your own whole hand, for pictures of the game; players see their real hands)
-    const mh = handLook(ctx.myHand ? [ctx.myHand().model, ctx.myHand().acc] : null), show = window.__dawnShowHands === true, mkey = mh.model + "|" + mh.acc + "|" + show;
+    const mh = handLook(ctx.myHand ? [ctx.myHand().model, ctx.myHand().acc] : null), show = window.__dawnShowHands === true;
+    const own = show || (myLook && (mh.model !== "hand-none" || mh.acc !== "handacc-none")), mkey = mh.model + "|" + mh.acc + "|" + show + "|" + own;
     if (H.lookKey !== mkey) {
       if (H.view) { scene.remove(H.view.group); H.view.dispose(); H.view = null; }
-      if (show || mh.model !== "hand-none" || mh.acc !== "handacc-none") { H.view = KIT.make(mh.model, mh.acc, { renderer, accOnly: mh.model === "hand-none" && !show }); scene.add(H.view.group); }
+      if (own) { H.view = KIT.make(mh.model, mh.acc, { renderer, accOnly: mh.model === "hand-none" && !show }); scene.add(H.view.group); }
       H.lookKey = mkey;
     }
     if (H.view) { H.view.group.visible = true; H.view.update(pts); }
@@ -1053,7 +1104,7 @@ export async function start(ctx) {
     if (hd.type === "pamphlet") {
       myPamphlet.userData.target = 0;
       const p = myPamphlet.position;
-      if (lost || !onFelt(p) || p.y > 0.25) { const s = seatSpot(me ?? 0, "pamphlet"); flyObj(myPamphlet, s.setY(0.002), yawQ(seatFrames[me ?? 0].rotation.y + Math.PI + 0.25)); }
+      if (lost || !onFelt(p) || p.y > 0.25) { const s = seatSpot(me ?? 0, "pamphlet"); flyObj(myPamphlet, s.setY(0.002), yawQ(seatFrames[me ?? 0].rotation.y + 0.25)); }
       else flyObj(myPamphlet, p.clone().setY(0.002), yawQ(new THREE.Euler().setFromQuaternion(myPamphlet.quaternion, "YXZ").y));
       return;
     }
@@ -1307,6 +1358,8 @@ export async function start(ctx) {
   const mLeave = button("Leave Table", () => leaveTable(), { w: 0.12, h: 0.034, color: "#a33a3a", parent: menu }); mLeave.position.set(0, 0.03, 0);
   const mExit = button("Exit AR", () => end(), { w: 0.12, h: 0.034, color: "#4a4458", parent: menu }); mExit.position.set(0, -0.01, 0);
   // cards and chips go behind your real hands; switch it off if your hands ever look wrong
+  // your hand model and accessories on your own hands (other players always see them)
+  const mLook = button("My Hand Items: Hidden", () => { myLook = !myLook; try { localStorage.setItem("dawn-ar-myhands", myLook ? "on" : "off"); } catch { /* private */ } }, { w: 0.12, h: 0.028, color: "#3a2d63", parent: menu }); mLook.position.set(0, -0.078, 0);
   const mOcc = button("Hand Hiding: On", () => { occlusion = !occlusion; try { localStorage.setItem("dawn-ar-occlusion", occlusion ? "on" : "off"); } catch { /* private */ } }, { w: 0.12, h: 0.028, color: "#3a2d63", parent: menu }); mOcc.position.set(0, -0.045, 0);
   let menuShown = 0, dtNow = 0.016;
   function stepMenu(t) {
@@ -1322,6 +1375,7 @@ export async function start(ctx) {
     menuShown = show ? Math.min(1, menuShown + dtNow * 6) : Math.max(0, menuShown - dtNow * 6);   // (about a sixth of a second, at any frame rate)
     menu.visible = menuShown > 0.5 && mode !== "seat";
     mSit.setText(mySeat()?.out ? "I'm Back" : "Sit Out"); mSit.visible = me != null; mLeave.visible = me != null; mOcc.setText(occlusion ? "Hand Hiding: On" : "Hand Hiding: Off");
+    const hl = ctx.myHand?.() || {}; mLook.visible = (hl.model && hl.model !== "hand-none") || (hl.acc && hl.acc !== "handacc-none") ? true : false; mLook.setText(myLook ? "My Hand Items: Shown" : "My Hand Items: Hidden");
   }
   async function leaveTable() {
     if (me == null) return;
@@ -1443,7 +1497,7 @@ export async function start(ctx) {
     // pamphlets: yours can be picked up; the others lie at their seats
     stepPamphlet(myPamphlet, dt);
     myPamphlet.visible = me != null && mode === "play";
-    if (myPamphlet.visible && !myPamphlet.userData.placed) { myPamphlet.userData.placed = true; myPamphlet.position.copy(seatSpot(me, "pamphlet")).setY(0.002); myPamphlet.quaternion.copy(yawQ(seatFrames[me].rotation.y + Math.PI + 0.25)); }
+    if (myPamphlet.visible && !myPamphlet.userData.placed) { myPamphlet.userData.placed = true; myPamphlet.position.copy(seatSpot(me, "pamphlet")).setY(0.002); myPamphlet.quaternion.copy(yawQ(seatFrames[me].rotation.y + 0.25)); }
     if (me == null) myPamphlet.userData.placed = false;
     otherPamphlets.forEach((p, i) => { p.visible = i !== me && !!view?.seats[i] && mode !== "place"; stepPamphlet(p, dt); });
     // chips: stacks, bets, the pot, and chips sliding about
@@ -1483,7 +1537,7 @@ export async function start(ctx) {
     // the message in front of you
     if (hud.visible) {
       if (t > messageUntil) hud.visible = false;
-      const head = camera.getWorldPosition(V()), fwd = camera.getWorldDirection(V()), want = head.clone().addScaledVector(fwd, 0.7).add(new THREE.Vector3(0, -0.18, 0));
+      const head = camera.getWorldPosition(V()), fwd = camera.getWorldDirection(V()), want = head.clone().addScaledVector(fwd.setY(Math.max(-0.2, Math.min(0.2, fwd.y))).normalize(), 0.75).add(new THREE.Vector3(0, 0.14, 0));
       hud.position.lerp(want, hud.userData.placed ? 0.06 : 1); hud.userData.placed = true;
     }
     // the light comes from above the table, so cards and chips cast soft shadows on the felt

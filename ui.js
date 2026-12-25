@@ -2574,11 +2574,31 @@ function startDawnClicker() {
       $("ask").addEventListener("close", stop, { once: true });
       let jsQR;
       try { jsQR = await lib("lib/jsqr.min.js", "jsQR"); } catch (e) { note.textContent = e.message; return; }
-      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
+      // A Quest has a selfie camera that only films your avatar ("camera 0, facing front") and two cameras on the front of
+      // the headset that see your room ("camera 1" and "camera 2", "facing back"). The QR code needs one of those.
+      const avatarCam = d => /front|avatar|virtual|selfie|user/i.test(d.label || "");
+      const open = id => navigator.mediaDevices.getUserMedia({ audio: false, video: id ? { deviceId: { exact: id }, width: { ideal: 1280 }, height: { ideal: 960 } } : { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } } });
+      let cams = [], camAt = 0;
+      const sorted = async () => { const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+        const room = all.filter(d => /back|rear|environment|world|passthrough/i.test(d.label) && !avatarCam(d)), other = all.filter(d => !room.includes(d) && !avatarCam(d));
+        return [...room, ...other, ...all.filter(avatarCam)]; };
+      const play = async id => { stream?.getTracks().forEach(t => t.stop()); stream = await open(id); if (done) return stop(); video.srcObject = stream; video.play().catch(() => {});
+        const cur = cams.find(d => d.deviceId === stream.getVideoTracks()[0]?.getSettings().deviceId);
+        note.classList.toggle("wait", !!cur && avatarCam(cur));
+        note.textContent = cur && avatarCam(cur) ? "That's the camera that films your avatar. Allow Headset Cameras for this site (the lock icon next to the address), then try again." : "Look at the QR code on your computer screen"; };
+      const swap = h("button", { type: "button", hidden: "" }, "Switch Camera");
+      swap.onclick = async () => { if (cams.length < 2) return; camAt = (camAt + 1) % cams.length; try { await play(cams[camAt].deviceId); } catch { /* that one won't open: try the next */ } };
+      $("ask").querySelector(".row")?.append(swap);
+      try {
+        stream = await open();                 // (asks for the camera; after that the cameras' names can be read)
+        cams = await sorted();
+        const id = cams[0]?.deviceId, cur = stream.getVideoTracks()[0]?.getSettings().deviceId;
+        await play(id && id !== cur ? id : cur || undefined);
+        camAt = Math.max(0, cams.findIndex(d => d.deviceId === stream?.getVideoTracks()[0]?.getSettings().deviceId));
+        swap.hidden = cams.length < 2;
+      }
       catch { note.textContent = "The camera couldn't start. Allow Dawn Clicker to use your headset cameras (the lock icon next to the address), or enter a code instead."; note.classList.add("wait"); return; }
       if (done) return stop();
-      video.srcObject = stream; video.play().catch(() => {});
-      note.textContent = "Look at the QR code on your computer screen";
       const cv = document.createElement("canvas"), g = cv.getContext("2d", { willReadFrequently: true });
       const tick = async () => {
         if (done) return;
