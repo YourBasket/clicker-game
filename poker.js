@@ -83,24 +83,59 @@ const DawnPoker = (() => {
   // ---------- AR poker on a Quest 3 (ar-poker.js): loaded only on headsets that can do mixed reality ----------
   const headset = () => /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);
   let AR = null, inAR = false;
-  // (AR poker is only open to the developer while it's tried out: checked once the game has said who you are)
-  let arTried = false;
-  async function arCheck() {
-    if (AR || arTried || !host?.arOK?.()) return;
-    arTried = true;
+  const arCheck = (async () => {
     try {
-      if (!navigator.xr || !(await navigator.xr.isSessionSupported("immersive-ar"))) return;
+      if (!navigator.xr || !(await navigator.xr.isSessionSupported("immersive-ar"))) return false;
       const v = (document.querySelector('script[src*="poker.js"]')?.src.split("?")[1]) || "";
       AR = await import("./ar-poker.js" + (v ? "?" + v : ""));
       button(); if (el && !el.hidden) (tableId ? draw() : showLobby());
-    } catch (e) { console.warn("AR poker unavailable", e); }
+      return true;
+    } catch (e) { console.warn("AR poker unavailable", e); return false; }
+  })();
+  // ---------- voice chat at the AR and mixed tables (poker-voice.js): it keeps going in and out of AR ----------
+  let voice = null;
+  const getVoice = () => voice || (voice = window.__dawnVoice = window.DawnVoice?.create({ call, onChange: () => drawVoice() }) || null);
+  function stopVoice() { if (voice?.on()) voice.stop(); }
+  function drawVoice() {
+    const box = document.getElementById("pkrVoice"); if (!box) return;
+    const v = getVoice();
+    if (!v) { box.replaceChildren(); return; }
+    if (!v.on()) { box.replaceChildren(h("button", { class: "small pkrvoicebtn", type: "button", onclick: async () => { try { await v.start(); host.say("You joined the voice chat"); } catch (e) { host.say(e.message); } } }, "Join Voice Chat")); return; }
+    const n = v.inVoice().size;
+    box.replaceChildren(
+      h("span", { class: "pkrvoicen" + (v.muted() ? " muted" : "") }, `${v.muted() ? "Muted" : "Voice On"} · ${n} in the chat`),
+      h("button", { class: "small", type: "button", onclick: () => v.setMuted(!v.muted()) }, v.muted() ? "Unmute" : "Mute"),
+      h("button", { class: "small", type: "button", onclick: () => v.stop() }, "Leave Voice"));
+  }
+
+  // ---------- a mixed table, on a computer: a 3D view of the table, to watch the AR players move ----------
+  let arMod = null, watcher = null, watchFor = null, stillAt = 0;
+  const watchEl = h("div", { class: "pkrwatch3d", "aria-label": "3D view of the table" });
+  let watchOn = true; try { watchOn = localStorage.getItem("dawn-pkr-watch") !== "off"; } catch { /* private */ }
+  const loadAR = () => {
+    const v = (document.querySelector('script[src*="poker.js"]')?.src.split("?")[1]) || "";
+    return arMod || (arMod = import("./ar-poker.js" + (v ? "?" + v : "")).catch(e => { arMod = null; throw e; }));
+  };
+  function stopWatch() { const w = watcher; watcher = null; watchFor = null; try { w?.end(); } catch { /* already gone */ } watchEl.replaceChildren(); }
+  async function startWatch(id) {
+    if (watchFor === id || inAR || !watchOn) return;
+    stopWatch(); watchFor = id;
+    try {
+      const m = await loadAR();
+      if (watchFor !== id) return;
+      const w = await m.start({ view: watchEl, tableId: id, call, fmt: n => host.fmt(n), say: () => {}, sfx: () => {}, dust: () => host.dust(), take: () => false, give: () => {},
+        myDawn: () => host.dawnPic?.(), myHand: () => host.handLook?.() || {}, voice: getVoice(), onEnd: () => { if (watcher === w) watcher = null; } });
+      if (watchFor !== id) { w.end(); return; }
+      watcher = w; window.__dawnWatch = w;
+    } catch (e) { console.warn("3D view unavailable", e); watchFor = null; watchEl.replaceChildren(h("p", { class: "pkrmsg" }, "The 3D view couldn't load on this browser.")); }
   }
   function startAR(id) {
     if (!AR || inAR) return;
-    stop(); inAR = true; tableId = id;
+    stopWatch(); stop(); inAR = true; tableId = id;
     AR.start({
       tableId: id, call, fmt: n => host.fmt(n), say: t => host.say(t), sfx: (n, a) => host.sfx(n, a),
       dust: () => host.dust(), take: n => host.take(n), give: n => host.give(n), myDawn: () => host.dawnPic?.(), myHand: () => host.handLook?.() || {},
+      voice: getVoice(),
       leave: async () => { await leave(); },
       onEnd: () => { inAR = false; if (el && !el.hidden) showTable(id); },
     }).then(r => { window.__dawnAR = r; }).catch(e => { inAR = false; host.say(e.message || "AR couldn't start"); showTable(id); });
@@ -122,7 +157,7 @@ const DawnPoker = (() => {
       if (!confirm("Leave the table? You'll fold if you're in a hand, and the chips you have left go back to your David Dust.")) return;
       await leave();
     }
-    stop();
+    stop(); stopWatch(); stopVoice();
     el.hidden = true;
     document.body.classList.remove("pokeropen");
     tableId = null; view = null;
@@ -392,7 +427,7 @@ const DawnPoker = (() => {
 
   // ---------- the lobby ----------
   async function showLobby() {
-    stop(); tableId = null; view = null; buyFor = null;
+    stop(); stopWatch(); stopVoice(); tableId = null; view = null; buyFor = null;
     const body = document.getElementById("pkrBody");
     drawDust();
     try { lobby = await call("/poker/lobby"); } catch (e) { body.replaceChildren(h("p", { class: "pkrmsg" }, e.message)); poll = setTimeout(showLobby, 5000); return; }
@@ -400,14 +435,14 @@ const DawnPoker = (() => {
     if (lobby.seatedAt) return showTable(lobby.seatedAt);   // you're still sitting at a table (you came back after leaving the page)
     body.replaceChildren(
       h("p", { class: "pkrintro" }, `No-Limit Texas Hold'em against other players, for David Dust. Pick a table, take a seat, and buy in. When you stand up, the chips you have left go back to your David Dust.`),
-      h("div", { class: "pkrtables" }, lobby.tables.map(t => h("button", { class: "pkrtable" + (t.ar ? " pkrtablear" : ""), type: "button",
-        onclick: () => !t.ar ? showTable(t.id) : AR ? startAR(t.id) : host.say("Dawn Reality is the AR table: open Dawn Clicker on your Quest 3 to play there (link your devices in Settings → Devices)") },
+      h("div", { class: "pkrtables" }, lobby.tables.map(t => h("button", { class: "pkrtable" + (t.ar ? " pkrtablear" : "") + (t.mixed ? " pkrtablemix" : ""), type: "button",
+        onclick: () => !t.ar || t.mixed ? showTable(t.id) : AR ? startAR(t.id) : host.say("Dawn Reality is the AR table: open Dawn Clicker on your Quest 3 to play there (link your devices in Settings → Devices)") },
         h("b", null, t.name),
         h("span", null, `Blinds ${fmt(t.sb)} / ${fmt(t.bb)}`),
         h("span", null, `Buy in any amount from ${fmt(t.minBuy)}`),
         h("span", { class: "pkrseats" }, `${t.players.length} of ${t.seats} seats taken`),
         h("small", null, t.players.length ? t.players.join(", ") : "Nobody's playing yet"),
-        t.ar ? h("span", { class: "pkrar" + (AR ? "" : " off") }, AR ? "Play in AR" : "Quest 3 Only") : ""))));
+        t.mixed ? h("span", { class: "pkrar mix" }, AR ? "AR or Computer" : "AR + Computer") : t.ar ? h("span", { class: "pkrar" + (AR ? "" : " off") }, AR ? "Play in AR" : "Quest 3 Only") : ""))));
     poll = setTimeout(showLobby, 4000);
   }
 
@@ -425,6 +460,8 @@ const DawnPoker = (() => {
       const changed = !view || v.version !== view.version, old = view;
       view = v; fetchedAt = Date.now();
       if (changed) draw(old); else clock();   // (only redraw when something happened, so the raise slider isn't reset under you)
+      if (v.me == null) stopVoice();   // (you're not at the table any more)
+      if (v.mixed && v.me != null && !watcher && Date.now() - stillAt > 1000) { stillAt = Date.now(); const mh = host.handLook?.() || {}; call("/poker/pose", { pose: { d: String(host.dawnPic?.() || "").slice(0, 80), hk: [mh.model || "hand-none", mh.acc || "handacc-none"] } }).catch(() => {}); }
     } catch (e) { host.say(e.message); }
     if (tableId && !inAR) poll = setTimeout(refresh, 700);
   }
@@ -450,13 +487,22 @@ const DawnPoker = (() => {
         h("button", { class: "small", type: "button", onclick: async () => { if (v.me != null) { if (!confirm("Stand up? You'll fold if you're in a hand, and the chips you have left go back to your David Dust.")) return; await leave(); } showLobby(); } }, v.me != null ? "Stand Up" : "Back to Tables"),
         h("span", null, `${v.name} · Blinds ${fmt(v.sb)} / ${fmt(v.bb)} · Hand #${v.hand}`),
         AR && v.ar ? h("button", { class: "small main pkrarbtn", type: "button", onclick: () => startAR(tableId) }, v.me != null ? "Enter AR" : "Play in AR") : "",
+        v.ar && v.me != null && window.DawnVoice ? h("span", { id: "pkrVoice", class: "pkrvoice" }) : "",
         v.me != null ? h("button", { class: "small", type: "button", onclick: () => send(v.seats[v.me].out ? "back" : "sitout") }, v.seats[v.me].out ? "I'm Back" : "Sit Out Next Hand") : ""),
-      h("div", { class: "pkrmain" }, table, h("div", { class: "pkrlog" }, h("b", null, "Table"), v.log.slice().reverse().map((l, k) => {
-        const me = v.me != null && l.startsWith(v.seats[v.me].name + " ");
-        return h("span", { class: [k ? "" : "new", / wins /.test(l) ? "win" : "", /^Hand #/.test(l) ? "hand" : "", me ? "mine" : ""].join(" ").trim() || null }, l);
-      }))),
+      h("div", { class: "pkrmain" + (v.mixed && !inAR ? " withwatch" + (watchOn ? "" : " watchoff") : "") }, table, h("div", { class: "pkrside" },
+        // a mixed table, on a computer: the 3D table, to watch the AR players' heads, hands and cards move
+        v.mixed && !inAR ? h("div", { class: "pkrwatch" + (watchOn ? "" : " off") },
+          h("div", { class: "pkrwatchbar" }, h("b", null, "3D Table"),
+            h("button", { class: "small", type: "button", onclick: () => { watchOn = !watchOn; try { localStorage.setItem("dawn-pkr-watch", watchOn ? "on" : "off"); } catch { /* private */ } if (!watchOn) stopWatch(); draw(); } }, watchOn ? "Hide" : "Show 3D View")),
+          watchOn ? [watchEl, h("small", { class: "pkrwatchtip" }, "Watch the AR players live. Drag to look around, scroll to zoom, double-click for your seat.")] : "") : "",
+        h("div", { class: "pkrlog" }, h("b", null, "Table"), v.log.slice().reverse().map((l, k) => {
+          const me = v.me != null && l.startsWith(v.seats[v.me].name + " ");
+          return h("span", { class: [k ? "" : "new", / wins /.test(l) ? "win" : "", /^Hand #/.test(l) ? "hand" : "", me ? "mine" : ""].join(" ").trim() || null }, l);
+        })))),
       controls(v),
       buyFor != null ? buyPanel(v) : "");
+    if (v.mixed && !inAR && watchOn) startWatch(tableId); else if (watchFor) stopWatch();
+    drawVoice();
     // your turn: a sound, once
     if (v.me != null && v.toAct === v.me && myTurnSeen !== v.version) { myTurnSeen = v.version; host.sfx("notice"); }
     const res = JSON.stringify(v.results);
@@ -519,6 +565,9 @@ const DawnPoker = (() => {
   }
   // the turn timer: a ring around whoever's turn it is
   function clock() {
+    // voice chat: a mic on everyone in it, and a green glow on whoever's talking
+    if (voice?.on() && el) { const iv = voice.inVoice(); el.querySelectorAll(".pkrseat[data-i]").forEach(d => { const i = +d.dataset.i; d.classList.toggle("invoice", iv.has(i)); d.classList.toggle("talking", iv.has(i) && voice.talking(i)); }); }
+    else if (el) el.querySelectorAll(".pkrseat.invoice").forEach(d => d.classList.remove("invoice", "talking"));
     if (!view || view.toAct == null) return;
     const left = Math.max(0, view.timeLeft - (Date.now() - fetchedAt) / 1000), k = left / view.turnTime;
     const ring = el.querySelector(`.pkrring[data-seat="${view.toAct}"]`);
@@ -568,6 +617,7 @@ const DawnPoker = (() => {
     refresh();
   }
   async function leave() {
+    stopVoice();
     try { await call("/poker/leave", {}); } catch (e) { host.say(e.message); }
     // if you left in the middle of a hand, your chips come back when the hand is over: keep checking for a while
     waitUntil = Date.now() + 15 * 60 * 1000;
@@ -594,9 +644,9 @@ const DawnPoker = (() => {
     host = api;
     const b = document.getElementById("pokerBtn");
     if (b) b.onclick = openRoom;
-    button(); arCheck();
+    button();
     addEventListener("resize", button);
-    setInterval(() => { button(); arCheck(); }, 3000);
+    setInterval(button, 3000);
     if (host.token() && host.name()) setTimeout(claim, 3000);   // anything left over from last time (or a server restart)
     setInterval(() => { if (waitUntil > Date.now()) claim(); }, 5000);
   }

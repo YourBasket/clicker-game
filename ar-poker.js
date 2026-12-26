@@ -375,38 +375,52 @@ export function HandKit(THREE) {
 // ============================================================================
 export async function start(ctx) {
   // ctx: { tableId, call(path, body), fmt, say, sfx, dust, take, give, onEnd, leave, myDawn (your equipped Dawn's picture) }
+  // ctx.view: an element on the page. Then there's no headset: the table is drawn in that box, for players on a computer
+  // at a mixed table to watch the AR players (you look around by dragging; you play with the normal poker buttons)
+  const VIEW = ctx.view || null;
+  const VOICE = ctx.voice || null;   // voice chat at the table (poker-voice.js), shared with the normal poker screen
   const fmt = n => String(ctx.fmt(n)).replace(/\.00(?=\D|$)/, "");
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(1);
-  renderer.setSize(innerWidth, innerHeight);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !VIEW });
+  const boxSize = () => VIEW ? [Math.max(200, VIEW.clientWidth), Math.max(150, VIEW.clientHeight)] : [innerWidth, innerHeight];
+  renderer.setPixelRatio(VIEW ? Math.min(devicePixelRatio || 1, 1.5) : 1);
+  renderer.setSize(...boxSize());
   renderer.setClearColor(0x000000, 0);
-  renderer.xr.enabled = true;
-  renderer.xr.setReferenceSpaceType("local-floor");
+  renderer.xr.enabled = !VIEW;
+  if (!VIEW) renderer.xr.setReferenceSpaceType("local-floor");
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-  renderer.domElement.className = "arcanvas";
-  document.body.append(renderer.domElement);
+  renderer.domElement.className = VIEW ? "arview" : "arcanvas";
+  (VIEW || document.body).append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 30);
+  const camera = new THREE.PerspectiveCamera(VIEW ? 50 : 70, boxSize()[0] / boxSize()[1], 0.01, 30);
   scene.add(new THREE.HemisphereLight(0xfff4e6, 0x3a2a40, 1.25));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.002;
   Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.1, far: 4 });
   scene.add(sun, sun.target);
 
-  // ---------- the session ----------
-  const session = await navigator.xr.requestSession("immersive-ar", {
+  // ---------- the session (none when watching on a computer) ----------
+  const session = VIEW ? null : await navigator.xr.requestSession("immersive-ar", {
     requiredFeatures: ["local-floor"],
     optionalFeatures: ["hand-tracking", "hit-test"],
   });
-  await renderer.xr.setSession(session);
-  let refSpace = renderer.xr.getReferenceSpace();
+  if (session) await renderer.xr.setSession(session);
+  let refSpace = session ? renderer.xr.getReferenceSpace() : null;
   let hitSource = null;
-  try { const viewer = await session.requestReferenceSpace("viewer"); hitSource = await session.requestHitTestSource?.({ space: viewer }); } catch { hitSource = null; }
+  if (session) try { const viewer = await session.requestReferenceSpace("viewer"); hitSource = await session.requestHitTestSource?.({ space: viewer }); } catch { hitSource = null; }
+  // watching on a computer: a dark room with a floor, and the box keeps its size
+  let resizer = null;
+  if (VIEW) {
+    scene.background = new THREE.Color(0x150f26);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x241a3d, roughness: 1 }));
+    floor.receiveShadow = true; scene.add(floor);
+    resizer = new ResizeObserver(() => { const [w, h] = boxSize(); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); });
+    resizer.observe(VIEW);
+  }
 
   // ============================================================================
   // TEXT AND PICTURES (drawn on canvases)
@@ -816,7 +830,10 @@ export async function start(ctx) {
     const photoMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
     const photo = new THREE.Mesh(new THREE.CircleGeometry(0.085, 40), photoMat); photo.position.set(0, 0, -0.1); photo.rotation.y = Math.PI;
     const frame = new THREE.Mesh(new THREE.TorusGeometry(0.087, 0.007, 8, 40), skin); frame.position.copy(photo.position);
-    const headG = new THREE.Group(); headG.add(head, photo, frame);
+    // a green glow round their face while they talk in the voice chat
+    const talk = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.009, 8, 48), new THREE.MeshBasicMaterial({ color: 0x3ee08a, transparent: true, opacity: .9, toneMapped: false }));
+    talk.position.copy(photo.position); talk.visible = false;
+    const headG = new THREE.Group(); headG.add(head, photo, frame, talk);
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.28, 6, 16), new THREE.MeshStandardMaterial({ color: color.clone().multiplyScalar(.55), roughness: .8, transparent: true, opacity: .85 }));
     body.scale.set(1.15, 1, .62); body.castShadow = true;
     const tag = label(name, { size: 0.04 }); tag.position.y = 0.2;
@@ -826,7 +843,7 @@ export async function start(ctx) {
     const hands = [0, 1].map(() => ({ model: null, key: "" }));
     const cards = [makeCard(), makeCard()]; cards.forEach(c => { c.visible = false; });
     table.add(g);
-    return { seat, name, g, headG, body, tag, hands, cards, color, samples: [], held: [false, false], photoMat, pic: "" };
+    return { seat, name, g, headG, body, tag, hands, cards, color, samples: [], held: [false, false], photoMat, pic: "", talk };
   }
   // only pictures from the game itself (images/...), never an address someone else sends
   const PIC_OK = /^images\/[\w\-./]+\.(jpe?g|png|gif|webp)$/i;
@@ -848,6 +865,13 @@ export async function start(ctx) {
     for (let i = s.length - 1; i > 0; i--) if (s[i - 1].t <= rt) { s0 = s[i - 1]; s1 = s[i]; break; }
     const k = s1.t > s0.t ? clamp((rt - s0.t) / (s1.t - s0.t), 0, 1) : 1, P0 = s0.p, P1 = s1.p;
     if (P1.d !== a.pic) setPic(a, P1.d);
+    if (!P1.h) {
+      // a player on a computer at a mixed table: they sit still in their seat, looking at the table
+      const f = seatFrames[a.seat], yq = yawQ(f.rotation.y);
+      const hp = new THREE.Vector3(0, 0.47, 0.3).applyMatrix4(f.matrix);
+      a.headG.position.copy(hp); a.headG.quaternion.copy(yq).multiply(Q().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.3));
+      a.body.position.set(hp.x, hp.y - 0.42, hp.z).add(new THREE.Vector3(0, 0, 0.06).applyQuaternion(yq)); a.body.quaternion.copy(yq);
+    }
     if (P1.h) {
       const hp = unpack(P0.h, 0).lerp(unpack(P1.h, 0), k), hq = unq(P0.h, 3).slerp(unq(P1.h, 3), k);
       a.headG.position.copy(hp); a.headG.quaternion.copy(hq);
@@ -888,7 +912,7 @@ export async function start(ctx) {
   // your hand model and accessories: everyone else always sees them on your hands, live. On your OWN hands they're
   // hidden unless you turn them on in the wrist menu, so nothing gets in the way of your real hands
   let myLook = false; try { myLook = localStorage.getItem("dawn-ar-myhands") === "on"; } catch { /* private */ }
-  const hands = [0, 1].map(i => {
+  const hands = VIEW ? [] : [0, 1].map(i => {
     const group = renderer.xr.getHand(i); scene.add(group);
     const occ = new THREE.InstancedMesh(sphereGeo, occluder, 25 + BONES.length); occ.renderOrder = -1; occ.frustumCulled = false; scene.add(occ);
     const H = { i, group, occ, side: null, tracked: false, pinch: false, grip: false, pinchPt: V(), prevPt: V(), vel: V(), frame: new THREE.Matrix4(), holding: null,
@@ -1224,7 +1248,7 @@ export async function start(ctx) {
 
   // a message in front of you that follows your gaze lazily
   const hud = label(" ", { size: 0.032 }); hud.userData.billboard = true; hud.visible = false; scene.add(hud);
-  function say(text, secs = 2.5, big = false) { message = text; messageUntil = now() + secs; setLabel(hud, text, { size: big ? 0.04 : 0.032 }); hud.visible = true; }
+  function say(text, secs = 2.5, big = false) { message = text; messageUntil = now() + secs; if (VIEW) return; setLabel(hud, text, { size: big ? 0.04 : 0.032 }); hud.visible = true; }
 
   // ============================================================================
   // 1. PLACING THE TABLE
@@ -1358,6 +1382,13 @@ export async function start(ctx) {
   const mLeave = button("Leave Table", () => leaveTable(), { w: 0.12, h: 0.034, color: "#a33a3a", parent: menu }); mLeave.position.set(0, 0.03, 0);
   const mExit = button("Exit AR", () => end(), { w: 0.12, h: 0.034, color: "#4a4458", parent: menu }); mExit.position.set(0, -0.01, 0);
   // cards and chips go behind your real hands; switch it off if your hands ever look wrong
+  // voice chat: join, mute, leave (it keeps going on the normal poker screen too)
+  const mVoice = button("Join Voice Chat", async () => {
+    if (!VOICE) return;
+    if (VOICE.on()) { VOICE.stop(); say("You left the voice chat", 2); return; }
+    try { await VOICE.start(); say("You joined the voice chat", 2.5); } catch (e) { say(e.message + ". You can also join on the poker screen before going into AR", 5); }
+  }, { w: 0.12, h: 0.03, color: "#1f7a52", parent: menu }); mVoice.position.set(0, 0.185, 0);
+  const mMute = button("Mute Mic", () => VOICE?.setMuted(!VOICE.muted()), { w: 0.12, h: 0.03, color: "#3a2d63", parent: menu }); mMute.position.set(0, 0.148, 0);
   // your hand model and accessories on your own hands (other players always see them)
   const mLook = button("My Hand Items: Hidden", () => { myLook = !myLook; try { localStorage.setItem("dawn-ar-myhands", myLook ? "on" : "off"); } catch { /* private */ } }, { w: 0.12, h: 0.028, color: "#3a2d63", parent: menu }); mLook.position.set(0, -0.078, 0);
   const mOcc = button("Hand Hiding: On", () => { occlusion = !occlusion; try { localStorage.setItem("dawn-ar-occlusion", occlusion ? "on" : "off"); } catch { /* private */ } }, { w: 0.12, h: 0.028, color: "#3a2d63", parent: menu }); mOcc.position.set(0, -0.045, 0);
@@ -1374,7 +1405,9 @@ export async function start(ctx) {
     }
     menuShown = show ? Math.min(1, menuShown + dtNow * 6) : Math.max(0, menuShown - dtNow * 6);   // (about a sixth of a second, at any frame rate)
     menu.visible = menuShown > 0.5 && mode !== "seat";
-    mSit.setText(mySeat()?.out ? "I'm Back" : "Sit Out"); mSit.visible = me != null; mLeave.visible = me != null; mOcc.setText(occlusion ? "Hand Hiding: On" : "Hand Hiding: Off");
+    mSit.setText(mySeat()?.out ? "I'm Back" : "Sit Out"); mSit.visible = me != null; mLeave.visible = me != null;
+    mVoice.visible = !!VOICE && me != null; mVoice.setText(VOICE?.on() ? "Leave Voice Chat" : "Join Voice Chat");
+    mMute.visible = !!VOICE?.on() && me != null; mMute.setText(VOICE?.muted() ? "Unmute Mic" : "Mute Mic"); mOcc.setText(occlusion ? "Hand Hiding: On" : "Hand Hiding: Off");
     const hl = ctx.myHand?.() || {}; mLook.visible = (hl.model && hl.model !== "hand-none") || (hl.acc && hl.acc !== "handacc-none") ? true : false; mLook.setText(myLook ? "My Hand Items: Shown" : "My Hand Items: Hidden");
   }
   async function leaveTable() {
@@ -1393,8 +1426,14 @@ export async function start(ctx) {
   const pq = q => [Math.round(q.x * 1e4), Math.round(q.y * 1e4), Math.round(q.z * 1e4), Math.round(q.w * 1e4)];
   let poseBusy = false, lastPose = 0;
   async function sendPose(t) {
-    if (poseBusy || me == null || t - lastPose < 0.1 || mode === "place") return;
+    if (poseBusy || t - lastPose < 0.1 || mode === "place" || (me == null && !VIEW)) return;
     lastPose = t; poseBusy = true;
+    if (VIEW) {
+      const mh = ctx.myHand?.() || {};
+      const body = me == null ? { watch: true, table: ctx.tableId } : { pose: { d: String(ctx.myDawn?.() || "").slice(0, 80), hk: [String(mh.model || "hand-none").slice(0, 24), String(mh.acc || "handacc-none").slice(0, 24)] } };
+      try { gotOthers(await ctx.call("/poker/pose", body)); } catch { /* try again next time */ }
+      poseBusy = false; return;
+    }
     const tq = table.getWorldQuaternion(Q()).invert();
     const head = toTable(camera.getWorldPosition(V())), hq = tq.clone().multiply(camera.getWorldQuaternion(Q()));
     const mh = ctx.myHand?.() || {};
@@ -1408,8 +1447,11 @@ export async function start(ctx) {
     if (c.some(Boolean)) pose.c = c;
     const hc = hands.filter(H => H.holding?.type === "chips").map(H => [...pk(toTable(V().setFromMatrixPosition(H.frame))), H.holding.n, H.holding.k]);
     if (hc.length) pose.hc = hc;
-    try {
-      const d = await ctx.call("/poker/pose", { pose });
+    try { gotOthers(await ctx.call("/poker/pose", { pose })); } catch { /* try again next time */ }
+    poseBusy = false;
+  }
+  function gotOthers(d) {
+    {
       const tt = now(), seen = new Set();
       for (const o of d.others || []) {
         seen.add(o.seat);
@@ -1420,8 +1462,7 @@ export async function start(ctx) {
         if (!last || last.js !== js) { a.samples.push({ t: Math.max(tt - (o.age || 0), last ? last.t + 0.02 : 0), p: o.pose, js }); if (a.samples.length > 8) a.samples.shift(); }
       }
       for (const [s, a] of remotes) if (!seen.has(s)) { dropAvatar(a); remotes.delete(s); }
-    } catch { /* try again next time */ }
-    poseBusy = false;
+    }
   }
 
   // ============================================================================
@@ -1434,11 +1475,31 @@ export async function start(ctx) {
   const seatTags = Array.from({ length: SEATS }, (_, i) => { const l = label(" ", { size: 0.028 }); l.visible = false; table.add(l); return l; });
   let lastT = now();
   let frames = 0;
+  const cam = { yaw: 0, pitch: 0.62, dist: 1.55, aimed: -2, dragged: false };
+  if (VIEW) {
+    const el = renderer.domElement; let drag = null;
+    el.style.touchAction = "none"; el.style.cursor = "grab";
+    el.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch }; el.setPointerCapture(e.pointerId); el.style.cursor = "grabbing"; });
+    el.addEventListener("pointermove", e => { if (!drag) return; cam.dragged = true; cam.yaw = drag.yaw - (e.clientX - drag.x) * 0.006; cam.pitch = clamp(drag.pitch + (e.clientY - drag.y) * 0.004, 0.15, 1.35); });
+    const up = () => { drag = null; el.style.cursor = "grab"; };
+    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    el.addEventListener("wheel", e => { e.preventDefault(); cam.dist = clamp(cam.dist * (e.deltaY > 0 ? 1.08 : 1 / 1.08), 0.7, 2.6); }, { passive: false });
+    el.addEventListener("dblclick", () => { cam.dragged = false; cam.aimed = -2; });
+  }
+  function stepWatchCamera() {
+    // look from behind your seat; when you sit somewhere new (or double-click), it moves there
+    const seat = me ?? 0;
+    if (!cam.dragged && cam.aimed !== seat) { const p = seatFrames[seat].position; cam.yaw = Math.atan2(p.x, p.z); cam.pitch = 0.62; cam.dist = 1.55; cam.aimed = seat; }
+    const c = table.position.clone().add(new THREE.Vector3(0, 0.05, 0));
+    camera.position.set(c.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist, c.y + Math.sin(cam.pitch) * cam.dist, c.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist);
+    camera.lookAt(c.x, c.y - 0.05, c.z);
+  }
   renderer.setAnimationLoop((time, frame) => {
     frames++;
     if (stopped) return;
     const t = now(), realDt = t - lastT, dt = Math.min(0.05, realDt); lastT = t; dtNow = Math.min(0.25, realDt);
-    refSpace = renderer.xr.getReferenceSpace();
+    if (VIEW) { if (!VIEW.isConnected) return end(); stepWatchCamera(); }
+    else refSpace = renderer.xr.getReferenceSpace();
     if (renderer.xr.isPresenting && renderer.xr.updateCamera) renderer.xr.updateCamera(camera);
     table.updateMatrixWorld(true);
     hands.forEach(H => readHand(H, dt));
@@ -1490,6 +1551,8 @@ export async function start(ctx) {
     // other players' held cards take the place of the ones on their table spot
     for (const [s, a] of remotes) {
       stepAvatar(a, t);
+      a.talk.visible = !!(VOICE?.on() && VOICE.inVoice().has(s) && VOICE.talking(s));
+      if (a.talk.visible) a.talk.scale.setScalar(1 + Math.sin(t * 12) * 0.03);
       const sc = SEAT_CARDS[s][0] ? SEAT_CARDS[s] : null;
       a.cards.forEach((c, k) => { if (!a.held[k] || !sc || sc[k].userData.mucked || !view?.seats[s]?.inHand) c.visible = false; });
       if (sc) sc.forEach((c, k) => { if (!c.userData.fly && !c.userData.mucked && view?.seats[s]?.inHand && view.phase !== "showdown") c.visible = !a.held[k]; });
@@ -1544,21 +1607,29 @@ export async function start(ctx) {
     sun.position.copy(table.position).add(new THREE.Vector3(0.3, 1.6, 0.4)); sun.target.position.copy(table.position);
     flushChips(); billboards();
     sendPose(t);
-    renderer.render(scene, camera);
+    if (VOICE?.on() && !VIEW) {
+      const head = camera.getWorldPosition(V()), fwd = camera.getWorldDirection(V()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(Q()));
+      VOICE.spatialize(head, fwd, up, s => { const a = remotes.get(s); return a?.g.visible ? a.headG.getWorldPosition(V()) : view?.seats[s] ? seatFrames[s].getWorldPosition(V()).add(new THREE.Vector3(0, 0.45, 0)) : null; });
+    }
+    if (!VIEW || VIEW.offsetParent !== null) renderer.render(scene, camera);   // (not while the box is hidden)
   });
 
   // ============================================================================
   // ENDING
   // ============================================================================
-  function end() { if (!stopped) session.end().catch(() => {}); }
-  session.addEventListener("end", () => {
-    stopped = true; renderer.setAnimationLoop(null);
+  const finish = () => {
+    if (stopped) return;
+    stopped = true; renderer.setAnimationLoop(null); resizer?.disconnect();
+    if (!VIEW) VOICE?.plain();   // (back on the normal screen, voices sound normal again)
     renderer.domElement.remove(); renderer.dispose();
     ctx.onEnd?.();
-  });
+  };
+  function end() { if (VIEW) finish(); else if (!stopped) session.end().catch(() => {}); }
+  session?.addEventListener("end", finish);
   poll0 = async () => { try { const v = await ctx.call(`/poker/state?table=${ctx.tableId}`); if (v.version !== view?.version) applyState(view, v); view = v; view.at = now(); } catch { /* the next poll */ } };
   await poll0(); poll();
-  say("Point your hand where you want the poker table, then pinch", 4);
+  if (VIEW) { table.visible = true; table.position.set(0, FLOOR_H, 0); base.visible = true; mode = "play"; }
+  else say("Point your hand where you want the poker table, then pinch", 4);
   return { end, debug: { said: () => message, frames: () => frames, hands, table, view: () => view, scene, camera, seatCards, myPamphlet, pending: () => pending, mode: () => mode, buttons, towerSpots, seatSpot, remotes, boardCards,
     btn: text => buttons.filter(b => b.userData.text === text && visibleUp(b)).map(b => { const v = b.getWorldPosition(V()); return [v.x, v.y, v.z]; }) } };
 }

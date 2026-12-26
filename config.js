@@ -237,7 +237,7 @@ const GAME = {
     name: "The Dawnverse",
     title: "The Dawnverse takes over!",
     message: "With Dawnos gone, the Dawnverse has taken over. Dawn's phase no longer follows her level: Phase Up with Dawns and Compound D, the blue serum your collectors now search for. Level up every Dawn you've collected in My Dawns, and fill the syringe in the Compound D tab...",
-    stageUp: { dawns: 1e19, dawnsGrowth: 5.3, cd: 4e7, cdGrowth: 3 },
+    stageUp: { dawns: 1e19, dawnsGrowth: 6.3, cd: 4e7, cdGrowth: 3.45 },   // (steeper since the AR Poker update added more upgrades)
     stages: [
       { name: "Dewghie",        image: "images/dewghie.jpg",        accent: "#c98a4a", sky: ["#1a120a", "#6b4a2a"], land: "#2a1c10" },
       { name: "Dawn's Milk",     image: "images/dawns-milk.jpg",     accent: "#d4af37", sky: ["#120d08", "#5a3e1e"], land: "#1e1509" },
@@ -328,15 +328,15 @@ const GAME = {
   },
 
   /* VERSE 1'S FINISH LINE (after Soldier Dawn): reach all three goals to Verse-Up to Verse 2.
-     "cap" is Verse 1's level cap (the level goal). Players who were already above it before this update keep their level
-     (it stops there), and it becomes their Legacy Level when they Verse-Up.
+     Verse 1 has no level cap. "cap" is only used for old games: players who were above it before an earlier update keep
+     their level. Profiles show the level each finished verse ended at.
      A VERSE-UP: level back to 1, Dawn's stage, upgrades, helpers and the Dawn Force start over, "dust" of your Dawns
      become David Dust (the rest are gone), "chamber" of your Compound D goes into the Power Chamber (the rest is gone).
      Your Dawns keep their levels, but they're held back in Verse 2 (see verse2.suppress). Store items, badges, the arcade
      and David Dust all stay. */
   verseUp: {
     cap: 5100,
-    need: { level: 4850, dawns: 1.5e32, cd: 1e14 },   // (all three come within about an hour of first beating Soldier Dawn; the max level is still 5100)
+    need: { level: 5000, dawns: 1e33, cd: 5e14 },   // (all three come within about an hour of first beating Soldier Dawn; there's no level cap)
     dust: 0.10, chamber: 0.30,
     readyTitle: "You're Ready for Verse 2!",
     readyText: "You've reached every goal to break into the next Dawnverse. Go to the Compound D tab when you're ready to Verse-Up.",
@@ -360,7 +360,7 @@ const GAME = {
      at the last stage (an overcharged Dawn in the Power Chamber isn't held back). */
   verse2: {
     name: "Verse 2",
-    stageUp: { dawns: 7e21, dawnsGrowth: 13, cd: 1.4e9, cdGrowth: 4.6 },   // (with cumulative progress and mine levels: Dawncraft takes about 10–12 hours)
+    stageUp: { dawns: 1.8e22, dawnsGrowth: 13, cd: 3.6e9, cdGrowth: 4.6 },   // (with cumulative progress and mine levels: Dawncraft takes about 10–12 hours)
     suppress: { start: 0.2 },
     // VERSE 2, STAGE 1: DAWNCRAFT. Its 11 Dawns, in order (the pictures are in images/v2/dawncraft).
     // After the last one, beat the Ender Dragdawn (see "dawncraft" below) to clear the stage.
@@ -383,7 +383,7 @@ const GAME = {
     ],
     placeholder: "images/v2/dawncraft/dawnlager.jpg",
     title: "Welcome to Verse 2!",
-    message: "You broke through into Verse 2! Its first stage is Dawncraft: your collectors become miners, so send them into the Mine, dig out the ores they find, and craft gear at the Crafting Table to get ready for the Ender Dragdawn at the end. Your level, Dawns and upgrades start over here, and your Dawns are held back until you get further. Use the Power Chamber to overcharge them.",
+    message: "You broke through into Verse 2! Its first stage is Dawncraft: your collectors become miners, so send them into the Dawn Mine, dig out the ores they find, and craft gear at the Crafting Table to get ready for the Ender Dragdawn at the end. Your level, Dawns and upgrades start over here, and your Dawns are held back until you get further. Use the Power Chamber to overcharge them.",
   },
   /* THE POWER CHAMBER (Verse 2, replaces the Compound D tab): it holds energy (the Compound D put in at the Verse-Up, and any more
      you pour in). OVERCHARGE a Dawn: for "minutes" she isn't held back and her ability is "power" times stronger, and her kind in the
@@ -569,7 +569,7 @@ const GAME = {
     { id: "injected",      name: "Serum Shot",        image: "images/badges/injected.png",      how: "Inject a Dawn with Compound D" },
     { id: "soldier",       name: "Soldier Down",      image: "images/badges/soldier.png",       how: "Beat Soldier Dawn" },
     { id: "dragon",        name: "The End",           image: "images/badges/dragon.png",        how: "Beat the Ender Dragdawn" },
-    { id: "first-ore",     name: "Strike the Earth",  image: "images/badges/first-ore.png",     how: "Dig an ore out of the Mine" },
+    { id: "first-ore",     name: "Strike the Earth",  image: "images/badges/first-ore.png",     how: "Dig an ore out of the Dawn Mine" },
     { id: "diamonds",      name: "Dawmonds!",         image: "images/badges/diamonds.png",      how: "Dig out a Dawmond" },
     { id: "crafter",       name: "Crafter",           image: "images/badges/crafter.png",       how: "Craft something at the Crafting Table" },
     { id: "full-diamond",  name: "Suit Up",           image: "images/badges/full-diamond.png",  how: "Craft a full set of Dawmond armor" },
@@ -669,6 +669,11 @@ const GAME = {
     { id: "c8",  name: "Serum Fist",      icon: "glove", cost: 1e20, growth: 1.25, adds: 0, share: 0.006, verse: 3, image: "" },
     { id: "c9",  name: "Butcher Chop",    icon: "bolt",  cost: 1e22, growth: 1.25, adds: 0, share: 0.015, verse: 6, image: "" },
     { id: "c10", name: "Dawnlander Slam", icon: "burst", cost: 5e23, growth: 1.25, adds: 0, share: 0.02, verse: 9, image: "" },
+    { id: "c11", name: "Dawnku Kick",     icon: "star",  cost: 2e18, growth: 1.25, adds: 0, share: 0.004, verse: 1, image: "" },
+    { id: "c12", name: "Milk Splash",     icon: "sun",   cost: 2e22, growth: 1.25, adds: 0, share: 0.01, verse: 5, image: "" },
+    { id: "c13", name: "Railway Punch",   icon: "glove", cost: 2e24, growth: 1.25, adds: 0, share: 0.015, verse: 8, image: "" },
+    { id: "c14", name: "Soldier Strike",  icon: "bolt",  cost: 1e26, growth: 1.25, adds: 0, share: 0.02, verse: 11, image: "" },
+    { id: "c15", name: "Verse Breaker",   icon: "burst", cost: 1e28, growth: 1.25, adds: 0, share: 0.025, verse: 12, image: "" },
   ],
 
   /* HELPERS: "perSecond" = what each one earns. */
@@ -692,6 +697,12 @@ const GAME = {
     { id: "h14", name: "Serum Lab",         icon: "flask",   cost: 5e22, growth: 1.15, perSecond: 0, support: 0.008, verse: 6, image: "" },
     { id: "h15", name: "Dawn Railway",      icon: "rocket",  cost: 1e24, growth: 1.15, perSecond: 0, support: 0.01, verse: 8, image: "" },
     { id: "h16", name: "Dawnverse Core",    icon: "planet",  cost: 3e25, growth: 1.15, perSecond: 0, support: 0.012, verse: 10, image: "" },
+    { id: "h17", name: "Dawnku Gym",        icon: "person",  cost: 5e17, growth: 1.15, perSecond: 0, support: 0.003, verse: 1, image: "" },
+    { id: "h18", name: "Dewghie Diner",     icon: "factory", cost: 2e20, growth: 1.15, perSecond: 0, support: 0.004, verse: 3, image: "" },
+    { id: "h19", name: "Dawniko Studio",    icon: "hammer",  cost: 2e22, growth: 1.15, perSecond: 0, support: 0.006, verse: 5, image: "" },
+    { id: "h20", name: "Mawn Palace",       icon: "city",    cost: 3e24, growth: 1.15, perSecond: 0, support: 0.009, verse: 9, image: "" },
+    { id: "h21", name: "Soldier Barracks",  icon: "people",  cost: 1e26, growth: 1.15, perSecond: 0, support: 0.011, verse: 11, image: "" },
+    { id: "h22", name: "Dawnverse Gate",    icon: "ring",    cost: 2e27, growth: 1.15, perSecond: 0, support: 0.013, verse: 12, image: "" },
   ],
 
   /* BOOSTS: bought once. "type": "click", "all", "helper" (with a "target" id),
@@ -725,5 +736,12 @@ const GAME = {
     { id: "b24", name: "Dawn Discipline",   icon: "hammer",   cost: 1.5e24, type: "force", amount: 1.5,  verse: 8,  image: "" },
     { id: "b25", name: "Dawnverse Unity",   icon: "star",     cost: 1e25,   type: "all",   amount: 1.5,  verse: 10, image: "" },
     { id: "b26", name: "Last Push",         icon: "burst",    cost: 2e26,   type: "cd",    amount: 1.5,  verse: 11, image: "" },
+    { id: "b27", name: "Dawnku Spirit",     icon: "sun",      cost: 3e17,   type: "all",   amount: 1.25, verse: 0,  image: "" },
+    { id: "b28", name: "Compound Still",    icon: "flask",    cost: 5e18,   type: "cd",    amount: 1.25, verse: 1,  image: "" },
+    { id: "b29", name: "Force Formation",   icon: "people",   cost: 1e22,   type: "force", amount: 1.25, verse: 5,  image: "" },
+    { id: "b30", name: "Shared Sunrise",    icon: "link",     cost: 3e23,   type: "share", amount: 0.03, verse: 7,  image: "" },
+    { id: "b31", name: "Railway Rush",      icon: "rocket",   cost: 4e24,   type: "cd",    amount: 1.25, verse: 9,  image: "" },
+    { id: "b32", name: "Dawnlander Drive",  icon: "hammer",   cost: 3e25,   type: "force", amount: 1.25, verse: 10, image: "" },
+    { id: "b33", name: "Soldier's Salute",  icon: "star",     cost: 3e27,   type: "all",   amount: 1.3,  verse: 12, image: "" },
   ],
 };

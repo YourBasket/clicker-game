@@ -9,6 +9,8 @@
    - banner: your row's background on the leaderboard (art on the right, fading across the whole row)
    - gif: a GIF you can send in Global Chat (bought once, nothing to equip)
    - music: the soundtrack on the main screen (a song from songs.js)
+   - hand: your hand model at the AR poker table (everyone sees it; pictures in images/hands/)
+   - handacc: an accessory on your hands at the AR poker table
    "free" ones everyone has. Prices are easy to change here.
    SEASONAL items have season: "christmas" etc. (see SEASONS at the bottom): they're only sold in the
    Seasonal shop while that season or holiday is on (by the real date), but you keep them after. */
@@ -106,6 +108,17 @@ const COSMETICS = (() => {
 
     // ---- soundtracks (songs from songs.js) ----
     { id: "music-none", kind: "music", name: "Dawn's own theme", free: true },
+    // ---- hands at the AR poker table: models (cost more) and accessories ----
+    { id: "hand-none", kind: "hand", name: "Your Hand", free: true },
+    { id: "handacc-none", kind: "handacc", name: "No Accessory", free: true },
+    { id: "handacc-nails", kind: "handacc", name: "Purple Nails", dawns: 1.5e16 },
+    { id: "handacc-ring", kind: "handacc", name: "Gold Ring", dawns: 2e16 },
+    { id: "handacc-bracelet", kind: "handacc", name: "Friendship Bracelet", dawns: 2.5e16 },
+    { id: "handacc-watch", kind: "handacc", name: "Dawn Watch", dawns: 4e16 },
+    { id: "hand-glove", kind: "hand", name: "Dawn Glove", dawns: 1.5e17 },
+    { id: "hand-bone", kind: "hand", name: "Skeleton Hand", dawns: 2.5e17 },
+    { id: "hand-gold", kind: "hand", name: "Golden Hand", dawns: 4e17 },
+    { id: "hand-robot", kind: "hand", name: "Robot Hand", dawns: 6e17 },
     { id: "music-normal", kind: "music", name: "Dawn", song: "Normal Dawn", dawns: 1e16 },
     { id: "music-kid", kind: "music", name: "Kid Dawn", song: "Kid Dawn", dawns: 2e16 },
     { id: "music-old", kind: "music", name: "Old Dawn", song: "Old Dawn", dawns: 4e16 },
@@ -116,6 +129,15 @@ const COSMETICS = (() => {
     { id: "music-battle", kind: "music", name: "Dawnos Battle", song: "Dawnos Battle", dawns: 1e18 },
 
     // ---- THE DAVID STORE: exclusive, animated, paid in David Dust ----
+    // ---- hands at the AR poker table (animated) ----
+    { id: "handacc-dawmondring", kind: "handacc", name: "Dawmond Ring", dust: 8e7, david: true },
+    { id: "handacc-aura", kind: "handacc", name: "Golden Aura", dust: 1.5e8, david: true },
+    { id: "handacc-trail", kind: "handacc", name: "David Dust Trail", dust: 2.5e8, david: true },
+    { id: "handacc-stones", kind: "handacc", name: "David Stone Rings", dust: 4e8, david: true },
+    { id: "hand-ghost", kind: "hand", name: "Ghost Hand", dust: 5e8, david: true },
+    { id: "hand-dawmond", kind: "hand", name: "Dawmond Hand", dust: 8e8, david: true },
+    { id: "hand-galaxy", kind: "hand", name: "Galaxy Hand", dust: 1.2e9, david: true },
+    { id: "hand-gauntlet", kind: "hand", name: "David Gauntlet", dust: 2e9, david: true },
     { id: "border-galaxy", kind: "border", name: "Galaxy Swirl", dust: 5e7, david: true },
     { id: "border-inferno", kind: "border", name: "Inferno", dust: 1e8, david: true },
     { id: "border-thunder", kind: "border", name: "Thunder", dust: 2e8, david: true },
@@ -195,6 +217,13 @@ const COSMETICS = (() => {
     { id: "gif-dawnbie", kind: "gif", name: "Brains", gif: "dawnbie", dawns: 1e23, after: "v2:3" },
     { id: "gif-spawn", kind: "gif", name: "Ssspawn", gif: "spawn", dawns: 1e24, after: "v2:6" },
     { id: "music-dawncraft", kind: "music", name: "Dawncraft", song: "Dawncraft", dawns: 5e22, after: "v2:1" },
+    // new in the AR Poker update
+    { id: "fx-suits", kind: "fx", name: "Card Suits", dawns: 6e21, after: "v2:1", glyphs: ["♠", "♥", "♦", "♣"], colors: ["#1c1530", "#c3122e", "#fffdf8", "#f2b100"] },
+    { id: "fx-chips", kind: "fx", name: "Poker Chips", dawns: 2e22, after: "v2:2", glyphs: ["●", "◉"], colors: ["#efe6d2", "#e8590c", "#7a3df0", "#1b1724", "#ff7be0"] },
+    { id: "fx-dawern", kind: "fx", name: "Dawern Sparks", dawns: 4e22, after: "v2:2", glyphs: ["✸", "•"], colors: ["#d7d9e0", "#9aa0ad", "#ffffff"] },
+    { id: "banner-felt", kind: "banner", name: "Poker Felt", dawns: 8e21, after: "v2:1", bg: "radial-gradient(ellipse at 50% 60%, #1d7a5a, #0f5a42 60%, #093b2c), repeating-linear-gradient(90deg, #ffffff08 0 2px, transparent 2px 6px)", emoji: "🃏" },
+    { id: "banner-glawn", kind: "banner", name: "Glawn Vein", dawns: 4e23, after: "v2:3", bg: "linear-gradient(115deg, #3a2a06, #8a6410 35%, #f2c64a 50%, #8a6410 65%, #3a2a06)", emoji: "✨" },
+    { id: "banner-reality", kind: "banner", name: "Mixed Reality", dawns: 1e24, after: "v2:4", bg: "linear-gradient(120deg, #2a1260, #7b3fe4 45%, #4fc3f7)", emoji: "🥽" },
     // the David Store (David Dust): animated
     { id: "border-enchanted", kind: "border", name: "Enchanted Glint", dust: 2e32, david: true, after: "v2:1" },
     { id: "border-endportal", kind: "border", name: "End Portal", dust: 8e32, david: true, after: "v2:7" },
@@ -213,6 +242,11 @@ const COSMETICS = (() => {
     { id: "gif-dawnularmmos", kind: "gif", name: "Dawnular King", gif: "dawnularmmos", dust: 9e32, david: true, after: "v2:9" },
     { id: "gif-dragdawn", kind: "gif", name: "Dragdawn Roar", gif: "ender-dragdawn", dust: 1.5e33, david: true, after: "dragon" },
     { id: "music-dragdawn", kind: "music", name: "Ender Dragdawn", song: "Ender Dragdawn", dust: 1e33, david: true, after: "dragon" },
+    // new in the AR Poker update (animated)
+    { id: "fx-glawncoins", kind: "fx", name: "Glawn Coins", dust: 3e32, david: true, after: "v2:3", glyphs: ["◎", "●", "✦"], colors: ["#ffd34a", "#f2b100", "#fff3b0"] },
+    { id: "fx-royalflush", kind: "fx", name: "Royal Flush", dust: 5e32, david: true, after: "v2:5", glyphs: ["A", "K", "Q", "J", "10"], colors: ["#c3122e", "#fffdf8", "#ffd34a"] },
+    { id: "banner-highroller", kind: "banner", name: "High Roller", dust: 4e32, david: true, after: "v2:2", anim: "shine", bg: "linear-gradient(110deg, #1b1724, #3b1c78 40%, #ffd34a 50%, #3b1c78 60%, #1b1724)", emoji: "🎰" },
+    { id: "banner-handtracked", kind: "banner", name: "Hand Tracked", dust: 6e32, david: true, after: "v2:4", anim: "drift", bg: "radial-gradient(1.5px 1.5px at 25% 35%, #fff, transparent), radial-gradient(1px 1px at 65% 60%, #c9fffb, transparent), linear-gradient(135deg, #120a2c, #3b1c78 50%, #12394a)", emoji: "🖐️" },
 
     // ---- THE SEASONAL SHOP: only sold while its season or holiday is on (see SEASONS) ----
     // Christmas
@@ -276,5 +310,5 @@ const COSMETICS = (() => {
   }
   const by = Object.fromEntries(L.map(c => [c.id, c]));
   return { list: L, get: id => by[id], seasons: SEASONS, seasonsNow, inSeason: c => !c.season || seasonsNow().some(s => s.id === c.season),
-    kinds: { skin: "Skins", border: "Borders", style: "Color Styles", fx: "Click Effects", bg: "Backgrounds", cursor: "Cursors", banner: "Leaderboard Banners", gif: "Chat GIFs", music: "Soundtracks" } };
+    kinds: { skin: "Skins", border: "Borders", style: "Color Styles", fx: "Click Effects", bg: "Backgrounds", cursor: "Cursors", banner: "Leaderboard Banners", gif: "Chat GIFs", music: "Soundtracks", hand: "Hand Models", handacc: "Hand Accessories" } };
 })();

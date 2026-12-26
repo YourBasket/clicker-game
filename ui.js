@@ -658,6 +658,7 @@ function startDawnClicker() {
     else if (c.kind === "gif") { box.classList.add("gifart"); box.append(h("img", { src: `images/gifs/${c.gif}.gif`, alt: "", loading: "lazy" })); }
     else if (c.kind === "cursor") { box.classList.add("curart"); box.append(c.svg ? h("img", { src: "data:image/svg+xml," + encodeURIComponent(c.svg), alt: "" }) : h("b", null, "↖")); }
     else if (c.kind === "music") { box.classList.add("musicart"); box.append(h("b", null, "♫")); }
+    else if (c.kind === "hand" || c.kind === "handacc") { box.classList.add("handart"); box.append(h("img", { src: `images/hands/${c.id}.png`, alt: "", loading: "lazy" })); }
     return box;
   }
   // A leaderboard banner: the art on the right, fading across the whole row (used in the store and on the leaderboard)
@@ -698,7 +699,7 @@ function startDawnClicker() {
     const sides = [["shop", S.shop, "Buy with " + G.currency], ["david", S.david, "Buy with " + D.dust.name], ["seasonal", S.seasonal, "This time of year"]];
     const WHAT = { border: "A Frame for Dawn's Picture", style: "A Color Effect for Dawn", fx: "Flies Out When You Click", bg: "A Background for Dawn's Pane", cursor: "A New Mouse Pointer",
       banner: "Your Row on the Leaderboard", gif: "Drop It in Global Chat", music: "A New Soundtrack for the Game" };
-    const KIND1 = { border: "Border", style: "Color Style", fx: "Click Effect", bg: "Background", cursor: "Cursor", banner: "Banner", gif: "Chat GIF", music: "Soundtrack" };
+    const KIND1 = { border: "Border", style: "Color Style", fx: "Click Effect", bg: "Background", cursor: "Cursor", banner: "Banner", gif: "Chat GIF", music: "Soundtrack", hand: "Hand Model", handacc: "Hand Accessory" };
     function buy(c) {
       const owned = C.owns(c.id) || c.free, p = C.priceOf(c), gone = !owned && !COSMETICS.inSeason(c);
       if (owned) return C.say(c.kind === "gif" ? "It's already in your chat GIFs" : "You own this. Put it on in your Locker");
@@ -998,7 +999,7 @@ function startDawnClicker() {
         boosted ? cardSerum() : "", h("span", { class: "shot" }, photo({ image: x.image, name: x.name })), h("div", { class: "finfo" }, ...lines), acts);
     }
     // the numbers across the top: how many Dawn Servants, how many collectors, and what the Force earns
-    const fstats = h("div", { class: "tabstats force" }), sub = h("p", { class: "tabsub" }, plain(C.crafting() ? `Recruit your Dawns to earn for you, and make ${DCR.miner}s: they bring in ${G.compound.name}, or dig for ores in the Mine.` : `Recruit your Dawns to earn for you, and make ${distWord()}s to bring in ${G.compound.name}.`));
+    const fstats = h("div", { class: "tabstats force" }), sub = h("p", { class: "tabsub" }, plain(C.crafting() ? `Recruit your Dawns to earn for you, and make ${DCR.miner}s: they bring in ${G.compound.name}, or dig for ores in the Dawn Mine.` : `Recruit your Dawns to earn for you, and make ${distWord()}s to bring in ${G.compound.name}.`));
     return [[title, sub, now, fstats, field, top, note, body], () => {
       const size = C.armySize();
       set(title, D.armyName);
@@ -1102,7 +1103,7 @@ function startDawnClicker() {
     card.replaceChildren(h("div", { class: "bcrack", "aria-hidden": "true" }), h("h3", null, VU.cardTitle), h("p", null, plain(VU.cardText)),
       ...goals.map(g => h("div", { class: "req" + (g.have >= g.need ? " done" : "") }, h("div", { class: "rtop" }, h("b", null, g.id === "level" ? `Level ${g.need.toLocaleString("en-US")}` : g.name), h("span", null, show(g))),
         h("div", { class: "rb" }, h("i", { style: `width:${Math.min(100, g.have / g.need * 100)}%` })))),
-      btn, h("p", { class: "stay" }, plain(`You can keep playing in Verse 1 as long as you like. Its max level is ${C.maxLevel().toLocaleString("en-US")}.`)));
+      btn, h("p", { class: "stay" }, plain("You can keep playing and levelling up in Verse 1 as long as you like.")));
   }
   // ready for Verse 2: once, a popup that takes them to the Compound D tab
   C.onVerseReady = () => setTimeout(function tryNow() {
@@ -1119,11 +1120,8 @@ function startDawnClicker() {
     popup(plain(VU.askTitle), "", [["Not yet"], ["Move On", () => doVerseUp(btn), true]], G.verse2.placeholder);
     $("ask").querySelector(".row").before(h("div", { class: "vask" }, h("p", null, plain(VU.askText)), list, sums));
   }
-  // players who were past Verse 1's max level: that level stays on their profile as their Legacy Level
-  function legacyNote() {
-    if (!C.s.legacy) return;
-    setTimeout(() => { Music.sfx("slot", 3); popup("Your Legacy Level", `You were level ${C.s.legacy.toLocaleString("en-US")} in Verse 1, past its max level of ${VU.need.level.toLocaleString("en-US")}. That level is now your Legacy Level, and it shows on your leaderboard profile for everyone to see.`, [["Awesome!", null, true]], G.verse2.placeholder); }, 350);
-  }
+  // the level each verse a player finished ended at, shown on their profile
+  const verseLevels = () => C.s.vn >= 2 ? (C.s.lvHist || []).slice(0, C.s.vn - 1) : [];
   function doVerseUp(btn) {
     const r = btn.isConnected ? btn.getBoundingClientRect() : null, from = r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
     if (!C.verseUp()) return;
@@ -1133,7 +1131,7 @@ function startDawnClicker() {
     ready.then(() => {
       holdDraw = false; shown = -2; open("click"); Music.release(3);
       C.s.v2.intro = true; save();
-      setTimeout(() => { Music.sfx("notice"); popup(plain(G.verse2.title), G.verse2.message, [["Let's Go", legacyNote, true]], G.verse2.placeholder); }, 400);
+      setTimeout(() => { Music.sfx("notice"); popup(plain(G.verse2.title), G.verse2.message, [["Let's Go", null, true]], G.verse2.placeholder); }, 400);
     });
   }
 
@@ -1675,7 +1673,7 @@ function startDawnClicker() {
   };
   C.onOre = o => {
     Music.sfx("a-catch");
-    C.say(`Your miners found ${o.name}! Dig it out in the Mine`);
+    C.say(`Your miners found ${o.name}! Dig it out in the Dawn Mine`);
     draw();
   };
   const RECIPE = { pickaxe: ["XXX", ".S.", ".S."], sword: [".X.", ".X.", ".S."], helmet: ["XXX", "X.X", "..."], chestplate: ["X.X", "XXX", "XXX"],
@@ -2072,17 +2070,14 @@ function startDawnClicker() {
     Music.sfx("slot", 3);
   }
   saveMe();
-  // AR poker and linking devices are being tried out by the developer ("Cade") before everyone gets them
-  const devOnly = () => !!me.name && me.name.trim().toLowerCase() === "cade";
   // Dawn Poker (poker.js): it needs your leaderboard name, the Pi, and your David Dust
   if (typeof DawnPoker !== "undefined") DawnPoker.init({
     token: () => me.token, name: () => me.name, url: LB?.url, fmt, say: t => C.say(t), sfx: (n, a) => Music.sfx(n, a),
+    dawnPic: () => C.shownDawn()?.image || "",   // (your face at the AR poker table)
+    handLook: () => ({ model: C.s.look.equip.hand || "hand-none", acc: C.s.look.equip.handacc || "handacc-none" }),   // (your hands at the AR poker table)
     ready: () => lbOn && C.s.dawnos.won, dust: () => C.s.product,
     take: n => { if (!(n > 0) || C.s.product < n) return false; C.s.product -= n; save(); draw(); Devices.used(); return true; },
     give: n => { if (n > 0) { C.s.product += n; save(); draw(); Devices.used(); } },
-    arOK: () => devOnly(),   // (AR poker is only for the developer while it's tried out)
-    dawnPic: () => C.shownDawn()?.image || "",   // (your face at the AR poker table)
-    handLook: () => ({ model: "hand-none", acc: "handacc-none" }),   // (your hands at the AR poker table)
   });
   // the Dawn Stock Exchange (stocks.js): Dawn stocks bought and sold with David Dust
   Stocks.init({ C, save, draw: () => draw(), say: t => C.say(t), sfx: n => Music.sfx(n) });
@@ -2146,9 +2141,10 @@ function startDawnClicker() {
         input.focus(); input.select();
       } }, h("div", { class: "row" }, input, go), note);
       check();
+      const linkBtn = h("button", { type: "button", class: "linkbtn", onclick: () => { asking = false; $("ask").close(); Devices.enter(); } }, plain("Already playing on another device? Enter a link code"));
       // (on a Quest: look at the QR code on your computer to bring your game over)
       const scanBtn = Devices.quest() ? h("button", { type: "button", class: "scanbtn", onclick: () => { asking = false; Devices.scan(); } }, h("b", null, "Already playing on your computer?"), h("small", null, plain("Scan to Link: look at the QR code from Settings → Devices on your computer"))) : "";
-      $("ask").replaceChildren(h("h2", null, "Choose Your Name"), h("p", null, plain("Welcome to Dawn Clicker! Pick a name that nobody else has.")), form, scanBtn);
+      $("ask").replaceChildren(h("h2", null, "Choose Your Name"), h("p", null, plain("Welcome to Dawn Clicker! Pick a name that nobody else has.")), form, scanBtn, linkBtn);
       $("ask").oncancel = e => e.preventDefault();   // a name has to be picked
       $("ask").showModal(); setTimeout(() => input.focus(), 60);
     })();
@@ -2159,7 +2155,7 @@ function startDawnClicker() {
   let news = [], newsHidden = [], newsAt = 0, newsDraw = null;
   const NEWSKEY = "dawn-clicker-news-seen", isDev = () => !!me.name && me.name.trim().toLowerCase() === "cade";
   // (an update note's key is its date; the developer can hide one, which the Pi remembers for everyone)
-  const allNews = () => [...(G.news || []).filter(n => !newsHidden.includes(n.t) && (!n.only || (me.name || "").trim().toLowerCase() === n.only)).map(n => ({ ...n, key: n.t, t: Date.parse(n.t) / 1000 })), ...news.map(n => ({ ...n, live: true }))].sort((a, b) => b.t - a.t);
+  const allNews = () => [...(G.news || []).filter(n => !newsHidden.includes(n.t)).map(n => ({ ...n, key: n.t, t: Date.parse(n.t) / 1000 })), ...news.map(n => ({ ...n, live: true }))].sort((a, b) => b.t - a.t);
   function newsDot() {
     let seen = 0; try { seen = +localStorage.getItem(NEWSKEY) || 0; } catch { /* private */ }
     const top = allNews()[0]; $("newsBtn").querySelector(".newsdot").hidden = !top || top.t <= seen || tab === "news";
@@ -2263,7 +2259,7 @@ function startDawnClicker() {
   function myProfile() {
     const won = C.s.dawnos.won, who = won ? C.shownDawn() : C.form().now;
     const gifs = C.s.look.owned.filter(id => COSMETICS.get(id)?.kind === "gif").length;
-    return { ...(won ? { verse: C.s.vn } : {}), ...(C.s.legacy ? { legacy: C.s.legacy } : {}), stage: won ? stg().name : C.form().now.name, clicking: who?.name || "Dawn", sec: Math.floor(C.rate.sec), force: C.armySize(),
+    return { ...(won ? { verse: C.s.vn } : {}), ...(verseLevels().length ? { vlevels: verseLevels(), legacy: verseLevels()[0] } : {}), stage: won ? stg().name : C.form().now.name, clicking: who?.name || "Dawn", sec: Math.floor(C.rate.sec), force: C.armySize(),
       collectors: G.army.servants.reduce((t, a) => t + C.dist(a), 0), items: C.s.look.owned.filter(id => !COSMETICS.get(id)?.free).length - gifs, gifs,
       ...(C.s.look.equip.border && C.s.look.equip.border !== "border-none" ? { border: C.s.look.equip.border } : {}),
       ...(C.s.badges.length ? { badges: [...C.s.badges] } : {}),
@@ -2295,7 +2291,8 @@ function startDawnClicker() {
       h("div", { class: "phead" }, h("span", { class: "ppic" + frame }, photo({ image: dawnPic(pr.clicking), name: pr.clicking || "Dawn" })),
         h("div", null, h("h3", null, raw(p.name)), h("span", { class: "prank" }, `#${p.rank}${mine ? " · You" : ""}`),
           pr.verse >= 2 ? h("span", { class: "pverse" }, `Verse ${Math.floor(pr.verse)}`) : "", h("span", { class: "plvl" }, h("small", null, "LVL"), lvl))),
-      pr.legacy ? h("div", { class: "plegacy" }, h("small", null, "Legacy Level"), h("b", null, Number(pr.legacy).toLocaleString("en-US"))) : "",
+      // each finished verse's level (older servers only keep Verse 1's, as "legacy")
+      ...(Array.isArray(pr.vlevels) && pr.vlevels.length ? pr.vlevels : pr.legacy ? [pr.legacy] : []).map((lv, i) => h("div", { class: "plegacy" }, h("small", null, `Verse ${i + 1} Level`), h("b", null, Math.floor(Number(lv)).toLocaleString("en-US")))),
       h("div", { class: "pbadgebox" }, h("h4", null, "Badges"),
         coins.length ? h("div", { class: "pcoins", role: "list", "aria-label": "Badges" }, ...coins) : h("p", { class: "pnone" }, "No badges yet")),
       h("div", { class: "pstats" },
@@ -2435,7 +2432,7 @@ function startDawnClicker() {
     let used = false;
     for (const ev of ["pointerdown", "keydown", "touchstart"]) addEventListener(ev, () => { used = true; }, { capture: true, passive: true });
     const reach = () => lbOn && !!LB?.url && !stopped;
-    const on = () => reach() && devOnly();   // (cloud saves and link codes: only the developer, while it's tried out)
+    const on = reach;
     const newerElsewhere = c => c.at && c.at > lastSync + 1 && c.device !== device && c.data;
     async function down(token = me.token) {
       const r = await fetch(`${LB.url}/save?token=${token}`, { cache: "no-store" });
@@ -2705,13 +2702,13 @@ function startDawnClicker() {
           v => { C.sci = v === "sci"; try { localStorage.setItem(NUMKEY, v); } catch { /* private */ } draw(); })),
       h("section", null, h("h3", null, "Game"),
         h("div", { class: "srow" }, h("span", null, "Start Over From Level 1"), h("button", { type: "button", class: "small danger", onclick: () => { d.close(); askReset(); } }, "Reset Game"))),
-      devOnly() ? h("section", null, h("h3", null, "Devices"),
+      h("section", null, h("h3", null, "Devices"),
         h("div", { class: "srow" }, h("span", null, `This ${Devices.device()}`), h("small", { class: "snote" }, Devices.cloudAt() ? plain(`Cloud save: ${new Date(Devices.cloudAt()).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`) : plain("Cloud save: not yet"))),
         h("div", { class: "srow" }, h("span", null, "Play on Another Device"), h("span", { class: "sbtns" },
           h("button", { type: "button", class: "small main", onclick: () => { d.close(); Devices.make(); } }, "Link Another Device"),
           Devices.quest() ? h("button", { type: "button", class: "small", onclick: () => { d.close(); Devices.scan(); } }, "Scan to Link") : "",
           h("button", { type: "button", class: "small", onclick: () => { d.close(); Devices.enter(); } }, "Enter a Code"))),
-        h("small", { class: "snote" }, plain("Link your computer and your Quest (or any browser) to play the same game on both. On a Quest 3, choose Scan to Link and look at the QR code from your computer. Whichever device played last has the newest game; the other asks to load it."))) : "",
+        h("small", { class: "snote" }, plain("Link your computer and your Quest (or any browser) to play the same game on both. On a Quest 3, choose Scan to Link and look at the QR code from your computer. Whichever device played last has the newest game; the other asks to load it."))),
       h("section", null, h("h3", null, "App"),
         h("div", { class: "srow" }, h("span", null, "Play as an App"), AppInstall.installed() ? h("span", { class: "sdone" }, "✓ Installed")
           : h("button", { type: "button", class: "small main", "aria-disabled": String(!AppInstall.can()), onclick: () => { d.close(); AppInstall.ask(true); } }, "Install")),

@@ -1068,9 +1068,37 @@ header.top { position: relative; }
 .pkrarbtn { background: linear-gradient(135deg, #7b3fe4, #4fc3f7) !important; }
 .arcanvas { position: fixed; inset: 0; width: 1px !important; height: 1px !important; opacity: 0; pointer-events: none; }
 .pkrar.off { background: #ffffff1a; box-shadow: none; color: #cfc6e6; }
+/* voice chat at the AR and mixed tables */
+.pkrvoice { display: inline-flex; align-items: center; gap: 8px; }
+.pkrvoicebtn { background: linear-gradient(135deg, #1f9d62, #2c7a9e) !important; color: #fff !important; }
+.pkrvoicen { font-size: 13px; color: #9ff0c4; font-weight: 700; }
+.pkrvoicen.muted { color: #ffb4a8; }
+.pkrseat.invoice .pkrplate { position: relative; }
+.pkrseat.invoice .pkrplate::after { content: ""; position: absolute; top: -9px; right: -9px; z-index: 3; width: 22px; height: 22px; border-radius: 50%; background: #1f9d62 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z'/%3E%3C/svg%3E") center / 14px no-repeat; box-shadow: 0 2px 6px #0008; }
+.pkrseat.talking .pkrplate { box-shadow: 0 0 0 3px #3ee08a, 0 0 22px #3ee08a99 !important; }
+
+/* the mixed table: AR players and computer players together. On a computer, a 3D view of the table */
+.pkrtablemix { background: radial-gradient(circle at 70% 20%, #4fc3f733, transparent 60%), linear-gradient(160deg, #1d5a3f, #3b1d7a) !important; border-color: #4fc3f7 !important; }
+.pkrar.mix { background: linear-gradient(135deg, #1f9d62, #7b3fe4); }
+.pkrmain.withwatch { grid-template-columns: 1fr 400px; }
+.pkrmain.withwatch.watchoff { grid-template-columns: 1fr 230px; }
+.pkrside { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.pkrside .pkrlog { flex: 1; min-height: 0; }
+.pkrwatch { flex: none; border-radius: 18px; overflow: hidden; border: 1px solid #ffffff1f; background: #150f26; }
+.pkrwatchbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px 7px 14px; background: #0000004d; }
+.pkrwatchbar b { font: 700 14px var(--head, Inter), sans-serif; color: #ffd96b; white-space: nowrap; }
+.pkrwatch3d { position: relative; height: clamp(220px, 32vh, 330px); }
+.pkrwatch3d canvas.arview { display: block; width: 100% !important; height: 100% !important; }
+.pkrwatch3d .pkrmsg { padding: 24px; text-align: center; }
+.pkrwatchtip { display: block; padding: 6px 12px 8px; font-size: 12px; color: #bdb3d8; }
 .pkrtablear { background: radial-gradient(circle at 70% 20%, #4fc3f733, transparent 60%), linear-gradient(160deg, #3b1d7a, #12394a) !important; border-color: #7b3fe4 !important; }
 
 /* a news post's link to its full page (like the update notes) */
 .nlink { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 9px 16px; border-radius: 999px; text-decoration: none; font: 700 14px var(--head); color: #2a1600; background: linear-gradient(135deg, #ffd56a, #f4b13a); box-shadow: 0 6px 18px #f4b13a33; }
 .nlink::after { content: "→"; }
 .nlink:hover { filter: brightness(1.08); }
+
+/* hand items (AR poker): a 3D picture of the hand on a soft stage */
+.handart { background: radial-gradient(ellipse at 50% 60%, #3a2a6e, #140f2a 72%) !important; display: grid; place-items: center; }
+.handart img { width: 86%; height: 86%; object-fit: contain; filter: drop-shadow(0 8px 12px #0009); }
+.tile.david .handart, .david .handart { background: radial-gradient(ellipse at 50% 60%, #5a2a2a, #1a0f1a 72%) !important; }

@@ -2,7 +2,7 @@
 "use strict";
 const Core = (() => {
   const G = GAME, D = G.dawnku, X = G.dawnos, B = G.balls, M = G.multiverse, V = G.dawnverse, CD = G.compound, MD = G.mydawns, SD = G.soldier, VU = G.verseUp, V2 = G.verse2, CH = G.chamber, DC = G.dawncraft, DR = G.dawncraft.dragon, C = { say() {}, onAngry() {}, onForm() {}, onTakeover() {}, onAura() {}, onDawnos() {}, onStone() {}, onSnap() {}, fighting: false, G };   // ui.js fills these in
-  const LOOKS = ["skin", "style", "border", "fx", "bg", "cursor", "banner", "music"];   // (chat GIFs are only owned, not equipped)   // the store's slots
+  const LOOKS = ["skin", "style", "border", "fx", "bg", "cursor", "banner", "music", "hand", "handacc"];   // (chat GIFs are only owned, not equipped)   // the store's slots
   const num = v => typeof v === "number" && isFinite(v) && v >= 0 ? v : 0;
   let s, rate = {};
 
@@ -24,7 +24,7 @@ const Core = (() => {
     // Dawnos: whether her warning was shown, whether she's been beaten, and the second-chance rematch.
     const dn = d.dawnos && typeof d.dawnos === "object" ? d.dawnos : {};
     n.dawnos = { warned: dn.warned === true, seen: dn.seen === true, won: dn.won && n.evolved ? true : false, rematch: dn.rematch === true };
-    // VERSE 2: which verse they're in, and (for players already above Verse 1's cap before this update) their own cap and Legacy Level
+    // VERSE 2: which verse they're in, and (for old games above Verse 1's old cap) the level they were at
     n.vn = d.vn === 2 && n.dawnos.won ? 2 : 1;
     n.capAt = Number.isInteger(d.capAt) && d.capAt > VU.cap ? d.capAt : 0;
     if (d.vmark !== true && n.vn === 1 && n.level > VU.cap && d.level) n.capAt = n.level;   // a game from before this update, above the cap: it keeps its level
@@ -155,7 +155,8 @@ const Core = (() => {
   // The level cap: 160 until Dawn evolves into Dawnku, then 200 (when Dawnos snaps).
   // no cap once Dawnos is beaten (the multiverse)
   // after Dawnos: Verse 1 stops at its cap (or, for players who were already past it, where they were); no cap in Verse 2
-  const maxLevel = (st = s) => st.dawnos?.won ? (st.vn === 2 ? Infinity : Math.max(VU.cap, st.capAt || 0)) : st.evolved ? G.levels.max : X.warnAt;
+  // (after Dawnos there's no level cap: level 5,000 is only one of the Verse-Up goals)
+  const maxLevel = (st = s) => st.dawnos?.won ? Infinity : st.evolved ? G.levels.max : X.warnAt;
   // Collectors out searching for David Balls don't earn anything until they come back.
   const away = a => s.search && s.search.who === a.id ? s.search.n : 0;
 
@@ -543,17 +544,18 @@ const Core = (() => {
     s.verse.cd -= cd; s.points -= dawns; s.verse.gateAt = Date.now() + GT.cooldown * 1000;
     return { won: false, cd, dawns };
   }
-  // Phase Up needs Dawns and Compound D EARNED since the phase began (spending doesn't count against it), and it costs nothing:
-  // what you earned past the goal carries over toward the next phase
+  // Phase Up needs Dawns and Compound D EARNED while you've been in this phase (spending doesn't count against it), and it costs nothing.
+  // Every new phase starts counting from zero
   const progDawns = n => { if (verse() && n > 0) s.verse.prog.dawns = safe(s.verse.prog.dawns + n, s.verse.prog.dawns); };
   const stagePart = () => { const c = stageCost(); return Math.min(1, s.verse.prog.dawns / c.dawns, s.verse.prog.cd / c.cd); };
   const canStageUp = () => { if (!verse() || (v2() ? s.v2.stage >= V2.stages.length - 1 : s.verse.stage >= lastStage) || atGate()) return false; return stagePart() >= 1 && shaftLevel() >= shaftNeed(); };
-  const takeProg = c => { s.verse.prog.dawns = Math.max(0, s.verse.prog.dawns - c.dawns); s.verse.prog.cd = Math.max(0, s.verse.prog.cd - c.cd); };
+  const takeProg = () => { s.verse.prog.dawns = 0; s.verse.prog.cd = 0; };
   function stageUp() {
     if (!canStageUp()) return false;
-    if (v2()) { const c = stageCost(); takeProg(c); s.v2.stage++; calc(); return V2.stages[s.v2.stage].name; }
-    const c = stageCost(), was = V.stages[s.verse.stage].name;
-    takeProg(c); s.verse.stage++;
+    // the new phase's Dawn is equipped, whoever you were clicking as
+    if (v2()) { takeProg(); s.v2.stage++; s.mine.on = ""; calc(); return V2.stages[s.v2.stage].name; }
+    const was = V.stages[s.verse.stage].name;
+    takeProg(); s.verse.stage++; s.mine.on = "";
     const now = V.stages[s.verse.stage].name;
     calc();
     C.say(`Dawn moved on from ${was}, so ${was}s can join the ${D.armyName} and the ${D.farm.name}!`);
@@ -662,7 +664,6 @@ const Core = (() => {
   function verseUp() {
     if (!verseReady()) return false;
     const got = verseGives();
-    if (s.capAt || s.level > VU.cap) s.legacy = s.level;   // players who were past Verse 1's cap before this update: that level is their Legacy Level
     s.lvHist = [...(s.lvHist || []), s.level];   // the level Verse 1 ended at counts toward the Cumulative Level
     s.product = safe(s.product + got.dust, s.product);
     s.vn = 2; s.v2 = { stage: 0, energy: got.energy, silo: 0, charges: {}, intro: false, craft: clean({ vn: 2, dawnos: { won: true }, evolved: true, temu: "beaten" }).v2.craft };
