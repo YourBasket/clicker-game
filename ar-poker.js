@@ -796,7 +796,7 @@ export async function start(ctx) {
       });
       head(g, "Good to Know", y + 26);
       y += 70;
-      for (const d of ["Each turn is 45 seconds. A ring of light by your bet line counts down.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust.", "Pick up your cigar or your Dawn Brew and bring it to your mouth.", "Can't see your hands? Turn Hand Hiding off in the wrist menu."]) {
+      for (const d of ["Each turn is 45 seconds. A ring of light by your bet line counts down.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust.", "Pick up your cigar or your Dawn Brew and bring it to your mouth. Let go of the cigar in your mouth or between two fingers and it stays.", "Can't see your hands? Turn Hand Hiding off in the wrist menu."]) {
         g.fillStyle = GOLD; g.beginPath(); g.arc(58, y - 8, 6, 0, Math.PI * 2); g.fill();
         y = wrap(g, d, 78, y, w - 124, 24, 1.35, SOFT) + 14;
       }
@@ -845,7 +845,7 @@ export async function start(ctx) {
           y = wrap(g, d, 104, y + 36, w - 150, 24, 1.35, SOFT) + 22;
         });
         head(g, "Good to Know", y + 26); y += 70;
-        for (const d of ["You play against the dealer, not the other players.", "Pick up your cigar or your Dawn Brew and bring it to your mouth.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust."]) {
+        for (const d of ["You play against the dealer, not the other players.", "Pick up your cigar or your Dawn Brew and bring it to your mouth. Let go of the cigar in your mouth or between two fingers and it stays.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust."]) {
           g.fillStyle = GOLD; g.beginPath(); g.arc(58, y - 8, 6, 0, Math.PI * 2); g.fill();
           y = wrap(g, d, 78, y, w - 124, 24, 1.35, SOFT) + 14;
         }
@@ -944,17 +944,19 @@ export async function start(ctx) {
     const well = new THREE.Mesh(new THREE.CircleGeometry(0.033, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 1 })); well.position.y = 0.0145;
     g.add(dish, well); return g;
   }
-  let smokeTexC = null;
-  function smokeTex() {
-    if (smokeTexC) return smokeTexC;
-    smokeTexC = canvasTex(128, 128, (g, w) => {
-      for (let k = 0; k < 6; k++) {   // a soft, lumpy puff
-        const x = w / 2 + (Math.random() - .5) * 26, y = w / 2 + (Math.random() - .5) * 26, r = w * (.22 + Math.random() * .14);
-        const grd = g.createRadialGradient(x, y, 0, x, y, r); grd.addColorStop(0, "rgba(255,255,255,.55)"); grd.addColorStop(.5, "rgba(255,255,255,.22)"); grd.addColorStop(1, "rgba(255,255,255,0)");
+  const smokeTexs = [];
+  function smokeTex(v = 0) {
+    if (smokeTexs.length) return smokeTexs[v % smokeTexs.length];
+    for (let n = 0; n < 4; n++) smokeTexs.push(canvasTex(128, 128, (g, w) => {
+      // many soft blobs of different sizes: a puff with wisps and holes in it, fading out toward its edge
+      for (let k = 0; k < 26; k++) {
+        const a = Math.random() * Math.PI * 2, r0 = Math.random() ** 0.7 * w * .26, x = w / 2 + Math.cos(a) * r0, y = w / 2 + Math.sin(a) * r0 * (0.7 + n * .1), r = w * (.06 + Math.random() * .16);
+        const grd = g.createRadialGradient(x, y, 0, x, y, r); const al = .1 + Math.random() * .14 * (1 - r0 / (w * .3));
+        grd.addColorStop(0, `rgba(255,255,255,${al})`); grd.addColorStop(.6, `rgba(255,255,255,${al * .4})`); grd.addColorStop(1, "rgba(255,255,255,0)");
         g.fillStyle = grd; g.fillRect(0, 0, w, w);
       }
-    });
-    return smokeTexC;
+    }));
+    return smokeTexs[v % smokeTexs.length];
   }
   // each seat's props, at home: the can, and the cigar resting across the ashtray
   const props = Array.from({ length: SEATS }, (_, i) => {
@@ -968,25 +970,32 @@ export async function start(ctx) {
     return { tray, cigar, can, homeCig, homeCan, anim: null, lastA: null, pf: 0, flyCan: 0 };
   });
   // smoke: soft puffs that rise, swirl, spread out and fade
-  const SMOKE_N = 260, smoke = [];
-  for (let k = 0; k < SMOKE_N; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex(), color: 0xe8e4ec, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; sp.renderOrder = 2; table.add(sp); smoke.push({ sp, life: 0 }); }
+  const SMOKE_N = 460, smoke = [];
+  for (let k = 0; k < SMOKE_N; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex(k), color: 0xe8e4ec, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; sp.renderOrder = 2; table.add(sp); smoke.push({ sp, life: 0 }); }
   let smokeNext = 0;
-  function puff(p, vel, { life = 2.8, s0 = 0.012, s1 = 0.07, a = 0.3, warm = false } = {}) {
+  // drag: how fast it loses the push it came out with; lift: how fast it rises once it's slowed down
+  function puff(p, vel, { life = 6, s0 = 0.008, s1 = 0.12, a = 0.3, warm = false, drag = 1.6, lift = 0.025 } = {}) {
     const o = smoke[smokeNext]; smokeNext = (smokeNext + 1) % SMOKE_N;
-    o.p = p.clone(); o.v = vel.clone(); o.age = 0; o.life = life * (0.8 + Math.random() * .4); o.s0 = s0; o.s1 = s1 * (0.8 + Math.random() * .5); o.a = a; o.rot = Math.random() * 6; o.spin = (Math.random() - .5) * .8; o.seed = Math.random() * 100;
-    o.sp.material.color.set(warm ? 0xd8d2dc : 0xeae6ee); o.sp.visible = true;
+    o.p = p.clone(); o.v = vel.clone(); o.age = 0; o.life = life * (0.75 + Math.random() * .5); o.s0 = s0; o.s1 = s1 * (0.75 + Math.random() * .5); o.a = a * (0.8 + Math.random() * .4);
+    o.rot = Math.random() * 6; o.spin = (Math.random() - .5) * .35; o.seed = Math.random() * 100; o.drag = drag; o.lift = lift * (0.7 + Math.random() * .6);
+    o.sp.material.color.set(warm ? 0xdedae2 : 0xcdd3e0); o.sp.visible = true;
   }
   function stepSmoke(dt, t) {
     for (const o of smoke) {
       if (!o.sp.visible) continue;
       o.age += dt; const k = o.age / o.life;
       if (k >= 1) { o.sp.visible = false; continue; }
-      // it slows down, drifts upward, and curls about
-      o.v.multiplyScalar(Math.exp(-dt * 1.6)); o.v.y += dt * 0.05;
-      o.v.x += Math.sin(t * 1.3 + o.seed) * dt * 0.025; o.v.z += Math.cos(t * 1.1 + o.seed * 1.7) * dt * 0.025;
-      o.p.addScaledVector(o.v, dt); o.sp.position.copy(o.p);
-      o.sp.scale.setScalar(o.s0 + (o.s1 - o.s0) * Math.sqrt(k));
-      o.sp.material.opacity = o.a * Math.min(1, k * 8) * (1 - k) ** 1.6; o.sp.material.rotation = o.rot + o.spin * o.age;
+      // it loses its push, then hangs and rises slowly, curling in slow eddies that get wider as it spreads
+      o.v.multiplyScalar(Math.exp(-dt * o.drag));
+      const sw = 0.012 + k * 0.03, p = o.p;
+      o.v.x += (Math.sin(p.y * 7 + t * 0.6 + o.seed) + Math.sin(p.z * 11 - t * 0.4)) * sw * dt;
+      o.v.z += (Math.cos(p.y * 6 - t * 0.5 + o.seed * 1.3) + Math.cos(p.x * 9 + t * 0.3)) * sw * dt;
+      o.v.y += (o.lift - o.v.y * 0.5) * dt;
+      p.addScaledVector(o.v, dt); o.sp.position.copy(p);
+      const size = o.s0 + (o.s1 - o.s0) * (1 - (1 - k) ** 2.2); o.sp.scale.setScalar(size);
+      // it thins out as it spreads, so it fades slowly and lingers
+      o.sp.material.opacity = o.a * Math.min(1, o.age * 4) * (1 - k) ** 1.2 * Math.min(1, (o.s0 * 3 / size) ** 0.45 + 0.25);
+      o.sp.material.rotation = o.rot + o.spin * o.age;
     }
   }
   const tipOf = cig => cig.localToWorld(new THREE.Vector3(0, 0, CIG_L * .5 + 0.003)).applyMatrix4(table.matrixWorld.clone().invert());
@@ -997,8 +1006,8 @@ export async function start(ctx) {
     const flick = 0.85 + Math.sin(now() * 13 + cig.id) * .08 + Math.sin(now() * 31 + cig.id) * .05;
     u.emberMat.emissiveIntensity = (0.5 + u.heat * 3.2) * flick; u.glow.material.opacity = (0.22 + u.heat * .6) * flick; u.glow.scale.setScalar(0.024 + u.heat * 0.03);
     if (!cig.visible) return;
-    u.acc = (u.acc || 0) + dt * (4 + u.heat * 14);
-    while (u.acc > 1) { u.acc -= 1; puff(tipOf(cig), new THREE.Vector3((Math.random() - .5) * .02, 0.05 + Math.random() * .03, (Math.random() - .5) * .02), { life: 3.2, s0: 0.007, s1: 0.06 + u.heat * 0.035, a: 0.3 + u.heat * .14 }); }
+    u.acc = (u.acc || 0) + dt * (7 + u.heat * 16);
+    while (u.acc > 1) { u.acc -= 1; puff(tipOf(cig), new THREE.Vector3((Math.random() - .5) * .012, 0.06 + Math.random() * .03, (Math.random() - .5) * .012), { life: 7, s0: 0.005, s1: 0.11 + u.heat * 0.05, a: 0.26 + u.heat * .12, drag: 0.4, lift: 0.05 }); }
   }
   // breathing out after a drag: a cloud from the mouth, pushed forward, then rising
   const exhales = [];
@@ -1007,25 +1016,46 @@ export async function start(ctx) {
     for (let k = exhales.length - 1; k >= 0; k--) {
       const e = exhales[k], f = (t - e.t0) / e.dur;
       if (f >= 1) { exhales.splice(k, 1); continue; }
-      const n = Math.round(2 + 3 * e.strength * (1 - f));
+      const n = Math.round(2 + 4 * e.strength * (1 - f * 0.7));
       for (let j = 0; j < n; j++) {
-        const sp = (0.32 + Math.random() * .2) * (1 - f * .6), spread = new THREE.Vector3((Math.random() - .5), (Math.random() - .5) * .6, (Math.random() - .5)).multiplyScalar(0.12);
-        puff(e.mouth.clone().addScaledVector(e.dir, 0.01), e.dir.clone().add(spread).multiplyScalar(sp), { life: 3.6, s0: 0.018, s1: 0.13 + e.strength * 0.05, a: 0.42, warm: true });
+        const sp = (0.38 + Math.random() * .3) * (1 - f * .65), spread = new THREE.Vector3((Math.random() - .5), (Math.random() - .5) * .5, (Math.random() - .5)).multiplyScalar(0.16 + f * 0.2);
+        puff(e.mouth.clone().addScaledVector(e.dir, 0.01), e.dir.clone().add(spread).multiplyScalar(sp), { life: 9, s0: 0.016, s1: 0.32 + e.strength * 0.14, a: 0.36, warm: true, drag: 2.4, lift: 0.018 });
       }
     }
+  }
+  // between your index and middle fingers: the gap at the base of the two fingers
+  function fingerSlot(H) {
+    if (!H?.tracked) return null;
+    const js = ["index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate"].map(n => J(H, n));
+    if (js.some(j => !j)) return null;
+    const p = js.reduce((a, j) => a.add(j.getWorldPosition(V())), V()).multiplyScalar(0.25);
+    return new THREE.Matrix4().compose(p, J(H, "wrist").getWorldQuaternion(Q()), ONE);
   }
   // in AR: bring the end of the cigar to your mouth to draw on it; take it away to breathe out. Tip the can up at your lips to drink
   function stepMyProps(t, dt) {
     if (VIEW || me == null || mode !== "play") return;
+    dt = dtNow;   // (real time, so a slow frame rate doesn't slow down the smoking and drinking)
     const P = props[me], mouthW = camera.localToWorld(new THREE.Vector3(0, -0.075, -0.045)), tq = table.getWorldQuaternion(Q()).invert();
     const heldCig = hands.some(H => H.tracked && H.holding?.which === "cigar"), heldCan = hands.some(H => H.tracked && H.holding?.which === "can");
-    const inMouth = heldCig && P.cigar.localToWorld(new THREE.Vector3(0, 0, -CIG_L / 2)).distanceTo(mouthW) < 0.055;
+    if (P.inMouth) {
+      // in your mouth with your hands free: it moves with your head, glows as you breathe through it, and now and then you let out some smoke
+      new THREE.Matrix4().copy(table.matrixWorld).invert().multiply(camera.matrixWorld).multiply(P.inMouth).decompose(P.cigar.position, P.cigar.quaternion, V());
+      P.drawing = true; P.mouthT += dt;
+      if (P.mouthT > 6.5) { P.mouthT = 0; const fwd = camera.getWorldDirection(V()).applyQuaternion(tq).add(new THREE.Vector3(0.25, -0.1, 0)); exhale(toTable(mouthW), fwd, 0.4); P.pf++; }
+      P.wasIn = false; P.draw = 0;
+    }
+    if (P.inFingers) {
+      const slot = fingerSlot(P.inFingers.H);
+      if (!slot) { P.inFingers = null; flyObj(P.cigar, P.homeCig.p, P.homeCig.q, 0.45); }   // (that hand went out of view: back on the ashtray)
+      else new THREE.Matrix4().copy(table.matrixWorld).invert().multiply(slot).multiply(P.inFingers.offset).decompose(P.cigar.position, P.cigar.quaternion, V());
+    }
+    const inMouth = !P.inMouth && (heldCig || !!P.inFingers) && P.cigar.localToWorld(new THREE.Vector3(0, 0, -CIG_L / 2)).distanceTo(mouthW) < 0.055;
     if (inMouth) { if (!P.wasIn) haptic(); P.draw = Math.min(3, (P.draw || 0) + dt); }
     else if (P.wasIn && P.draw > 0.35) {
       const fwd = camera.getWorldDirection(V()).applyQuaternion(tq).add(new THREE.Vector3(0, 0.12, 0));
       exhale(toTable(mouthW).addScaledVector(fwd.clone().normalize(), 0.035), fwd, Math.min(1, P.draw / 2)); P.pf++; P.draw = 0;
     } else if (!inMouth) P.draw = 0;
-    P.wasIn = inMouth; P.drawing = inMouth;
+    if (!P.inMouth) { P.wasIn = inMouth; P.drawing = inMouth; }
     P.sipping = false;
     if (heldCan) {
       const c = P.can.userData, top = P.can.localToWorld(new THREE.Vector3(0, CAN_H, 0)), upY = new THREE.Vector3(0, 1, 0).applyQuaternion(P.can.getWorldQuaternion(Q())).y;
@@ -1429,6 +1459,8 @@ export async function start(ctx) {
       if (nearCig || nearCan) {
         const o = nearCig ? P.cigar : P.can;
         for (let k = flyingObjs.length - 1; k >= 0; k--) if (flyingObjs[k].o === o) flyingObjs.splice(k, 1);
+        if (nearCig && P.inMouth) { P.inMouth = null; P.draw = Math.max(P.draw || 0, 0.8); P.wasIn = true; }   // (taking it out of your mouth: you breathe out)
+        if (nearCig) P.inFingers = null;
         H.holding = { type: "prop", which: nearCig ? "cigar" : "can", obj: o, by, offset: handTableFrame(H).invert().multiply(o.matrix.clone()) };
         if (nearCan && !o.userData.open) { o.userData.open = true; o.userData.hole.visible = true; ctx.sfx("pssh"); } else ctx.sfx("chip");
         haptic(); return;
@@ -1454,21 +1486,31 @@ export async function start(ctx) {
       grabCards(H, take, by);
       ctx.sfx("card"); return;
     }
-    // the chips you've put out but not bet yet: pick them back up
-    if (pending > 0 && V().copy(seatSpot(me, "bet")).setY(0).distanceTo(lp.clone().setY(0)) < 0.07 && lp.y < 0.06) {
-      H.holding = { type: "chips", by, amount: pending, k: breakdown(pending)[0][0], n: Math.min(12, breakdown(pending).reduce((a, b) => a + b[1], 0)) }; pending = 0; ctx.sfx("chip"); return;
+    // chips lying loose on the table (ones you let go of): pinch a pile low to take more of it, or grab it all
+    if (me != null) {
+      let near = null, nd = 1;
+      for (const c of loose) { if (c.lock) continue; const d = Math.hypot(c.p.x - lp.x, c.p.z - lp.z); if (d < CHIP_R * 1.25 && c.p.y < lp.y + 0.02 && d < nd) { nd = d; near = c; } }
+      if (near && (!towerHit || nd < towerD + CHIP_R)) {
+        const take = loose.filter(c => !c.lock && Math.hypot(c.p.x - near.p.x, c.p.z - near.p.z) < CHIP_R * 1.3 && (by === "grip" || c.p.y >= lp.y - CHIP_T * 1.5)).sort((a, b) => a.p.y - b.p.y);
+        if (take.length) {
+          take.forEach(c => loose.splice(loose.indexOf(c), 1)); loose.forEach(c => { c.rest = false; });   // (anything that was on them falls)
+          H.holding = { type: "chips", by, chips: take.map(c => c.k), amount: take.reduce((a, c) => a + chipValue(c.k), 0) };
+          ctx.sfx("chip"); haptic(); return;
+        }
+      }
     }
     // Dawn Jack: pinch the bet you've placed to take it back while bets are open
     if (BJ && pending === 0 && view?.phase === "betting" && mySeat()?.bet > 0 && V().copy(seatSpot(me, "bet")).setY(0).distanceTo(lp.clone().setY(0)) < 0.07 && lp.y < 0.06) {
-      const amount = mySeat().bet, bd = breakdown(amount);
-      act("bet", 0); H.holding = { type: "chips", by, amount, k: bd[0][0], n: Math.min(12, bd.reduce((a, b) => a + b[1], 0)) }; ctx.sfx("chip"); return;
+      const amount = mySeat().bet, chips = breakdown(amount, false).flatMap(([k, n]) => Array(n).fill(k)).slice(0, 40);
+      act("bet", 0); H.holding = { type: "chips", by, chips, amount: chips.reduce((a, k) => a + chipValue(k), 0) }; ctx.sfx("chip"); return;
     }
-    // your chip stacks: pinch lower to take more, or grab the whole stack with your fist
+    // your chip stacks: the chips come off the top. Pinch lower to take more, or grab the whole stack with your fist
     if (towerHit) {
-      const tw = towerHit, n = by === "grip" ? tw.real : clamp(Math.ceil((tw.top - Math.max(0, lp.y - 0.004)) / CHIP_T), 1, tw.real);
-      const amount = Math.min(n * chipValue(tw.k), myBehind());
-      if (amount <= 0) return;
-      H.holding = { type: "chips", by, amount, k: tw.k, n: Math.min(n, 12) };
+      const tw = towerHit.tw, left = tw.count - tw.taken;
+      const n = by === "grip" ? Math.min(left, 20) : clamp(Math.ceil((towerHit.top - Math.max(0, lp.y - 0.004)) / CHIP_T), 1, Math.min(left, 20));
+      if (n <= 0) return;
+      tw.taken += n;
+      H.holding = { type: "chips", by, chips: Array(n).fill(tw.k), amount: n * chipValue(tw.k) };
       ctx.sfx("chip"); return;
     }
   }
@@ -1495,11 +1537,26 @@ export async function start(ctx) {
     H.holding.cards.splice(i, 1); H.holding.offsets.splice(i, 1);
     if (!H.holding.cards.length) H.holding = null;
   }
-  const myBehind = () => { const s = mySeat(); return s ? Math.max(0, s.stack - pending - hands.reduce((a, H) => a + (H.holding?.type === "chips" ? H.holding.amount : 0), 0)) : 0; };
+  const heldChips = () => hands.reduce((a, H) => a + (H.holding?.type === "chips" ? H.holding.amount : 0), 0);
+  const myBehind = () => { const s = mySeat(); return s ? Math.max(0, s.stack - looseValue(loose) - heldChips()) : 0; };
   function release(H, lost = false) {
     const hd = H.holding; if (!hd) return; H.holding = null;
     if (hd.type === "prop") {
       const P = props[me ?? 0], home = hd.which === "cigar" ? P.homeCig : P.homeCan, o = hd.obj;
+      // let go of the cigar while it's in your mouth: it stays there
+      if (!lost && hd.which === "cigar" && !VIEW && o.localToWorld(new THREE.Vector3(0, 0, -CIG_L / 2)).distanceTo(camera.localToWorld(new THREE.Vector3(0, -0.075, -0.045))) < 0.06) {
+        P.inMouth = new THREE.Matrix4().copy(camera.matrixWorld).invert().multiply(o.matrixWorld); P.mouthT = 0; haptic(); return;
+      }
+      // let go of it lying across the gap between your index and middle fingers (either hand): they hold it
+      if (!lost && hd.which === "cigar" && !VIEW) {
+        for (const F of hands) {
+          const slot = fingerSlot(F); if (!slot) continue;
+          const sl = o.worldToLocal(V().setFromMatrixPosition(slot));
+          if (Math.hypot(sl.x, sl.y) < 0.022 && Math.abs(sl.z) < CIG_L / 2 - 0.01) {
+            P.inFingers = { H: F, offset: slot.clone().invert().multiply(o.matrixWorld) }; haptic(); ctx.sfx("chip"); return;
+          }
+        }
+      }
       flyObj(o, home.p, home.q, 0.45);
       if (hd.which === "can" && o.userData.level <= 0) setTimeout(() => { o.userData.level = 1; o.userData.open = false; o.userData.hole.visible = false; P.saidEmpty = false; if (!stopped && me != null) say("A fresh Dawn Brew", 1.8); }, 3000);
       return;
@@ -1538,18 +1595,99 @@ export async function start(ctx) {
       return;
     }
     if (hd.type === "chips") {
-      const p = toTable(H.frame.elements ? V().setFromMatrixPosition(H.frame) : H.pinchPt);
-      const bet = seatSpot(me, "bet");
-      if (!lost && Math.hypot(p.x - bet.x, p.z - bet.z) < 0.12 && p.y < 0.3) {
-        if (BJ) { if (view?.phase !== "betting" && !(myTurn() && view.options?.canDouble)) { say(myTurn() ? "You can only double down on your first two cards" : "Bets are closed. Wait for the next round", 2.5); ctx.sfx("chip"); return; } }
-        else if (!myTurn() && view?.phase !== "waiting") { say("Wait for your turn to bet", 2); ctx.sfx("chip"); return; }
-        pending += hd.amount; pendingSince = now(); ctx.sfx("chips", 3); haptic();
-      } else ctx.sfx("chip");
+      if (lost || !hd.poses) { hd.chips.forEach(k => giveBack(k)); return; }   // (your hand went out of view: they go back on your stacks)
+      const v = H.vel.clone().applyQuaternion(table.getWorldQuaternion(Q()).invert());
+      if (v.length() > 2.5) v.setLength(2.5);
+      hd.chips.forEach((k, j) => {
+        const [p, q] = hd.poses[j] || hd.poses[hd.poses.length - 1];
+        loose.push({ k, p: p.clone(), q: q.clone(), v: v.clone().add(new THREE.Vector3((Math.random() - .5) * .04, 0, (Math.random() - .5) * .04)),
+          w: new THREE.Vector3((Math.random() - .5) * 3, (Math.random() - .5) * 2, (Math.random() - .5) * 3), ground: false, rest: false, restT: 0 });
+      });
+      if (inBetArea(hd.poses[0][0]) && !betAllowed()) say(BJ ? (myTurn() ? "You can only double down on your first two cards" : "Bets are closed. Wait for the next round") : "Wait for your turn to bet", 2.5);
     }
   }
   const onFelt = p => (p.x / (A - 0.04)) ** 2 + (p.z / (B - 0.04)) ** 2 < 1;
   const flyingObjs = [];
   function flyObj(o, p, q, dur = 0.35) { flyingObjs.push({ o, fromP: o.position.clone(), fromQ: o.quaternion.clone(), toP: p.clone(), toQ: q.clone(), t0: now(), dur }); }
+
+  // ============================================================================
+  // YOUR CHIPS: stacks you really take from, and loose chips that fall, bounce and settle where you drop them
+  // ============================================================================
+  let myTowers = [], towersFor = null, clinkAt = 0;
+  const loose = [];   // { k, p, q, v, w (spin), ground, rest, restT, lock }
+  const looseValue = list => list.reduce((a, c) => a + chipValue(c.k), 0);
+  const inBetArea = p => { if (me == null) return false; const b = seatSpot(me, "bet"); return Math.hypot(p.x - b.x, p.z - b.z) < 0.13 && p.y < 0.2; };
+  const betAllowed = () => BJ ? (view?.phase === "betting" || !!(myTurn() && view.options?.canDouble)) : !!myTurn();
+  const betLoose = () => loose.filter(c => !c.lock && inBetArea(c.p));
+  // your stacks, laid out again only when your chips change at the table (a bet goes in, a pot comes back)
+  function layoutTowers() {
+    const s = mySeat(); myTowers = []; towersFor = s ? s.stack : null; if (!s) return;
+    const amount = Math.max(0, s.stack - looseValue(loose) - heldChips());
+    const center = seatSpot(me, "chips"), right = new THREE.Vector3(1, 0, 0).applyQuaternion(yawQ(seatFrames[me].rotation.y));
+    breakdown(amount, true).forEach(([k, n]) => { for (let left = n, c = 0; left > 0 && c < 3; c++) { const m = c < 2 ? Math.min(20, left) : left; myTowers.push({ k, count: m, taken: 0 }); left -= m; } });
+    myTowers.forEach((tw, i) => { tw.p = center.clone().addScaledVector(right, (i - (myTowers.length - 1) / 2) * 0.041); });
+  }
+  // a chip comes back to your stacks: onto a stack of its kind it came from, or the stacks are laid out again
+  function giveBack(k) { const tw = myTowers.find(t => t.k === k && t.taken > 0); if (tw) tw.taken--; else towersFor = null; }
+  function drawMyTowers() {
+    for (const tw of myTowers) {
+      const n = Math.min(20, tw.count - tw.taken), q = yawQ(seatFrames[me].rotation.y);
+      for (let j = 0; j < n; j++) chipDraw.push([tw.k, tw.p.clone().setY(CHIP_T * (j + .5)), q]);
+      if (n > 0) towerSpots.push({ tw, k: tw.k, p: tw.p, top: CHIP_T * n, count: n, real: tw.count - tw.taken });
+    }
+  }
+  // the chips in your fingers: a little stack held at the edge, tilting with your hand
+  function drawHeld(H) {
+    const hd = H.holding, p = V(), q = Q(); handTableFrame(H).decompose(p, q, V());
+    const yaw = new THREE.Euler().setFromQuaternion(q, "YXZ").y, hq = yawQ(yaw).slerp(q, 0.45), axis = new THREE.Vector3(0, 1, 0).applyQuaternion(hq);
+    const pin = toTable(H.pinchPt), side = new THREE.Vector3(0, 0, CHIP_R * 0.8).applyQuaternion(hq);
+    const n = hd.chips.length; hd.poses = [];
+    hd.chips.forEach((k, j) => {
+      const cp = pin.clone().add(side).addScaledVector(axis, (j - n + 0.5) * CHIP_T + CHIP_T * 0.5);
+      hd.poses.push([cp, hq.clone()]); chipDraw.push([k, cp, hq]);
+    });
+  }
+  function stepLoose(dt, t) {
+    const R = CHIP_R, rnd = () => Math.random() - .5;
+    const steps = Math.min(24, Math.ceil(dt / 0.003));   // (small steps, so a falling chip can't pass through the one under it)
+    for (let sub = 0; sub < steps; sub++) {
+      const h = dt / steps;
+      for (const c of loose) {
+        if (c.rest) continue;
+        const was = c.p.y;
+        c.v.y -= 9.8 * h; c.p.addScaledVector(c.v, h);
+        const wl = c.w.length(); if (wl > 1e-4) c.q.premultiply(Q().setFromAxisAngle(c.w.clone().divideScalar(wl), wl * h));
+        // what's under it: chips lying there, or the felt (only over the table)
+        let ground = (c.p.x / (A + 0.03)) ** 2 + (c.p.z / (B + 0.03)) ** 2 < 1 ? 0 : -9, sup = null;
+        // (only chips it was above a moment ago: a fast chip can't fall through one and land under it)
+        for (const o of loose) if (o !== c && o.ground && o.p.y + CHIP_T * 0.6 < was) { const d = Math.hypot(o.p.x - c.p.x, o.p.z - c.p.z); if (d < R * 1.8 && o.p.y + CHIP_T / 2 > ground) { ground = o.p.y + CHIP_T / 2; sup = o; } }
+        if (c.p.y - CHIP_T / 2 > ground + 0.0002) { c.ground = false; continue; }
+        c.p.y = ground + CHIP_T / 2;
+        if (c.v.y < -0.3) {   // a bounce, and a click
+          c.v.y *= -0.22; c.v.x *= 0.6; c.v.z *= 0.6; c.w.multiplyScalar(0.4).add(new THREE.Vector3(rnd() * 5, rnd() * 3, rnd() * 5));
+          if (t - clinkAt > 0.07) { clinkAt = t; ctx.sfx("chip"); }
+        } else c.v.y = Math.max(0, c.v.y);
+        c.ground = true;
+        // the felt grips: sliding chips stop within a centimetre or so
+        const sp = Math.hypot(c.v.x, c.v.z), keep = sp > 1e-6 ? Math.max(0, sp - 6 * h) / sp * Math.exp(-h * 4) : 0; c.v.x *= keep; c.v.z *= keep; c.w.multiplyScalar(Math.exp(-h * 12));
+        const yaw = new THREE.Euler().setFromQuaternion(c.q, "YXZ").y; c.q.slerp(yawQ(yaw), Math.min(1, h * 16));   // it falls flat
+        let onEdge = false;
+        if (sup) { const dx = c.p.x - sup.p.x, dz = c.p.z - sup.p.z, d = Math.hypot(dx, dz) || 1e-6; if (d > R * 0.9) { onEdge = true; c.v.x += dx / d * 1.4 * h; c.v.z += dz / d * 1.4 * h; c.q.premultiply(Q().setFromAxisAngle(new THREE.Vector3(dz / d, 0, -dx / d), h * 6)); } }   // half off the chip below: it tips and slides off
+        if (!onEdge && Math.hypot(c.v.x, c.v.y, c.v.z) < 0.02 && c.w.length() < 0.5) { c.rest = true; c.restT = t; c.q.copy(yawQ(yaw)); c.v.set(0, 0, 0); c.w.set(0, 0, 0); }
+      }
+    }
+    for (let i = loose.length - 1; i >= 0; i--) {
+      const c = loose[i]; if (c.lock) continue;
+      // fell off the table, or left lying where they can't be bet: back onto your stacks
+      const back = c.p.y < -0.6 || (c.rest && t - c.restT > 1.3 && !(inBetArea(c.p) && betAllowed()));
+      if (!back) continue;
+      loose.splice(i, 1); loose.forEach(o => { if (o.p.y > c.p.y) o.rest = false; });
+      const tw = myTowers.find(x => x.k === c.k) || myTowers[0];
+      if (c.p.y > -0.6 && tw) flyingChips.push({ k: c.k, from: c.p.clone(), to: tw.p.clone(), t0: now(), dur: 0.4, h: CHIP_T * 3 });
+      giveBack(c.k);
+    }
+    for (const c of loose) chipDraw.push([c.k, c.p, c.q]);
+  }
 
   // the chips you put past your line: they're bet once your hand is away for a moment
   function stepPending(t) {
@@ -1564,7 +1702,7 @@ export async function start(ctx) {
       if (!ok || near) { awaySince = 0; return { text: what + (ok ? "\nTake your hand away to bet" : ""), ok, k: 0 }; }
       if (!awaySince) awaySince = t;
       const k = (t - awaySince) / 0.9;
-      if (k >= 1) { const put = pending; pending = 0; awaySince = 0; act(action, amount).then(okk => { if (!okk) pending = put; }); return null; }
+      if (k >= 1) { awaySince = 0; commitBet(action, amount); return null; }
       return { text: what, ok, k };
     }
     if (!myTurn() || !o || !s) return { text: "Wait for your turn", ok: false };
@@ -1580,19 +1718,34 @@ export async function start(ctx) {
     if (!ok || near) { awaySince = 0; return { text: what + (ok ? "\nTake your hand away to bet" : ""), ok, k: 0 }; }
     if (!awaySince) awaySince = t;
     const k = (t - awaySince) / 0.9;
-    if (k >= 1) { const put = pending; pending = 0; awaySince = 0; act(action, amount).then(okk => { if (!okk) pending = put; }); return null; }
+    if (k >= 1) { awaySince = 0; commitBet(action, amount); return null; }
     return { text: what, ok, k };
+  }
+  function commitBet(action, amount) {
+    const batch = betLoose(); batch.forEach(c => { c.lock = true; }); pending = 0;
+    act(action, amount).then(ok => {
+      if (!ok) { batch.forEach(c => { c.lock = false; }); return; }
+      const to = seatSpot(me ?? 0, "bet");
+      batch.forEach((c, j) => { const i = loose.indexOf(c); if (i >= 0) loose.splice(i, 1); flyingChips.push({ k: c.k, from: c.p.clone(), to: to.clone().add(new THREE.Vector3((Math.random() - .5) * .02, 0, (Math.random() - .5) * .02)), t0: now() + j * 0.01, dur: 0.3, h: CHIP_T * (0.5 + (j % 8)) }); });
+    });
   }
   // CHECK: tap the table twice in front of you
   function stepTaps(t) {
     if (me == null || mode !== "play") return;
     for (const H of hands) {
-      if (!H.tracked || H.holding || H.pinch) { H.tipPrevY = 1; continue; }
+      if (!H.tracked || H.holding || H.pinch) { H.tapHist = []; H.tapArmed = false; continue; }
       const lp = toTable(H.tip), area = seatSpot(me, "cards");
       const inArea = Math.hypot(lp.x - area.x, lp.z - area.z) < 0.28;
-      const down = lp.y < 0.014 && H.tipPrevY >= 0.014;
-      H.tipPrevY = lp.y;
-      if (!down || !inArea) continue;
+      const hist = H.tapHist || (H.tapHist = []), prev = hist[hist.length - 1];
+      hist.push([t, lp.y]); while (hist.length && t - hist[0][0] > 0.45) hist.shift();
+      if (lp.y > 0.025) H.tapArmed = true;   // (your finger has come up off the table)
+      if (!prev || !(lp.y < 0.012 && prev[1] >= 0.012)) continue;
+      // a real tap: your finger came up off the table just before, and comes down quickly (resting your hand there, or the
+      // tracking wobbling while your hand is near the table, doesn't count)
+      const peak = Math.max(prev[1], ...hist.map(x => x[1])), gap = t - prev[0], vy = (lp.y - prev[1]) / Math.max(0.005, gap);
+      const quick = vy < -0.15 || (gap > 0.08 && prev[1] > 0.025);   // (on a slow frame, it was clearly up off the table the frame before)
+      if (!H.tapArmed || peak < 0.025 || !quick || !inArea) continue;
+      H.tapArmed = false;
       H.taps = H.taps.filter(x => t - x < 0.8); H.taps.push(t);
       ctx.sfx("chip");
       if (H.taps.length >= 2) {
@@ -1807,7 +1960,7 @@ export async function start(ctx) {
     if (me == null) return;
     const seat = me;   // (remembered: once you've left, you have no seat)
     myTotal.visible = false;
-    hands.forEach(H => { if (H.holding?.type === "prop") release(H, true); H.holding = null; }); pending = 0; prefold = false;
+    hands.forEach(H => { if (H.holding?.type === "prop") release(H, true); H.holding = null; }); pending = 0; prefold = false; loose.length = 0; towersFor = null;
     seatCards(seat).forEach(c => { c.visible = false; c.userData.held = null; c.userData.fly = null; });
     await ctx.leave(); say("You left the table. Your chips go back to your David Dust", 3);
     mode = "seat"; myPamphlet.userData.placed = false;
@@ -1842,7 +1995,7 @@ export async function start(ctx) {
     if (c.some(Boolean)) pose.c = c;
     { const P = props[me], off = (o, h) => o.position.distanceTo(h.p) > 0.004 || o.quaternion.angleTo(h.q) > 0.02;
       pose.pr = [off(P.cigar, P.homeCig) ? [...pk(P.cigar.position), ...pq(P.cigar.quaternion)] : 0, off(P.can, P.homeCan) ? [...pk(P.can.position), ...pq(P.can.quaternion)] : 0, P.pf, P.drawing ? 1 : 0]; }
-    const hc = hands.filter(H => H.holding?.type === "chips").map(H => [...pk(toTable(V().setFromMatrixPosition(H.frame))), H.holding.n, H.holding.k]);
+    const hc = hands.filter(H => H.holding?.type === "chips").map(H => [...pk(toTable(H.pinchPt).add(new THREE.Vector3(0, -CHIP_T * H.holding.chips.length, 0))), Math.min(20, H.holding.chips.length), H.holding.chips[0]]);
     if (hc.length) pose.hc = hc;
     try { gotOthers(await ctx.call("/poker/pose", { pose })); } catch { /* try again next time */ }
     poseBusy = false;
@@ -1963,6 +2116,7 @@ export async function start(ctx) {
     props.forEach((P, i) => {
       const seated = !!view?.seats[i] && !(BJ && i === DEALER) && mode !== "place";
       P.tray.visible = P.cigar.visible = P.can.visible = seated;
+      if (!seated || (i === me && mode !== "play")) { P.inMouth = null; P.inFingers = null; }
       if (!seated) { P.anim = null; P.drawing = false; P.cigar.position.copy(P.homeCig.p); P.cigar.quaternion.copy(P.homeCig.q); P.can.position.copy(P.homeCan.p); P.can.quaternion.copy(P.homeCan.q); }
       if (VIEW && i === me) { const a = ctx.act?.(); const n = a ? a[1] : -1; if (P.myA !== undefined && n !== P.myA && a) P.anim = { kind: a[0], t0: t }; P.myA = n; }
       stepPropAnim(i, t);
@@ -1981,7 +2135,7 @@ export async function start(ctx) {
       view.seats.forEach((s, i) => {
         if (!s) { seatTags[i].visible = false; return; }
         const yaw = seatFrames[i].rotation.y;
-        if (i === me) drawPile(myBehind(), seatSpot(i, "chips"), yaw, { towers: towerSpots, spread: 0.041 });
+        if (i === me) { if (towersFor !== s.stack || !myTowers.length) layoutTowers(); drawMyTowers(); }
         else drawPile(s.stack, seatSpot(i, "chips"), yaw, { towers: [], spread: 0.041 });
         if (s.bet > 0 && !(BJ && view.phase === "done")) drawPile(s.bet, seatSpot(i, "bet"), yaw, { spread: 0.04 });
         // name and stack over remote seats; what they did last
@@ -1990,7 +2144,7 @@ export async function start(ctx) {
         const bjLine = BJ && s.cards?.length ? `\n${s.total > 21 ? "Bust" : s.total}${s.last && !/^(Bets|Hits|Stands)/.test(s.last) ? " · " + s.last : ""}` : "";
         if (tag.visible) { setLabel(tag, BJ ? `${s.name} · ${fmt(s.stack)}${bjLine || (s.out ? "\nSitting Out" : "")}` : `${s.name} · ${fmt(s.stack)}${s.last ? "\n" + s.last : s.out ? "\nSitting Out" : ""}`, { size: 0.026, bg: view.toAct === i ? "rgba(90,50,10,.9)" : "rgba(14,10,24,.8)" }); tag.position.copy(seatSpot(i, "cards")).setY(0.07); }
       });
-      if (pending > 0 && me != null) drawPile(pending, seatSpot(me, "bet"), seatFrames[me].rotation.y, { spread: 0.04 });
+      if (me != null) { stepLoose(dt, t); pending = betAllowed() ? looseValue(betLoose()) : 0; } else { loose.length = 0; myTowers = []; towersFor = null; pending = 0; }
       if (BJ) {
         // the dealer's total over the dealer's cards, and yours in front of you
         const d = view.dealer || [], bt = view.phase === "betting" ? Math.ceil(Math.max(0, view.timeLeft - (t - view.at))) : 0;
@@ -2013,7 +2167,7 @@ export async function start(ctx) {
         turnRing.visible = true; turnRing.position.copy(seatSpot(view.toAct, "bet")).setY(0.002); turnRing.material.color.set(k < 0.25 ? 0xff5a4a : view.toAct === me ? 0x7dffa8 : 0xffd34a);
       } else turnRing.visible = false;
     }
-    for (const H of hands) if (H.holding?.type === "chips" && H.tracked) { const p = toTable(V().setFromMatrixPosition(H.frame)); for (let j = 0; j < H.holding.n; j++) chipDraw.push([H.holding.k, p.clone().add(new THREE.Vector3(0, -0.012 + j * CHIP_T, 0)), Q()]); }
+    for (const H of hands) if (H.holding?.type === "chips" && H.tracked) drawHeld(H);
     for (let i = flyingChips.length - 1; i >= 0; i--) { const f = flyingChips[i], k = (t - f.t0) / f.dur; if (k < 0) continue; const e = ease(k); const p = V().lerpVectors(f.from, f.to, e); p.y = f.h + Math.sin(Math.PI * clamp(k, 0, 1)) * 0.03; chipDraw.push([f.k, p, Q()]); if (k >= 1) flyingChips.splice(i, 1); }
     // the bet you're putting out
     const pend = mode === "play" ? stepPending(t) : null;
@@ -2054,7 +2208,7 @@ export async function start(ctx) {
   await poll0(); poll();
   if (VIEW) { table.visible = true; table.position.set(0, FLOOR_H, 0); base.visible = true; mode = "play"; }
   else say("Point your hand where you want the poker table, then pinch", 4);
-  return { end, debug: { said: () => message, frames: () => frames, hands, table, view: () => view, scene, camera, seatCards, myPamphlet, pending: () => pending, mode: () => mode, buttons, towerSpots, seatSpot, remotes, boardCards,
+  return { end, debug: { said: () => message, frames: () => frames, hands, table, view: () => view, scene, camera, seatCards, myPamphlet, pending: () => pending, loose, myTowers: () => myTowers, betDbg: () => [betAllowed(), loose.map(c => [inBetArea(c.p), !!c.lock, +c.p.x.toFixed(3), +c.p.z.toFixed(3)]), seatSpot(me ?? 0, "bet").toArray().map(x => +x.toFixed(3)), message], mode: () => mode, buttons, towerSpots, seatSpot, remotes, boardCards,
     props, smokeOn: () => smoke.filter(o => o.sp.visible).length,
     bjCards: () => BJ_CARDS.map(a => a.map(c => [c.userData.code, c.visible, +c.position.x.toFixed(3), +c.position.z.toFixed(3), c.userData.fly ? 1 : 0])), dealerAv, said2: () => message,
     btn: text => buttons.filter(b => b.userData.text === text && visibleUp(b)).map(b => { const v = b.getWorldPosition(V()); return [v.x, v.y, v.z]; }) } };
