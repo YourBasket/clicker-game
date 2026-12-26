@@ -379,6 +379,7 @@ export async function start(ctx) {
   // at a mixed table to watch the AR players (you look around by dragging; you play with the normal poker buttons)
   const VIEW = ctx.view || null;
   const VOICE = ctx.voice || null;   // voice chat at the table (poker-voice.js), shared with the normal poker screen
+  const BJ = ctx.game === "blackjack", DEALER = 3;   // Dawn Jack: blackjack against the dealer, who sits at seat 3
   const fmt = n => String(ctx.fmt(n)).replace(/\.00(?=\D|$)/, "");
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !VIEW });
   const boxSize = () => VIEW ? [Math.max(200, VIEW.clientWidth), Math.max(150, VIEW.clientHeight)] : [innerWidth, innerHeight];
@@ -489,6 +490,21 @@ export async function start(ctx) {
     g.putImageData(img, 0, 0);
     g.strokeStyle = "rgba(255,230,160,.55)"; g.lineWidth = 5;
     g.beginPath(); g.ellipse(w / 2, h / 2, (A - .08) * sx, (B - .08) * sz, 0, 0, Math.PI * 2); g.stroke();
+    if (BJ) {   // Dawn Jack: a betting circle at each player's seat, the dealer's spot, and the rules
+      for (let i = 0; i < SEATS; i++) {
+        if (i === DEALER) continue;
+        const c = V().copy(SPOT.bet).applyMatrix4(seatFrames[i].matrix);
+        g.lineWidth = 5; g.strokeStyle = "rgba(255,240,200,.55)"; g.beginPath(); g.arc(X(c.x), Z(c.z), 0.07 * sx, 0, Math.PI * 2); g.stroke();
+        g.lineWidth = 3; g.strokeStyle = "rgba(255,240,200,.22)"; g.beginPath(); g.arc(X(c.x), Z(c.z), 0.058 * sx, 0, Math.PI * 2); g.stroke();
+      }
+      const dc = V().copy(SPOT.cards).applyMatrix4(seatFrames[DEALER].matrix);
+      g.lineWidth = 4; g.strokeStyle = "rgba(255,240,200,.35)"; rr(g, X(dc.x - 0.13), Z(dc.z - 0.065), 0.26 * sx, 0.13 * sz, 18); g.stroke();
+      g.fillStyle = "rgba(255,240,200,.16)"; g.font = `900 ${0.07 * sz}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText("DAWN JACK", w / 2, Z(0.02)); g.font = `700 ${0.026 * sz}px ${FONT}`;
+      g.fillText("BLACKJACK PAYS 3 TO 2", w / 2, Z(0.085)); g.fillText("DEALER STANDS ON ALL 17s", w / 2, Z(0.125));
+      g.font = `800 ${0.022 * sz}px ${FONT}`; g.fillText("DEALER", X(dc.x), Z(dc.z - 0.09));
+      return;
+    }
     g.setLineDash([22, 16]); g.lineWidth = 4; g.strokeStyle = "rgba(255,240,200,.5)";
     for (let i = 0; i < SEATS; i++) {   // each seat's betting line
       const c = V().copy(SPOT.bet).add(new THREE.Vector3(0, 0, 0.06)).applyMatrix4(seatFrames[i].matrix), yaw = seatFrames[i].rotation.y;
@@ -515,7 +531,7 @@ export async function start(ctx) {
   { const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.07, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: .7, side: THREE.DoubleSide })); skirt.scale.set(A + .02, 1, B + .02); skirt.position.y = -0.04; base.add(skirt);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, FLOOR_H - 0.1, 24), new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: .6 })); ped.position.y = -(FLOOR_H) / 2 - 0.03; ped.castShadow = true; base.add(ped);
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.04, 40), new THREE.MeshStandardMaterial({ color: 0x120a08, roughness: .6 })); foot.scale.z = 0.6; foot.position.y = -FLOOR_H + 0.02; base.add(foot); }
-  const deckSpot = new THREE.Vector3(-0.34, 0, -0.02);
+  const deckSpot = BJ ? new THREE.Vector3(0.24, 0, -0.33) : new THREE.Vector3(-0.34, 0, -0.02);   // (at Dawn Jack, by the dealer)
   const deck = new THREE.Mesh(new THREE.BoxGeometry(CARD_W, 0.018, CARD_H), null); deck.position.copy(deckSpot).setY(0.009); deck.rotation.y = 0.3; deck.castShadow = true; table.add(deck);
   const potLabel = label("", { size: 0.034 }); potLabel.position.set(0, 0.1, -0.08); table.add(potLabel);
   const dealerBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.008, 32), [new THREE.MeshStandardMaterial({ color: 0xeeeeee }), new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 128, 128); g.fillStyle = "#111"; g.font = `900 52px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("D", 64, 66); }) }), new THREE.MeshStandardMaterial({ color: 0xeeeeee })]);
@@ -785,6 +801,59 @@ export async function start(ctx) {
         y = wrap(g, d, 78, y, w - 124, 24, 1.35, SOFT) + 14;
       }
     });
+    if (BJ) {   // Dawn Jack's own pages
+      const bjCover = page((g, w, h) => {
+        pmark(g, w / 2, 330, 190, "#0d2a1e", "#f2b100");
+        g.textAlign = "center"; g.fillStyle = CREAM; g.font = `900 104px ${FONT}`; g.fillText("DAWN", w / 2, 600); g.fillText("JACK", w / 2, 708);
+        g.fillStyle = GOLD; g.font = `800 40px ${FONT}`; g.fillText("How to Play", w / 2, 790);
+        g.fillStyle = SOFT; g.font = `500 30px ${FONT}`; g.fillText("Blackjack for David Dust", w / 2, 842);
+        mini(g, "As", w / 2 - 96, 900, 90); mini(g, "Kh", w / 2 + 6, 900, 90);
+        g.fillStyle = "#cfc8b8"; g.font = `600 28px ${FONT}`; g.fillText("Pick me up to open", w / 2, h - 60);
+      });
+      const values = page((g, w) => {
+        head(g, "Card Values", 92);
+        let y = 128;
+        for (const [cs, t, d] of [[["Ah"], "Ace", "1 or 11, whichever helps"], [["Kh", "Qh", "Jh", "Th"], "Dawn Cards and 10s", "Worth 10"], [["7s", "4d"], "2 to 9", "Worth what they show"]]) {
+          box(g, 36, y, w - 72, 128); cs.forEach((c, k) => mini(g, c, 56 + k * 46, y + 14, 66));
+          g.fillStyle = CREAM; g.font = `800 29px ${FONT}`; g.textAlign = "left"; g.fillText(t, 300, y + 54); g.fillStyle = SOFT; g.font = `500 23px ${FONT}`; g.fillText(d, 300, y + 90); y += 142;
+        }
+        head(g, "Winning", y + 40); y += 76;
+        for (const [t, d] of [["Blackjack", "An ace and a 10-value card as your first two. Pays 3 to 2."], ["Win", "Closer to 21 than the dealer, or the dealer busts. Pays 1 to 1."], ["Push", "Same as the dealer: your bet comes back."], ["Lose", "The dealer is closer to 21, or you go over 21 (bust)."]]) {
+          g.fillStyle = CREAM; g.font = `800 28px ${FONT}`; g.textAlign = "left"; g.fillText(t, 48, y); y = wrap(g, d, 48, y + 34, w - 96, 23, 1.35, SOFT) + 18;
+        }
+      });
+      const bjMoves = page((g, w) => {
+        head(g, "Using Your Hands", 92);
+        let y = 124;
+        for (const [t, d] of [["Bet", "While bets are open, pinch chips off your stacks and let go in your betting circle. Take your hand away to bet. Pinch your bet to take it back."],
+          ["Hit", "Tap the table twice in front of you to take another card."], ["Stand", "Wave your hand over your cards to keep what you have."],
+          ["Double Down", "On your first two cards: put chips next to your bet, as many as your bet. You get exactly one more card."],
+          ["Menu", "Look at your left wrist: Sit Out, Move Table, Leave Table and Exit AR."]]) {
+          const top = y; g.save(); g.globalAlpha = 0; const end = wrap(g, d, 64, top + 82, w - 128, 24, 1.35, SOFT); g.restore();
+          box(g, 36, top, w - 72, end - top - 6);
+          g.fillStyle = CREAM; g.font = `800 30px ${FONT}`; g.textAlign = "left"; g.fillText(t, 64, top + 46);
+          wrap(g, d, 64, top + 82, w - 128, 24, 1.35, SOFT); y = end + 14;
+        }
+      });
+      const bjBack = page((g, w) => {
+        head(g, "How a Round Goes", 92);
+        let y = 140;
+        [["Bets", "Everyone bets before the time runs out."], ["The Deal", "Two cards each, face up. The dealer gets one up and one face down."], ["Your Turn", "Hit, stand or double down. Over 21 and you bust."],
+          ["The Dealer", "Turns over the hidden card and takes cards until 17 or more."], ["Pay Out", "Wins are paid, losses are taken, pushes come back."]].forEach(([t, d], i) => {
+          badge(g, i + 1, 70, y - 9, 19);
+          g.fillStyle = CREAM; g.font = `800 30px ${FONT}`; g.textAlign = "left"; g.fillText(t, 104, y);
+          y = wrap(g, d, 104, y + 36, w - 150, 24, 1.35, SOFT) + 22;
+        });
+        head(g, "Good to Know", y + 26); y += 70;
+        for (const d of ["You play against the dealer, not the other players.", "A ring of light by your circle counts down your turn.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust."]) {
+          g.fillStyle = GOLD; g.beginPath(); g.arc(58, y - 8, 6, 0, Math.PI * 2); g.fill();
+          y = wrap(g, d, 78, y, w - 124, 24, 1.35, SOFT) + 14;
+        }
+      });
+      const bjBlank = page((g, w, h) => { pmark(g, w / 2, h / 2 - 30, 120, "#0d2a1e", "#f2b100"); g.fillStyle = "#cfc8b8"; g.font = `700 30px ${FONT}`; g.textAlign = "center"; g.fillText("Dawn Clicker", w / 2, h / 2 + 120); });
+      Promise.all(Object.values(FACES).map(src => loadImg(src).catch(() => null))).then(() => setTimeout(() => pages.forEach(t => { const u = t.userData; u.g.setTransform(u.canvas.width / u.w, 0, 0, u.canvas.height / u.h, 0, 0); u.draw(u.g, u.w, u.h); t.needsUpdate = true; }), 400));
+      return { cover: bjCover, hands: values, moves: bjMoves, back: bjBack, blank: bjBlank };
+    }
     const blank = page((g, w, h) => { pmark(g, w / 2, h / 2 - 30, 120, "#0d2a1e", "#f2b100"); g.fillStyle = "#cfc8b8"; g.font = `700 30px ${FONT}`; g.textAlign = "center"; g.fillText("Dawn Clicker", w / 2, h / 2 + 120); });
     // the Dawn pictures on the face cards load a moment later: draw the pages again once they're in
     Promise.all(Object.values(FACES).map(src => loadImg(src).catch(() => null))).then(() => setTimeout(() => pages.forEach(t => { const u = t.userData; u.g.setTransform(u.canvas.width / u.w, 0, 0, u.canvas.height / u.h, 0, 0); u.draw(u.g, u.w, u.h); t.needsUpdate = true; }), 400));
@@ -979,7 +1048,7 @@ export async function start(ctx) {
   for (let k = 0; k < 5; k++) { const c = makeCard(); c.visible = false; boardCards.push(c); }
   const myTurn = () => view && me != null && view.toAct === me && view.options;
   const mySeat = () => view && me != null ? view.seats[me] : null;
-  const inHand = () => { const s = mySeat(); return s && s.inHand && !s.folded && s.cards && s.cards.length === 2; };
+  const inHand = () => { if (BJ) return false; const s = mySeat(); return s && s.inHand && !s.folded && s.cards && s.cards.length === 2; };
 
   async function poll() {
     if (stopped) return;
@@ -991,6 +1060,7 @@ export async function start(ctx) {
     setTimeout(poll, 450);
   }
   function applyState(old, v) {
+    if (BJ) return applyBJ(old, v);
     BB = v.bb; me = v.me;
     const t = now();
     // a new hand: the cards fly out of the deck to everyone, one at a time round the table, twice
@@ -1049,10 +1119,100 @@ export async function start(ctx) {
     if (me != null && v.seats[me]?.out && !(old?.seats[me]?.out)) say("You're sitting out. Look at your left wrist and poke I'm Back", 5);
     prevView = v;
   }
+  // ---------- DAWN JACK: cards are dealt face up in front of each player; the dealer's hole card turns over later ----------
+  const BJ_CARDS = Array.from({ length: SEATS }, () => []), bjGone = [];
+  let bjRound = -1;
+  function bjPose(i, k, up = true) {
+    const f = seatFrames[i], p = new THREE.Vector3(-0.03 + k * 0.024, CARD_T / 2 + k * 0.0008, k * 0.004).add(SPOT.cards).applyMatrix4(f.matrix);
+    return { p, q: up ? yawQ(f.rotation.y).multiply(FLAT_UP) : yawQ(f.rotation.y) };
+  }
+  function bjSweep(instant) {
+    BJ_CARDS.forEach(arr => {
+      arr.forEach((c, k) => {
+        if (instant) { table.remove(c); return; }
+        c.userData.shownBeforeFly = true; bjGone.push(c);
+        c.userData.onLand = () => { table.remove(c); bjGone.splice(bjGone.indexOf(c), 1); };
+        flyCard(c, { p: deckSpot.clone().setY(0.02 + k * 0.001), q: deck.quaternion.clone() }, { dur: 0.5, delay: k * 0.05, arc: 0.07 });
+      });
+      arr.length = 0;
+    });
+  }
+  const bjWords = (v, r) => r.amount > 0 ? `${/^Blackjack/.test(r.hand) ? "Blackjack! " : ""}You win ${fmt(r.amount)}` : r.amount < 0 ? `${r.hand}: you lose ${fmt(-r.amount)}` : "Push: your bet comes back";
+  function applyBJ(old, v) {
+    BB = v.bb; me = v.me;
+    const live = v.phase === "playing" || v.phase === "dealer" || v.phase === "done";
+    if (!live) { if (BJ_CARDS.some(a => a.length)) bjSweep(false); }
+    else {
+      if (v.hand !== bjRound) { bjSweep(!old); bjRound = v.hand; }
+      // new cards fly out of the shoe, round the table in turn: the players, then the dealer
+      const hs = { [DEALER]: v.dealer };
+      v.seats.forEach((st, i) => { if (st && i !== DEALER && st.cards?.length) hs[i] = st.cards; });
+      const order = [0, 1, 2, 4, 5, DEALER].filter(i => hs[i]);
+      let n = 0;
+      const most = Math.max(0, ...order.map(i => hs[i].length));
+      for (let k = 0; k < most; k++) for (const i of order) {
+        const code = hs[i][k]; if (!code) continue;
+        let c = BJ_CARDS[i][k];
+        if (!c) {
+          c = makeCard(); BJ_CARDS[i][k] = c; setFace(c, code);
+          c.position.copy(deckSpot).setY(0.02); c.quaternion.copy(deck.quaternion); c.visible = false; c.userData.shownBeforeFly = false;
+          flyCard(c, bjPose(i, k, code !== "??"), { dur: 0.5, delay: n * 0.2, arc: 0.06, spin: Math.PI * 2 });
+          const d = n * 200; setTimeout(() => ctx.sfx("card"), d); n++;
+        } else if (c.userData.code !== code) {   // the dealer turns over the hidden card
+          setFace(c, code); flyCard(c, bjPose(i, k, true), { dur: 0.45, arc: 0.07, delay: n * 0.2 }); ctx.sfx("card"); n++;
+        }
+      }
+    }
+    if (old) {
+      v.seats.forEach((st, i) => { const o = old.seats[i]; if (st && o && st.bet > o.bet && i !== me) { slideChips(st.bet - o.bet, seatSpot(i, "chips"), seatSpot(i, "bet")); ctx.sfx("chip"); } });
+      // paying out: losing bets go to the dealer; wins come from the dealer, and the bet and the win go back to the player
+      if (v.results?.length && !old.results?.length) {
+        const dSpot = seatSpot(DEALER, "cards");
+        v.results.forEach(r => {
+          const b = seatSpot(r.seat, "bet"), c = seatSpot(r.seat, "chips");
+          if (r.amount < 0) slideChips(r.bet, b, dSpot);
+          else { slideChips(r.bet, b, c); if (r.amount > 0) slideChips(r.amount, dSpot, c, 0.15); }
+        });
+        setTimeout(() => ctx.sfx("chips", 8), 300);
+        const mine = v.results.find(r => r.seat === me);
+        if (mine) { say(bjWords(v, mine), 4, true); if (mine.amount > 0) haptic(); }
+        else { const best = v.results.filter(r => r.amount > 0).sort((a, b) => b.amount - a.amount)[0]; if (best) say(`${best.name} wins ${fmt(best.amount)}`, 3); }
+      }
+      if (me != null && v.phase === "betting" && old.phase !== "betting") say(v.seats[me]?.out ? "Bets are open. You're sitting out" : "Place your bet: chips in your circle", 3);
+    }
+    if (me != null && v.toAct === me && lastTurnSeen !== v.version && (!old || old.toAct !== me)) {
+      lastTurnSeen = v.version; ctx.sfx("notice"); haptic();
+      say(`Your turn: ${v.options?.total}. Tap twice to hit, wave over your cards to stand${v.options?.canDouble ? ", or add chips to double down" : ""}`, 4);
+    }
+    if (me != null && v.seats[me]?.out && !(old?.seats[me]?.out)) say("You're sitting out. Look at your left wrist and poke I'm Back", 5);
+    prevView = v;
+  }
+  // STAND: wave your hand over your cards (palm down, side to side)
+  let lastStand = -9;
+  function stepWave(t) {
+    if (!BJ || me == null || mode !== "play") return;
+    const inv = seatFrames[me].matrix.clone().invert();
+    for (const H of hands) {
+      if (!H.tracked || H.holding || H.pinch || H.palmN.y > -0.4) { H.wave = null; continue; }
+      const lp = toTable(V().setFromMatrixPosition(H.frame)).applyMatrix4(inv);
+      if (Math.abs(lp.x) > 0.22 || lp.z < -0.34 || lp.z > -0.02 || lp.y < 0.025 || lp.y > 0.26) { H.wave = null; continue; }
+      const w = H.wave || (H.wave = { ext: lp.x, dir: 0, swings: 0, last: t });
+      if (t - w.last > 0.7) { w.swings = 0; w.dir = 0; w.ext = lp.x; w.last = t; }
+      const d = lp.x - w.ext;
+      if (!w.dir) { if (Math.abs(d) > 0.035) { w.dir = Math.sign(d); w.ext = lp.x; w.last = t; } }
+      else if (Math.sign(d) === w.dir) w.ext = lp.x;
+      else if (Math.abs(d) > 0.035) { w.swings++; w.dir = -w.dir; w.ext = lp.x; w.last = t; }
+      if (w.swings >= 2) {
+        H.wave = null;
+        if (myTurn()) { act("stand"); say("Stand", 1.2); haptic(); lastStand = t; }
+        else if (t - lastStand > 2 && (view?.phase === "playing" || view?.phase === "betting")) say("Wait for your turn", 1.5);
+      }
+    }
+  }
   const inHandAtShow = v => { const s = v.seats[me]; return s && s.inHand && !s.folded; };
   async function act(action, amount = 0) {
     if (sending) return false; sending = true;
-    try { await ctx.call("/poker/act", { action, amount }); ctx.sfx(action === "fold" ? "card" : action === "check" ? "chip" : "chips", 3); return true; }
+    try { await ctx.call("/poker/act", { action, amount }); ctx.sfx(action === "fold" || action === "hit" ? "card" : action === "check" || action === "stand" ? "chip" : "chips", 3); return true; }
     catch (e) { say(e.message, 3); return false; } finally { sending = false; setTimeout(poll0, 50); }
   }
   let poll0 = () => {};
@@ -1089,6 +1249,11 @@ export async function start(ctx) {
     // the chips you've put out but not bet yet: pick them back up
     if (pending > 0 && V().copy(seatSpot(me, "bet")).setY(0).distanceTo(lp.clone().setY(0)) < 0.07 && lp.y < 0.06) {
       H.holding = { type: "chips", by, amount: pending, k: breakdown(pending)[0][0], n: Math.min(12, breakdown(pending).reduce((a, b) => a + b[1], 0)) }; pending = 0; ctx.sfx("chip"); return;
+    }
+    // Dawn Jack: pinch the bet you've placed to take it back while bets are open
+    if (BJ && pending === 0 && view?.phase === "betting" && mySeat()?.bet > 0 && V().copy(seatSpot(me, "bet")).setY(0).distanceTo(lp.clone().setY(0)) < 0.07 && lp.y < 0.06) {
+      const amount = mySeat().bet, bd = breakdown(amount);
+      act("bet", 0); H.holding = { type: "chips", by, amount, k: bd[0][0], n: Math.min(12, bd.reduce((a, b) => a + b[1], 0)) }; ctx.sfx("chip"); return;
     }
     // your chip stacks: pinch lower to take more, or grab the whole stack with your fist
     if (towerHit) {
@@ -1162,7 +1327,8 @@ export async function start(ctx) {
       const p = toTable(H.frame.elements ? V().setFromMatrixPosition(H.frame) : H.pinchPt);
       const bet = seatSpot(me, "bet");
       if (!lost && Math.hypot(p.x - bet.x, p.z - bet.z) < 0.12 && p.y < 0.3) {
-        if (!myTurn() && view?.phase !== "waiting") { say("Wait for your turn to bet", 2); ctx.sfx("chip"); return; }
+        if (BJ) { if (view?.phase !== "betting" && !(myTurn() && view.options?.canDouble)) { say(myTurn() ? "You can only double down on your first two cards" : "Bets are closed. Wait for the next round", 2.5); ctx.sfx("chip"); return; } }
+        else if (!myTurn() && view?.phase !== "waiting") { say("Wait for your turn to bet", 2); ctx.sfx("chip"); return; }
         pending += hd.amount; pendingSince = now(); ctx.sfx("chips", 3); haptic();
       } else ctx.sfx("chip");
     }
@@ -1175,6 +1341,18 @@ export async function start(ctx) {
   function stepPending(t) {
     if (!(pending > 0) || me == null) { awaySince = 0; return null; }
     const o = view?.options, s = mySeat();
+    if (BJ && s) {
+      let what, ok = true, action, amount = 0;
+      if (view.phase === "betting") { const to = s.bet + pending; amount = to; action = "bet"; if (to < view.minBet) { what = `Bet at least ${fmt(view.minBet)}`; ok = false; } else what = s.bet ? `Change your bet to ${fmt(to)}` : `Bet ${fmt(to)}`; }
+      else if (myTurn() && o?.canDouble) { action = "double"; if (pending < s.bet) { what = `Double Down: add ${fmt(s.bet - pending)} more`; ok = false; } else what = `Double Down (${fmt(s.bet)})`; }
+      else return { text: "Bets are closed", ok: false };
+      const spot = seatSpot(me, "bet"), near = hands.some(H => H.tracked && Math.hypot(toTable(H.pinchPt).x - spot.x, toTable(H.pinchPt).z - spot.z) < 0.13);
+      if (!ok || near) { awaySince = 0; return { text: what + (ok ? "\nTake your hand away to bet" : ""), ok, k: 0 }; }
+      if (!awaySince) awaySince = t;
+      const k = (t - awaySince) / 0.9;
+      if (k >= 1) { const put = pending; pending = 0; awaySince = 0; act(action, amount).then(okk => { if (!okk) pending = put; }); return null; }
+      return { text: what, ok, k };
+    }
     if (!myTurn() || !o || !s) return { text: "Wait for your turn", ok: false };
     const bet = seatSpot(me, "bet"), near = hands.some(H => H.tracked && Math.hypot(toTable(H.pinchPt).x - bet.x, toTable(H.pinchPt).z - bet.z) < 0.13);
     const all = pending >= s.stack - BB * 0.999, to = s.bet + pending;   // (all your chips: the last half big blind goes in too)
@@ -1207,6 +1385,7 @@ export async function start(ctx) {
         H.taps = [];
         const o = myTurn() && view.options;
         if (pending > 0) continue;
+        if (BJ) { if (o) { act("hit"); say("Hit", 1.2); } else say(view?.phase === "betting" ? "Put chips in your circle to bet" : "Wait for your turn", 1.5); continue; }
         if (o && o.canCheck) { act("check"); say("Check", 1.2); }
         else if (o) say(`You can't check: ${fmt(o.toCall)} to call. Bet, call or fold`, 2.5);
         else say("Wait for your turn", 1.5);
@@ -1331,7 +1510,7 @@ export async function start(ctx) {
   const buyAmt = label("", { size: 0.05, bg: null, color: "#ffd34a", billboard: false }); buyAmt.position.set(0, 0.055, 0.002); buy.add(buyAmt);
   const buyNote = label("", { size: 0.018, bg: null, color: "#cfc6e6", billboard: false, bold: 500 }); buyNote.position.set(0, 0.012, 0.002); buy.add(buyNote);
   let buySeat = null, buyAmount = 0;
-  const presets = [["Min", () => view.minBuy], ["100 BB", () => 100 * view.bb], ["¼ Dust", () => Math.floor(ctx.dust() / 4)], ["½ Dust", () => Math.floor(ctx.dust() / 2)], ["All Dust", () => Math.floor(ctx.dust())]];
+  const presets = [["Min", () => view.minBuy], [BJ ? "100 Bets" : "100 BB", () => 100 * view.bb], ["¼ Dust", () => Math.floor(ctx.dust() / 4)], ["½ Dust", () => Math.floor(ctx.dust() / 2)], ["All Dust", () => Math.floor(ctx.dust())]];
   presets.forEach(([t, f], i) => { const b = button(t, () => { buyAmount = clamp(Math.floor(f()), view.minBuy, Math.min(view.maxBuy, Math.floor(ctx.dust()))); drawBuy(); }, { w: 0.088, h: 0.036, color: "#3a2d63", parent: buy }); b.position.set(-0.196 + i * 0.098, -0.04, 0.006); });
   const buyCancel = button("Cancel", () => { buy.visible = false; buySeat = null; }, { w: 0.14, h: 0.045, color: "#4a4458", parent: buy }); buyCancel.position.set(-0.1, -0.105, 0.006);
   const buyGo = button("Sit Down", () => join(), { w: 0.18, h: 0.045, parent: buy }); buyGo.position.set(0.09, -0.105, 0.006);
@@ -1339,7 +1518,7 @@ export async function start(ctx) {
     const most = Math.min(view.maxBuy, Math.floor(ctx.dust()));
     setLabel(buyTitle, `Buy In at ${view.name}`, { size: 0.032, bg: null, billboard: false });
     setLabel(buyAmt, most < view.minBuy ? "Not Enough David Dust" : `${fmt(buyAmount)} David Dust`, { size: most < view.minBuy ? 0.032 : 0.05, bg: null, color: "#ffd34a", billboard: false });
-    setLabel(buyNote, `You have ${fmt(Math.floor(ctx.dust()))}. Blinds ${fmt(view.sb)} / ${fmt(view.bb)}. What you have left comes back when you stand up.`, { size: 0.016, bg: null, color: "#cfc6e6", billboard: false, bold: 500, maxW: 3600 });
+    setLabel(buyNote, `You have ${fmt(Math.floor(ctx.dust()))}. ${BJ ? `Bets from ${fmt(view.minBet)}` : `Blinds ${fmt(view.sb)} / ${fmt(view.bb)}`}. What you have left comes back when you stand up.`, { size: 0.016, bg: null, color: "#cfc6e6", billboard: false, bold: 500, maxW: 3600 });
     buyGo.setDisabled(most < view.minBuy);
   }
   function openBuy(i) {
@@ -1413,6 +1592,7 @@ export async function start(ctx) {
   async function leaveTable() {
     if (me == null) return;
     const seat = me;   // (remembered: once you've left, you have no seat)
+    myTotal.visible = false;
     hands.forEach(H => { H.holding = null; }); pending = 0; prefold = false;
     seatCards(seat).forEach(c => { c.visible = false; c.userData.held = null; c.userData.fly = null; });
     await ctx.leave(); say("You left the table. Your chips go back to your David Dust", 3);
@@ -1472,6 +1652,9 @@ export async function start(ctx) {
   let ringK = -1;
   const betLabel = label(" ", { size: 0.026 }); betLabel.visible = false; table.add(betLabel);
   const commitRing = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.097, 48, 1, 0, 0.01).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7dffa8, depthWrite: false, transparent: true })); commitRing.visible = false; table.add(commitRing);
+  const dealerAv = BJ ? makeAvatar(DEALER, "Dealer") : null;
+  if (dealerAv) dealerAv.samples.push({ t: 0, p: { d: "images/dawn-dawnsenberg.jpg" }, js: "" });
+  const myTotal = label(" ", { size: 0.026 }); myTotal.visible = false; table.add(myTotal);
   const seatTags = Array.from({ length: SEATS }, (_, i) => { const l = label(" ", { size: 0.028 }); l.visible = false; table.add(l); return l; });
   let lastT = now();
   let frames = 0;
@@ -1508,7 +1691,7 @@ export async function start(ctx) {
     // seats: open ones offer "Sit Here" while you're choosing; taken ones show who's there
     seatUI.forEach((u, i) => {
       const s = view?.seats[i];
-      u.g.visible = mode === "seat" && !!view;
+      u.g.visible = mode === "seat" && !!view && !(BJ && i === DEALER);
       u.b.visible = !s; u.pad.visible = !s;
       setLabel(u.tag, s ? s.name : "Open Seat", { size: 0.032 });
       u.tag.position.y = s ? 0.02 : 0.06;
@@ -1545,7 +1728,8 @@ export async function start(ctx) {
       } else if (hd.type === "pamphlet") hf.clone().multiply(hd.offset).decompose(myPamphlet.position, myPamphlet.quaternion, V());
     }
     // cards
-    const allCards = [...boardCards, ...SEAT_CARDS.flat().filter(Boolean)];
+    const allCards = [...boardCards, ...SEAT_CARDS.flat().filter(Boolean), ...BJ_CARDS.flat(), ...bjGone];
+    if (dealerAv) stepAvatar(dealerAv, t);
     for (const c of allCards) if (!c.userData.held) stepFly(c, t);
     for (let i = flyingObjs.length - 1; i >= 0; i--) { const f = flyingObjs[i], k = ease((t - f.t0) / f.dur); f.o.position.lerpVectors(f.fromP, f.toP, k); f.o.quaternion.slerpQuaternions(f.fromQ, f.toQ, k); if (k >= 1) flyingObjs.splice(i, 1); }
     // other players' held cards take the place of the ones on their table spot
@@ -1571,17 +1755,29 @@ export async function start(ctx) {
         const yaw = seatFrames[i].rotation.y;
         if (i === me) drawPile(myBehind(), seatSpot(i, "chips"), yaw, { towers: towerSpots, spread: 0.041 });
         else drawPile(s.stack, seatSpot(i, "chips"), yaw, { towers: [], spread: 0.041 });
-        if (s.bet > 0) drawPile(s.bet, seatSpot(i, "bet"), yaw, { spread: 0.04 });
+        if (s.bet > 0 && !(BJ && view.phase === "done")) drawPile(s.bet, seatSpot(i, "bet"), yaw, { spread: 0.04 });
         // name and stack over remote seats; what they did last
         const tag = seatTags[i];
         tag.visible = i !== me;
-        if (tag.visible) { setLabel(tag, `${s.name} · ${fmt(s.stack)}${s.last ? "\n" + s.last : s.out ? "\nSitting Out" : ""}`, { size: 0.026, bg: view.toAct === i ? "rgba(90,50,10,.9)" : "rgba(14,10,24,.8)" }); tag.position.copy(seatSpot(i, "cards")).setY(0.07); }
+        const bjLine = BJ && s.cards?.length ? `\n${s.total > 21 ? "Bust" : s.total}${s.last && !/^(Bets|Hits|Stands)/.test(s.last) ? " · " + s.last : ""}` : "";
+        if (tag.visible) { setLabel(tag, BJ ? `${s.name} · ${fmt(s.stack)}${bjLine || (s.out ? "\nSitting Out" : "")}` : `${s.name} · ${fmt(s.stack)}${s.last ? "\n" + s.last : s.out ? "\nSitting Out" : ""}`, { size: 0.026, bg: view.toAct === i ? "rgba(90,50,10,.9)" : "rgba(14,10,24,.8)" }); tag.position.copy(seatSpot(i, "cards")).setY(0.07); }
       });
       if (pending > 0 && me != null) drawPile(pending, seatSpot(me, "bet"), seatFrames[me].rotation.y, { spread: 0.04 });
-      const inBets = view.seats.reduce((a, s) => a + (s ? s.bet : 0), 0), pot = Math.max(0, view.pot - inBets);
-      if (pot > 0) drawPile(pot, new THREE.Vector3(0, 0, -0.08), 0, { spread: 0.045 });
-      setLabel(potLabel, pot > 0 ? `Pot ${fmt(view.pot)}` : view.phase === "waiting" ? "Waiting for players" : " ", { size: 0.032 }); potLabel.visible = pot > 0 || view.phase === "waiting";
-      dealerBtn.visible = view.seats[view.button] != null; if (dealerBtn.visible) dealerBtn.position.copy(seatSpot(view.button, "button")).setY(0.004);
+      if (BJ) {
+        // the dealer's total over the dealer's cards, and yours in front of you
+        const d = view.dealer || [], bt = view.phase === "betting" ? Math.ceil(Math.max(0, view.timeLeft - (t - view.at))) : 0;
+        const text = view.phase === "waiting" ? "Waiting for players" : view.phase === "betting" ? `Place your bets · ${bt}s` : d.length ? `Dealer · ${d.includes("??") ? "Shows " + view.dealerTotal : view.dealerTotal > 21 ? "Bust" : view.dealerTotal}` : " ";
+        setLabel(potLabel, text, { size: 0.032 }); potLabel.visible = text !== " "; potLabel.position.copy(seatSpot(DEALER, "cards")).setY(0.11);
+        dealerBtn.visible = false;
+        const ms = mySeat();
+        myTotal.visible = !!(ms && ms.cards?.length && mode === "play");
+        if (myTotal.visible) { setLabel(myTotal, ms.total > 21 ? `${ms.total} · Bust` : ms.total === 21 && ms.cards.length === 2 ? "Blackjack" : String(ms.total), { size: 0.026, bg: ms.total > 21 ? "rgba(120,30,30,.9)" : "rgba(14,10,24,.82)" }); myTotal.position.copy(seatSpot(me, "cards")).setY(0.05); }
+      } else {
+        const inBets = view.seats.reduce((a, s) => a + (s ? s.bet : 0), 0), pot = Math.max(0, view.pot - inBets);
+        if (pot > 0) drawPile(pot, new THREE.Vector3(0, 0, -0.08), 0, { spread: 0.045 });
+        setLabel(potLabel, pot > 0 ? `Pot ${fmt(view.pot)}` : view.phase === "waiting" ? "Waiting for players" : " ", { size: 0.032 }); potLabel.visible = pot > 0 || view.phase === "waiting";
+        dealerBtn.visible = view.seats[view.button] != null; if (dealerBtn.visible) dealerBtn.position.copy(seatSpot(view.button, "button")).setY(0.004);
+      }
       // whose turn: a ring of light at their betting line that runs down with their time
       if (view.toAct != null) {
         const left = Math.max(0, view.timeLeft - (t - view.at)), k = clamp(left / view.turnTime, 0, 1), kk = Math.round(k * 60) / 60;
@@ -1596,7 +1792,7 @@ export async function start(ctx) {
     betLabel.visible = !!pend; commitRing.visible = !!(pend && pend.ok && pend.k > 0);
     if (pend) { setLabel(betLabel, pend.text, { size: 0.024, bg: pend.ok ? "rgba(10,60,30,.9)" : "rgba(80,20,20,.9)" }); betLabel.position.copy(seatSpot(me, "bet")).setY(0.09); }
     if (commitRing.visible) { commitRing.geometry.dispose(); commitRing.geometry = new THREE.RingGeometry(0.085, 0.097, 48, 1, Math.PI / 2, Math.max(0.01, pend.k * Math.PI * 2)).rotateX(-Math.PI / 2); commitRing.position.copy(seatSpot(me, "bet")).setY(0.003); }
-    stepTaps(t); stepButtons(t); stepMenu(t);
+    stepTaps(t); stepWave(t); stepButtons(t); stepMenu(t);
     // the message in front of you
     if (hud.visible) {
       if (t > messageUntil) hud.visible = false;
@@ -1631,5 +1827,6 @@ export async function start(ctx) {
   if (VIEW) { table.visible = true; table.position.set(0, FLOOR_H, 0); base.visible = true; mode = "play"; }
   else say("Point your hand where you want the poker table, then pinch", 4);
   return { end, debug: { said: () => message, frames: () => frames, hands, table, view: () => view, scene, camera, seatCards, myPamphlet, pending: () => pending, mode: () => mode, buttons, towerSpots, seatSpot, remotes, boardCards,
+    bjCards: () => BJ_CARDS.map(a => a.map(c => [c.userData.code, c.visible, +c.position.x.toFixed(3), +c.position.z.toFixed(3), c.userData.fly ? 1 : 0])), dealerAv, said2: () => message,
     btn: text => buttons.filter(b => b.userData.text === text && visibleUp(b)).map(b => { const v = b.getWorldPosition(V()); return [v.x, v.y, v.z]; }) } };
 }

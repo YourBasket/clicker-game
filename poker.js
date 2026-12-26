@@ -95,6 +95,7 @@ const DawnPoker = (() => {
   // ---------- voice chat at the AR and mixed tables (poker-voice.js): it keeps going in and out of AR ----------
   let voice = null;
   const getVoice = () => voice || (voice = window.__dawnVoice = window.DawnVoice?.create({ call, onChange: () => drawVoice() }) || null);
+  const tableGame = id => (view?.id === id && view.game) || lobby?.tables?.find(t => t.id === id)?.game || "poker";
   function stopVoice() { if (voice?.on()) voice.stop(); }
   function drawVoice() {
     const box = document.getElementById("pkrVoice"); if (!box) return;
@@ -116,6 +117,12 @@ const DawnPoker = (() => {
     const v = (document.querySelector('script[src*="poker.js"]')?.src.split("?")[1]) || "";
     return arMod || (arMod = import("./ar-poker.js" + (v ? "?" + v : "")).catch(e => { arMod = null; throw e; }));
   };
+  function watchPanel() {
+    return h("div", { class: "pkrwatch" + (watchOn ? "" : " off") },
+      h("div", { class: "pkrwatchbar" }, h("b", null, "3D Table"),
+        h("button", { class: "small", type: "button", onclick: () => { watchOn = !watchOn; try { localStorage.setItem("dawn-pkr-watch", watchOn ? "on" : "off"); } catch { /* private */ } if (!watchOn) stopWatch(); draw(); } }, watchOn ? "Hide" : "Show 3D View")),
+      watchOn ? [watchEl, h("small", { class: "pkrwatchtip" }, "Watch the AR players live. Drag to look around, scroll to zoom, double-click for your seat.")] : "");
+  }
   function stopWatch() { const w = watcher; watcher = null; watchFor = null; try { w?.end(); } catch { /* already gone */ } watchEl.replaceChildren(); }
   async function startWatch(id) {
     if (watchFor === id || inAR || !watchOn) return;
@@ -123,7 +130,7 @@ const DawnPoker = (() => {
     try {
       const m = await loadAR();
       if (watchFor !== id) return;
-      const w = await m.start({ view: watchEl, tableId: id, call, fmt: n => host.fmt(n), say: () => {}, sfx: () => {}, dust: () => host.dust(), take: () => false, give: () => {},
+      const w = await m.start({ view: watchEl, tableId: id, game: tableGame(id), call, fmt: n => host.fmt(n), say: () => {}, sfx: () => {}, dust: () => host.dust(), take: () => false, give: () => {},
         myDawn: () => host.dawnPic?.(), myHand: () => host.handLook?.() || {}, voice: getVoice(), onEnd: () => { if (watcher === w) watcher = null; } });
       if (watchFor !== id) { w.end(); return; }
       watcher = w; window.__dawnWatch = w;
@@ -133,7 +140,7 @@ const DawnPoker = (() => {
     if (!AR || inAR) return;
     stopWatch(); stop(); inAR = true; tableId = id;
     AR.start({
-      tableId: id, call, fmt: n => host.fmt(n), say: t => host.say(t), sfx: (n, a) => host.sfx(n, a),
+      tableId: id, game: tableGame(id), call, fmt: n => host.fmt(n), say: t => host.say(t), sfx: (n, a) => host.sfx(n, a),
       dust: () => host.dust(), take: n => host.take(n), give: n => host.give(n), myDawn: () => host.dawnPic?.(), myHand: () => host.handLook?.() || {},
       voice: getVoice(),
       leave: async () => { await leave(); },
@@ -383,6 +390,7 @@ const DawnPoker = (() => {
     const old = document.getElementById("pkrGuide");
     if (old) old.remove();
     if (!open) return;
+    if (view?.game === "blackjack") return guideBJ();
     const section = (title, ...kids) => h("section", { class: "pgsec" }, h("h3", null, title), ...kids);
     const tables = (lobby && lobby.tables) || [
       { name: "Dawn's Den", sb: 5e5, bb: 1e6 }, { name: "Dawnos's Lounge", sb: 5e7, bb: 1e8 }, { name: "Soldier's Vault", sb: 5e9, bb: 1e10 }];
@@ -435,10 +443,10 @@ const DawnPoker = (() => {
     if (lobby.seatedAt) return showTable(lobby.seatedAt);   // you're still sitting at a table (you came back after leaving the page)
     body.replaceChildren(
       h("p", { class: "pkrintro" }, `No-Limit Texas Hold'em against other players, for David Dust. Pick a table, take a seat, and buy in. When you stand up, the chips you have left go back to your David Dust.`),
-      h("div", { class: "pkrtables" }, lobby.tables.map(t => h("button", { class: "pkrtable" + (t.ar ? " pkrtablear" : "") + (t.mixed ? " pkrtablemix" : ""), type: "button",
+      h("div", { class: "pkrtables" }, lobby.tables.map(t => h("button", { class: "pkrtable" + (t.ar ? " pkrtablear" : "") + (t.mixed ? " pkrtablemix" : "") + (t.game === "blackjack" ? " pkrtablebj" : ""), type: "button",
         onclick: () => !t.ar || t.mixed ? showTable(t.id) : AR ? startAR(t.id) : host.say("Dawn Reality is the AR table: open Dawn Clicker on your Quest 3 to play there (link your devices in Settings → Devices)") },
         h("b", null, t.name),
-        h("span", null, `Blinds ${fmt(t.sb)} / ${fmt(t.bb)}`),
+        h("span", null, t.game === "blackjack" ? `Blackjack against the dealer · Bets from ${fmt(t.bb)}` : `Blinds ${fmt(t.sb)} / ${fmt(t.bb)}`),
         h("span", null, `Buy in any amount from ${fmt(t.minBuy)}`),
         h("span", { class: "pkrseats" }, `${t.players.length} of ${t.seats} seats taken`),
         h("small", null, t.players.length ? t.players.join(", ") : "Nobody's playing yet"),
@@ -470,6 +478,7 @@ const DawnPoker = (() => {
     return ["s0", "s1", "s2", "s3", "s4", "s5"][k];
   }
   function draw(old) {
+    if (view?.game === "blackjack") return drawBJ(old);
     const v = view, body = document.getElementById("pkrBody");
     const before = old ? snap() : null;
     drawDust();
@@ -491,10 +500,7 @@ const DawnPoker = (() => {
         v.me != null ? h("button", { class: "small", type: "button", onclick: () => send(v.seats[v.me].out ? "back" : "sitout") }, v.seats[v.me].out ? "I'm Back" : "Sit Out Next Hand") : ""),
       h("div", { class: "pkrmain" + (v.mixed && !inAR ? " withwatch" + (watchOn ? "" : " watchoff") : "") }, table, h("div", { class: "pkrside" },
         // a mixed table, on a computer: the 3D table, to watch the AR players' heads, hands and cards move
-        v.mixed && !inAR ? h("div", { class: "pkrwatch" + (watchOn ? "" : " off") },
-          h("div", { class: "pkrwatchbar" }, h("b", null, "3D Table"),
-            h("button", { class: "small", type: "button", onclick: () => { watchOn = !watchOn; try { localStorage.setItem("dawn-pkr-watch", watchOn ? "on" : "off"); } catch { /* private */ } if (!watchOn) stopWatch(); draw(); } }, watchOn ? "Hide" : "Show 3D View")),
-          watchOn ? [watchEl, h("small", { class: "pkrwatchtip" }, "Watch the AR players live. Drag to look around, scroll to zoom, double-click for your seat.")] : "") : "",
+        v.mixed && !inAR ? watchPanel() : "",
         h("div", { class: "pkrlog" }, h("b", null, "Table"), v.log.slice().reverse().map((l, k) => {
           const me = v.me != null && l.startsWith(v.seats[v.me].name + " ");
           return h("span", { class: [k ? "" : "new", / wins /.test(l) ? "win" : "", /^Hand #/.test(l) ? "hand" : "", me ? "mine" : ""].join(" ").trim() || null }, l);
@@ -510,6 +516,93 @@ const DawnPoker = (() => {
     clock();
     try { animate(old, before, v); } catch (e) { console.warn(e); }
   }
+  // ---------- Dawn Jack: blackjack against the dealer (its own mixed table) ----------
+  const BJ_SEATS = [0, 1, 2, 4, 5];   // (seat 3 is the dealer's, across the table)
+  let bjBet = 0, bjResultSeen = "";
+  function drawBJ() {
+    const v = view, body = document.getElementById("pkrBody");
+    drawDust();
+    const dealerShown = v.dealer.length && !v.dealer.includes("??");
+    const dealer = h("div", { class: "bjdealer" },
+      h("div", { class: "bjdealertag" }, h("i", { class: "pmark" }), h("span", null, "Dealer"),
+        v.dealer.length ? h("b", null, dealerShown ? `${v.dealerTotal}${v.dealerTotal > 21 ? " · Bust" : ""}` : `Shows ${v.dealerTotal}`) : ""),
+      h("div", { class: "bjcards" }, v.dealer.map((c, k) => dealt(card(c, "mid"), `d${v.hand}:${k}:${c}`))));
+    const me = v.me != null ? v.seats[v.me] : null;
+    const banner = v.phase === "done" && me?.result ? h("div", { class: "bjbanner " + bjKind(me.result) }, bjWords(v, me)) :
+      v.phase === "betting" ? h("div", { class: "bjbanner bet" }, "Place Your Bets", h("small", { id: "bjClock" }, "")) :
+      v.phase === "dealer" ? h("div", { class: "bjbanner" }, "The Dealer's Turn") : v.phase === "waiting" ? h("div", { class: "bjbanner" }, "Waiting for players") : "";
+    const felt = h("div", { class: "pkrfelt bjfelt" },
+      h("div", { class: "pkrlogo bjlogo" }, h("i", { class: "pmark" }), "Dawn Jack"),
+      h("div", { class: "bjrules" }, "Blackjack Pays 3 to 2 · Dealer Stands on 17"),
+      dealer, banner, ...BJ_SEATS.map((i, k) => bjSeat(v.seats[i], i, k)));
+    const table = h("div", { class: "pkrtablewrap" }, h("div", { class: "pkrrail" }, felt));
+    body.replaceChildren(
+      h("div", { class: "pkrinfo" },
+        h("button", { class: "small", type: "button", onclick: async () => { if (v.me != null) { if (!confirm("Stand up? A bet that's been dealt on is played out first, and the chips you have left go back to your David Dust.")) return; await leave(); } showLobby(); } }, v.me != null ? "Stand Up" : "Back to Tables"),
+        h("span", null, `Dawn Jack · Blackjack · Bets from ${fmt(v.minBet)} · Round #${v.hand}`),
+        AR ? h("button", { class: "small main pkrarbtn", type: "button", onclick: () => startAR(tableId) }, v.me != null ? "Enter AR" : "Play in AR") : "",
+        v.me != null && window.DawnVoice ? h("span", { id: "pkrVoice", class: "pkrvoice" }) : "",
+        v.me != null ? h("button", { class: "small", type: "button", onclick: () => send(v.seats[v.me].out ? "back" : "sitout") }, v.seats[v.me].out ? "I'm Back" : "Sit Out") : ""),
+      h("div", { class: "pkrmain" + (!inAR ? " withwatch" + (watchOn ? "" : " watchoff") : "") }, table, h("div", { class: "pkrside" },
+        !inAR ? watchPanel() : "",
+        h("div", { class: "pkrlog" }, h("b", null, "Table"), v.log.slice().reverse().map((l, k) => h("span", { class: [k ? "" : "new", /: (Win|Blackjack)/.test(l) ? "win" : "", /^Round #/.test(l) ? "hand" : ""].join(" ").trim() || null }, l))))),
+      controlsBJ(v),
+      buyFor != null ? buyPanel(v) : "");
+    if (v.me != null && v.toAct === v.me && myTurnSeen !== v.version) { myTurnSeen = v.version; host.sfx("notice"); }
+    const res = JSON.stringify(v.results);
+    if (v.results.length && res !== bjResultSeen) { bjResultSeen = res; const r = v.results.find(x => x.seat === v.me); if (r && r.amount > 0) host.sfx("slot"); else if (r && r.amount < 0) host.sfx("chip"); }
+    if (!inAR && watchOn) startWatch(tableId); else if (watchFor) stopWatch();
+    drawVoice(); clock();
+  }
+  const bjKind = r => /Blackjack!|Win/.test(r) ? "win" : /Push/.test(r) ? "push" : "lose";
+  const bjWords = (v, s) => { const r = v.results.find(x => x.seat === v.me); return r ? (r.amount > 0 ? `${/^Blackjack/.test(s.result) ? "Blackjack! " : ""}You win ${fmt(r.amount)}` : r.amount < 0 ? `${s.result}: you lose ${fmt(-r.amount)}` : "Push: your bet comes back") : s.result; };
+  function bjSeat(s, i, k) {
+    const v = view;
+    if (!s) return h("div", { class: `pkrseat bjseat b${k} empty` }, v.me == null ? h("button", { class: "pkrsit", type: "button", onclick: () => { buyFor = i; draw(); } }, "Sit Here") : h("span", null, "Empty"));
+    const turn = v.toAct === i, mine = i === v.me, res = v.phase === "done" && s.result;
+    const tag = s.out && !s.inHand ? "Sitting Out" : s.leaving ? "Leaving" : res ? s.result : s.last || "";
+    return h("div", { "data-i": i, class: `pkrseat bjseat b${k}${turn ? " turn" : ""}${mine ? " me" : ""}${res && bjKind(s.result) === "win" ? " won" : ""}${s.out && !s.inHand ? " away" : ""}` },
+      s.cards.length ? h("div", { class: "bjhand" }, h("div", { class: "bjcards" }, s.cards.map((c, n) => dealt(card(c, mine ? "mid" : "small"), `p${v.hand}:${i}:${n}:${c}`))),
+        h("span", { class: "bjtotal" + (s.total > 21 ? " bust" : s.total === 21 ? " bj" : "") }, s.total)) : "",
+      s.bet ? h("div", { class: "pkrbet bjbet" }, pile(s.bet, v.minBet, 8), h("span", null, fmt(s.bet) + (s.doubled ? " ×2" : ""))) : h("div", { class: "bjcircle" }),
+      h("div", { class: "pkrplate" },
+        h("div", { class: "pkrring", "data-seat": i }),
+        h("span", { class: "pkravatar", style: `--h:${hue(s.name)}` }, [...s.name][0].toUpperCase()),
+        h("div", { class: "pkrwho" }, h("b", null, s.name), h("span", { class: "pkrstack" }, chip("ember"), fmt(s.stack))),
+        tag ? h("small", { class: "pkrtag " + (s.out && !s.inHand ? "away" : res ? bjKind(s.result) : "") }, tag) : ""));
+  }
+  function controlsBJ(v) {
+    if (v.me == null) return h("div", { class: "pkrbar" }, h("span", { class: "pkrhint" }, "Pick an empty seat to sit down"));
+    const s = v.seats[v.me], dots = h("i", { class: "pkrdots" }, h("i"), h("i"), h("i"));
+    if (v.phase === "betting") {
+      const most = s.stack + s.bet;
+      if (most < v.minBet) return h("div", { class: "pkrbar" }, h("span", { class: "pkrhint" }, `You need at least ${fmt(v.minBet)} to bet. Stand up and buy in again`));
+      if (!(bjBet >= v.minBet && bjBet <= most)) bjBet = Math.min(most, Math.max(v.minBet, s.bet || v.minBet));
+      const amt = h("b", { class: "pkramt" }, fmt(bjBet));
+      const pos = a => most > v.minBet ? Math.round(Math.sqrt((a - v.minBet) / (most - v.minBet)) * 1000) : 1000;
+      const slider = h("input", { type: "range", min: 0, max: 1000, value: pos(bjBet), "aria-label": "Bet amount", oninput: e => { bjBet = Math.max(v.minBet, Math.min(most, Math.round((v.minBet + (most - v.minBet) * (e.target.value / 1000) ** 2) / v.minBet) * v.minBet)); set(); } });
+      const go = h("button", { class: "main pkrraise", type: "button", onclick: () => send("bet", bjBet) });
+      const set = () => { amt.textContent = fmt(bjBet); slider.value = pos(bjBet); go.textContent = !s.bet ? `Bet ${fmt(bjBet)}` : bjBet === s.bet ? "Bet Placed" : `Change Bet to ${fmt(bjBet)}`; go.disabled = !!s.bet && bjBet === s.bet; };
+      const preset = (label, a) => h("button", { class: "small", type: "button", onclick: () => { bjBet = Math.max(v.minBet, Math.min(most, a)); set(); } }, label);
+      set();
+      return h("div", { class: "pkrbar turnbar" },
+        h("span", { class: "pkryour" }, s.bet ? "Your Bet" : "Place a Bet"),
+        h("div", { class: "pkrpresets" }, preset("Min", v.minBet), preset("×5", v.minBet * 5), preset("×10", v.minBet * 10), preset("×25", v.minBet * 25), preset("All", most)),
+        h("div", { class: "pkrslide" }, slider, amt), go,
+        s.bet ? h("button", { class: "small", type: "button", onclick: () => send("bet", 0) }, "Take Back") : "");
+    }
+    const o = v.options;
+    if (v.phase === "playing" && o && v.toAct === v.me) {
+      return h("div", { class: "pkrbar turnbar" },
+        h("span", { class: "pkryour" }, `Your Turn · ${o.total}`),
+        h("button", { class: "main pkrcall", type: "button", onclick: () => send("hit") }, "Hit"),
+        h("button", { class: "pkrfold", type: "button", onclick: () => send("stand") }, "Stand"),
+        o.canDouble ? h("button", { class: "pkrraise", type: "button", onclick: () => send("double") }, `Double Down (+${fmt(o.bet)})`) : "");
+    }
+    const wait = v.phase === "playing" ? (v.toAct != null ? `Waiting for ${v.seats[v.toAct].name}` : "") : v.phase === "dealer" ? "The dealer is playing" : v.phase === "done" ? (s.result ? bjWords(v, s) : "Next round in a moment") : !s.inHand && v.phase !== "waiting" ? "Waiting for the next round" : "Waiting for the next round";
+    return h("div", { class: "pkrbar" }, h("span", { class: "pkrhint" }, wait, v.phase === "done" ? "" : dots));
+  }
+
   function seat(s, i) {
     const v = view, spot = seatSpot(i);
     if (!s) {
@@ -532,6 +625,29 @@ const DawnPoker = (() => {
         tag ? h("small", { class: "pkrtag " + (s.out && !s.inHand ? "away" : actionKind(tag)) }, tag) : ""),
       s.bet ? h("div", { class: "pkrbet" }, pile(s.bet, v.bb, 8), h("span", null, fmt(s.bet))) : "",
       v.button === i ? h("div", { class: "pkrdealer" }, "D") : "");
+  }
+  function guideBJ() {
+    const section = (title, ...kids) => h("section", { class: "pgsec" }, h("h3", null, title), ...kids);
+    const row = (a, b) => h("div", { class: "pgmove" }, h("b", null, a), h("span", null, b));
+    const panel = h("div", { class: "pkrguide", id: "pkrGuide", role: "dialog", "aria-label": "How to Play Dawn Jack", onclick: e => { if (e.target.id === "pkrGuide") guide(false); } },
+      h("div", { class: "pgbox" },
+        h("div", { class: "pghead" }, h("h2", null, h("i", { class: "pmark" }), "How to Play Dawn Jack"), h("button", { class: "pkrclose", type: "button", onclick: () => guide(false) }, "Back to the Game")),
+        h("div", { class: "pgbody" },
+          section("The Basics", h("p", null, "Dawn Jack is blackjack against the dealer, played with your David Dust. Get closer to 21 than the dealer without going over. Everyone at the table plays against the dealer, not each other. Play on a computer, or in AR on a Quest 3, at the same table.")),
+          section("Card Values", h("div", { class: "bjvalues" },
+            h("div", null, card("Ah", "small"), h("span", null, "Ace: 1 or 11")), h("div", null, card("Kh", "small"), h("span", null, "Kid Dawn, Queen Mawn, Dawnsenberg and 10s: 10")), h("div", null, card("7s", "small"), h("span", null, "2 to 9: what they show")))),
+          section("A Round", h("ol", { class: "pgsteps" },
+            h("li", null, "Bet: choose how much to bet before the betting closes."), h("li", null, "Everyone gets two cards face up. The dealer gets one face up and one face down."),
+            h("li", null, "On your turn: hit to take a card, stand to keep what you have, or double down on your first two cards (double your bet, take exactly one more card)."),
+            h("li", null, "Go over 21 and you bust: you lose your bet."), h("li", null, "Then the dealer turns over the hidden card and takes cards until they have 17 or more."))),
+          section("Winning", h("div", { class: "pgmoves" },
+            row("Blackjack", "An ace and a 10-value card as your first two. Pays 3 to 2, unless the dealer has one too."),
+            row("Win", "Closer to 21 than the dealer, or the dealer busts. Pays 1 to 1."), row("Push", "Same as the dealer: your bet comes back."),
+            row("Lose", "The dealer is closer to 21, or you bust."))),
+          section("In AR", h("div", { class: "pgmoves" },
+            row("Bet", "Put chips past your betting line during betting, then take your hand away."), row("Hit", "Tap the table twice."),
+            row("Stand", "Wave your hand over your cards."), row("Double Down", "Put chips next to your bet, as many as your bet."))))));
+    el.append(panel);
   }
   function results(v) {
     if (!v.results.length) return "";
@@ -568,6 +684,7 @@ const DawnPoker = (() => {
     // voice chat: a mic on everyone in it, and a green glow on whoever's talking
     if (voice?.on() && el) { const iv = voice.inVoice(); el.querySelectorAll(".pkrseat[data-i]").forEach(d => { const i = +d.dataset.i; d.classList.toggle("invoice", iv.has(i)); d.classList.toggle("talking", iv.has(i) && voice.talking(i)); }); }
     else if (el) el.querySelectorAll(".pkrseat.invoice").forEach(d => d.classList.remove("invoice", "talking"));
+    if (view?.game === "blackjack" && view.phase === "betting") { const c = document.getElementById("bjClock"); if (c) c.textContent = `Bets close in ${Math.ceil(Math.max(0, view.timeLeft - (Date.now() - fetchedAt) / 1000))}s`; }
     if (!view || view.toAct == null) return;
     const left = Math.max(0, view.timeLeft - (Date.now() - fetchedAt) / 1000), k = left / view.turnTime;
     const ring = el.querySelector(`.pkrring[data-seat="${view.toAct}"]`);

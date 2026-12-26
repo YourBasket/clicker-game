@@ -1102,3 +1102,28 @@ header.top { position: relative; }
 .handart { background: radial-gradient(ellipse at 50% 60%, #3a2a6e, #140f2a 72%) !important; display: grid; place-items: center; }
 .handart img { width: 86%; height: 86%; object-fit: contain; filter: drop-shadow(0 8px 12px #0009); }
 .tile.david .handart, .david .handart { background: radial-gradient(ellipse at 50% 60%, #5a2a2a, #1a0f1a 72%) !important; }
+
+/* DAWN JACK: blackjack against the dealer, at its own mixed table */
+.pkrtablebj { background: radial-gradient(circle at 75% 15%, #ffd96b2e, transparent 55%), linear-gradient(160deg, #123d2c, #2a145c) !important; border-color: #ffd96b !important; }
+.bjfelt { background: radial-gradient(ellipse at 50% 30%, #1f7a55, #0f4a33 60%, #0a3324) !important; }
+.bjlogo { top: 34% !important; }
+.bjrules { position: absolute; left: 50%; top: 41%; transform: translateX(-50%); white-space: nowrap; font: 800 13px var(--head, Inter), sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #ffe9a866; }
+.bjdealer { position: absolute; left: 50%; top: 4%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 2; }
+.bjdealertag { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: #0b0820cc; border: 1px solid #ffd96b55; color: #fff4d6; font-weight: 700; font-size: 13px; }
+.bjdealertag b { color: #ffd96b; }
+.bjcards { display: flex; gap: 0; }
+.bjcards .pcard + .pcard { margin-left: -18px; }
+.bjbanner { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 20px; border-radius: 14px;
+  background: #0b0820b3; color: #fff4d6; font: 800 17px var(--head, Inter), sans-serif; z-index: 1; white-space: nowrap; }
+.bjbanner small { font: 600 12px var(--body, Inter), sans-serif; color: #cfc6e6; }
+.bjbanner.win { color: #7dffa8; } .bjbanner.lose { color: #ffb4a8; } .bjbanner.push { color: #ffe08a; } .bjbanner.bet { color: #ffd96b; }
+.pkrseat.bjseat.b0 { left: 11%; top: 60%; } .pkrseat.bjseat.b1 { left: 29%; top: 80%; } .pkrseat.bjseat.b2 { left: 50%; top: 88%; }
+.pkrseat.bjseat.b3 { left: 71%; top: 80%; } .pkrseat.bjseat.b4 { left: 89%; top: 60%; }
+.bjhand { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.bjtotal { min-width: 30px; padding: 2px 8px; border-radius: 999px; background: #0b0820dd; color: #fff4d6; font-weight: 800; font-size: 13px; text-align: center; }
+.bjtotal.bust { background: #a33a3a; } .bjtotal.bj { background: #b8860b; color: #fff; }
+.pkrseat.bjseat .pkrbet.bjbet { position: static; transform: none; }
+.bjcircle { width: 38px; height: 38px; border-radius: 50%; border: 2px dashed #ffe9a855; }
+.pkrtag.win { background: #1f9d62; color: #fff; } .pkrtag.lose { background: #a33a3a; color: #fff; } .pkrtag.push { background: #b8860b; color: #fff; }
+.bjvalues { display: grid; gap: 8px; } .bjvalues div { display: flex; align-items: center; gap: 12px; } .bjvalues .pcard { flex: none; }
+

@@ -523,6 +523,7 @@ const GAME = {
       { id: "lander", name: "Dawnlander", image: "images/dawnlander.jpg", ability: "all", per: 0.10, stage: 12 },
       // gift Dawns: never earned, only given (see "gifts" below)
       { id: "pearl", name: "Dawn Pearl", image: "images/dawn-pearl.jpg", ability: "none", per: 0, gift: true },   // just a look: no ability
+      { id: "hat", name: "Dawn in the Hat", image: "images/dawn-in-the-hat.jpg", ability: "none", per: 0, gift: true },   // just a look: no ability
     ],
   },
   /* GIFTS FROM THE DEVELOPER: a gift Dawn for one player, by their leaderboard name (capital letters don't matter).
@@ -530,6 +531,8 @@ const GAME = {
   gifts: [
     { dawn: "pearl", to: "Tom Pearl", title: "A Gift From the Developer",
       text: "The developer sent you a gift: Dawn Pearl, a one-of-a-kind Dawn that only you have! She's yours to keep, and you can equip her in Dawn Force." },
+    { dawn: "hat", to: "Rimuru Tempest", title: "A Gift From the Developer",
+      text: "The developer sent you a gift: Dawn in the Hat, a one-of-a-kind Dawn that only you have! She's yours to keep, and you can equip her in Dawn Force." },
     { look: "banner-dev", to: "Cade", title: "Developer Banner",
       text: "You made Dawn Clicker, so you get a banner nobody else can have: I AM DAWN CLICKER. It's equipped on the leaderboard now." },
   ],
