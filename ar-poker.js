@@ -796,7 +796,7 @@ export async function start(ctx) {
       });
       head(g, "Good to Know", y + 26);
       y += 70;
-      for (const d of ["Each turn is 45 seconds. A ring of light by your bet line counts down.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust.", "Can't see your hands? Turn Hand Hiding off in the wrist menu."]) {
+      for (const d of ["Each turn is 45 seconds. A ring of light by your bet line counts down.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust.", "Pick up your cigar or your Dawn Brew and bring it to your mouth.", "Can't see your hands? Turn Hand Hiding off in the wrist menu."]) {
         g.fillStyle = GOLD; g.beginPath(); g.arc(58, y - 8, 6, 0, Math.PI * 2); g.fill();
         y = wrap(g, d, 78, y, w - 124, 24, 1.35, SOFT) + 14;
       }
@@ -845,7 +845,7 @@ export async function start(ctx) {
           y = wrap(g, d, 104, y + 36, w - 150, 24, 1.35, SOFT) + 22;
         });
         head(g, "Good to Know", y + 26); y += 70;
-        for (const d of ["You play against the dealer, not the other players.", "A ring of light by your circle counts down your turn.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust."]) {
+        for (const d of ["You play against the dealer, not the other players.", "Pick up your cigar or your Dawn Brew and bring it to your mouth.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust."]) {
           g.fillStyle = GOLD; g.beginPath(); g.arc(58, y - 8, 6, 0, Math.PI * 2); g.fill();
           y = wrap(g, d, 78, y, w - 124, 24, 1.35, SOFT) + 14;
         }
@@ -883,6 +883,181 @@ export async function start(ctx) {
   const myPamphlet = makePamphlet(); myPamphlet.visible = false; table.add(myPamphlet);
   const otherPamphlets = [];
   for (let i = 0; i < SEATS; i++) { const p = makePamphlet(); p.scale.setScalar(1); const s = seatSpot(i, "pamphlet"); p.position.copy(s).setY(0.002); p.quaternion.copy(yawQ(seatFrames[i].rotation.y + 0.25)); table.add(p); otherPamphlets.push(p); }
+
+  // ============================================================================
+  // TABLE PROPS: a cigar on an ashtray and a can of Dawn Brew at every seat. Pick them up and bring them to your mouth
+  // ============================================================================
+  const CIG_L = 0.13, CIG_R = 0.0072, CAN_R = 0.031, CAN_H = 0.118;
+  const PROP_HOME = { can: new THREE.Vector3(-0.215, 0, -0.035), tray: new THREE.Vector3(-0.225, 0, -0.15) };
+  const leafTex = canvasTex(256, 64, (g, w, h) => {
+    const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, "#6b3f1f"); grd.addColorStop(.5, "#8a5430"); grd.addColorStop(1, "#5a3218");
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 70; k++) { g.strokeStyle = `rgba(${40 + Math.random() * 40},${20 + Math.random() * 20},8,${.15 + Math.random() * .25})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const x = Math.random() * w; g.moveTo(x, 0); g.lineTo(x + (Math.random() - .5) * 60, h); g.stroke(); }
+  });
+  const bandTex = canvasTex(256, 64, (g, w, h) => {
+    const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, "#f7d774"); grd.addColorStop(.5, "#c8941e"); grd.addColorStop(1, "#8a6110");
+    g.fillStyle = grd; g.fillRect(0, 0, w, h); g.fillStyle = "#3b1c78"; g.fillRect(0, h * .3, w, h * .4);
+    g.fillStyle = "#ffd96b"; g.font = `900 ${h * .3}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("DAWN  ·  DAWN  ·  DAWN  ·  DAWN", w / 2, h / 2);
+  });
+  const canTex = canvasTex(512, 256, (g, w, h) => {
+    const grd = g.createLinearGradient(0, 0, w, 0);   // (round the can: lighter in the middle of each half)
+    ["#2a1060", "#5b2bc0", "#3b1c78", "#2a1060", "#5b2bc0", "#3b1c78", "#2a1060"].forEach((c, k, a) => grd.addColorStop(k / (a.length - 1), c));
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#f2b100"; g.fillRect(0, 18, w, 10); g.fillRect(0, h - 28, w, 10);
+    for (const cx of [w * .25, w * .75]) {
+      pmark(g, cx, h * .36, 46, "#2a1060", "#f2b100");
+      g.fillStyle = "#fff4d6"; g.font = `900 46px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("DAWN", cx, h * .62);
+      g.fillStyle = "#ffd96b"; g.font = `900 34px ${FONT}`; g.fillText("BREW", cx, h * .77);
+    }
+  });
+  const silver = new THREE.MeshStandardMaterial({ color: 0xd9dde3, metalness: .9, roughness: .28 });
+  function makeCan() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(CAN_R, CAN_R, CAN_H * .86, 40, 1, true), new THREE.MeshStandardMaterial({ map: canTex, metalness: .55, roughness: .3 }));
+    body.position.y = CAN_H * .5;
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(CAN_R * .82, CAN_R, CAN_H * .07, 40), silver); top.position.y = CAN_H * .965;
+    const bot = new THREE.Mesh(new THREE.CylinderGeometry(CAN_R, CAN_R * .8, CAN_H * .07, 40), silver); bot.position.y = CAN_H * .035;
+    const tab = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.0012, 0.018), silver); tab.position.set(0, CAN_H + 0.001, 0.006);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x111111 })); hole.position.set(0, CAN_H + 0.0006, -0.016); hole.visible = false;
+    [body, top, bot].forEach(m => { m.castShadow = true; m.receiveShadow = true; });
+    g.add(body, top, bot, tab, hole); g.userData = { hole, level: 1, open: false };
+    return g;
+  }
+  function makeCigar() {
+    // along its own z: the lit end at +z, the end you put in your mouth at -z
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(CIG_R, CIG_R, CIG_L * .9, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ map: leafTex, roughness: .85 }));
+    body.position.z = -CIG_L * .05;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(CIG_R, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), body.material); cap.position.z = -CIG_L * .5;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(CIG_R * 1.06, CIG_R * 1.06, 0.016, 20, 1, true).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ map: bandTex, metalness: .5, roughness: .35 })); band.position.z = -CIG_L * .34;
+    const ash = new THREE.Mesh(new THREE.CylinderGeometry(CIG_R * .98, CIG_R * .98, 0.012, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9a948c, roughness: 1 })); ash.position.z = CIG_L * .44;
+    const emberMat = new THREE.MeshStandardMaterial({ color: 0x331008, emissive: 0xff5a14, emissiveIntensity: .6, roughness: 1 });
+    const ember = new THREE.Mesh(new THREE.CircleGeometry(CIG_R * .92, 20), emberMat); ember.position.z = CIG_L * .5 + 0.0002;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex(), color: 0xff7a2a, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(0.028); glow.position.z = CIG_L * .5 + 0.003;
+    [body, band, ash].forEach(m => { m.castShadow = true; });
+    g.add(body, cap, band, ash, ember, glow); g.userData = { emberMat, glow, heat: 0 };
+    return g;
+  }
+  function makeTray() {
+    const g = new THREE.Group(), glass = new THREE.MeshStandardMaterial({ color: 0x2a2140, metalness: .2, roughness: .15, transparent: true, opacity: .85 });
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.014, 32), glass); dish.position.y = 0.007; dish.castShadow = true; dish.receiveShadow = true;
+    const well = new THREE.Mesh(new THREE.CircleGeometry(0.033, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 1 })); well.position.y = 0.0145;
+    g.add(dish, well); return g;
+  }
+  let smokeTexC = null;
+  function smokeTex() {
+    if (smokeTexC) return smokeTexC;
+    smokeTexC = canvasTex(128, 128, (g, w) => {
+      for (let k = 0; k < 6; k++) {   // a soft, lumpy puff
+        const x = w / 2 + (Math.random() - .5) * 26, y = w / 2 + (Math.random() - .5) * 26, r = w * (.22 + Math.random() * .14);
+        const grd = g.createRadialGradient(x, y, 0, x, y, r); grd.addColorStop(0, "rgba(255,255,255,.55)"); grd.addColorStop(.5, "rgba(255,255,255,.22)"); grd.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = grd; g.fillRect(0, 0, w, w);
+      }
+    });
+    return smokeTexC;
+  }
+  // each seat's props, at home: the can, and the cigar resting across the ashtray
+  const props = Array.from({ length: SEATS }, (_, i) => {
+    const tray = makeTray(), cigar = makeCigar(), can = makeCan();
+    table.add(tray, cigar, can);
+    const yaw = seatFrames[i].rotation.y;
+    const trayP = V().copy(PROP_HOME.tray).applyMatrix4(seatFrames[i].matrix); tray.position.copy(trayP); tray.rotation.y = yaw;
+    const homeCig = { p: V().copy(PROP_HOME.tray).add(new THREE.Vector3(0.022, 0.018, 0.01)).applyMatrix4(seatFrames[i].matrix), q: yawQ(yaw + 1.2).multiply(Q().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.06)) };
+    const homeCan = { p: V().copy(PROP_HOME.can).applyMatrix4(seatFrames[i].matrix), q: yawQ(yaw + 0.6) };
+    cigar.position.copy(homeCig.p); cigar.quaternion.copy(homeCig.q); can.position.copy(homeCan.p); can.quaternion.copy(homeCan.q);
+    return { tray, cigar, can, homeCig, homeCan, anim: null, lastA: null, pf: 0, flyCan: 0 };
+  });
+  // smoke: soft puffs that rise, swirl, spread out and fade
+  const SMOKE_N = 260, smoke = [];
+  for (let k = 0; k < SMOKE_N; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex(), color: 0xe8e4ec, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; sp.renderOrder = 2; table.add(sp); smoke.push({ sp, life: 0 }); }
+  let smokeNext = 0;
+  function puff(p, vel, { life = 2.8, s0 = 0.012, s1 = 0.07, a = 0.3, warm = false } = {}) {
+    const o = smoke[smokeNext]; smokeNext = (smokeNext + 1) % SMOKE_N;
+    o.p = p.clone(); o.v = vel.clone(); o.age = 0; o.life = life * (0.8 + Math.random() * .4); o.s0 = s0; o.s1 = s1 * (0.8 + Math.random() * .5); o.a = a; o.rot = Math.random() * 6; o.spin = (Math.random() - .5) * .8; o.seed = Math.random() * 100;
+    o.sp.material.color.set(warm ? 0xd8d2dc : 0xeae6ee); o.sp.visible = true;
+  }
+  function stepSmoke(dt, t) {
+    for (const o of smoke) {
+      if (!o.sp.visible) continue;
+      o.age += dt; const k = o.age / o.life;
+      if (k >= 1) { o.sp.visible = false; continue; }
+      // it slows down, drifts upward, and curls about
+      o.v.multiplyScalar(Math.exp(-dt * 1.6)); o.v.y += dt * 0.05;
+      o.v.x += Math.sin(t * 1.3 + o.seed) * dt * 0.025; o.v.z += Math.cos(t * 1.1 + o.seed * 1.7) * dt * 0.025;
+      o.p.addScaledVector(o.v, dt); o.sp.position.copy(o.p);
+      o.sp.scale.setScalar(o.s0 + (o.s1 - o.s0) * Math.sqrt(k));
+      o.sp.material.opacity = o.a * Math.min(1, k * 8) * (1 - k) ** 1.6; o.sp.material.rotation = o.rot + o.spin * o.age;
+    }
+  }
+  const tipOf = cig => cig.localToWorld(new THREE.Vector3(0, 0, CIG_L * .5 + 0.003)).applyMatrix4(table.matrixWorld.clone().invert());
+  // the lit end smokes a little all the time, and more when someone draws on it
+  function stepCigar(cig, dt, drawing) {
+    const u = cig.userData;
+    u.heat += ((drawing ? 1 : 0) - u.heat) * Math.min(1, dt * (drawing ? 4 : 1.2));
+    const flick = 0.85 + Math.sin(now() * 13 + cig.id) * .08 + Math.sin(now() * 31 + cig.id) * .05;
+    u.emberMat.emissiveIntensity = (0.5 + u.heat * 3.2) * flick; u.glow.material.opacity = (0.22 + u.heat * .6) * flick; u.glow.scale.setScalar(0.024 + u.heat * 0.03);
+    if (!cig.visible) return;
+    u.acc = (u.acc || 0) + dt * (4 + u.heat * 14);
+    while (u.acc > 1) { u.acc -= 1; puff(tipOf(cig), new THREE.Vector3((Math.random() - .5) * .02, 0.05 + Math.random() * .03, (Math.random() - .5) * .02), { life: 3.2, s0: 0.007, s1: 0.06 + u.heat * 0.035, a: 0.3 + u.heat * .14 }); }
+  }
+  // breathing out after a drag: a cloud from the mouth, pushed forward, then rising
+  const exhales = [];
+  function exhale(mouth, dir, strength) { exhales.push({ mouth: mouth.clone(), dir: dir.clone().normalize(), t0: now(), dur: 0.7 + strength * 0.7, strength }); ctx.sfx("puff"); }
+  function stepExhales(t) {
+    for (let k = exhales.length - 1; k >= 0; k--) {
+      const e = exhales[k], f = (t - e.t0) / e.dur;
+      if (f >= 1) { exhales.splice(k, 1); continue; }
+      const n = Math.round(2 + 3 * e.strength * (1 - f));
+      for (let j = 0; j < n; j++) {
+        const sp = (0.32 + Math.random() * .2) * (1 - f * .6), spread = new THREE.Vector3((Math.random() - .5), (Math.random() - .5) * .6, (Math.random() - .5)).multiplyScalar(0.12);
+        puff(e.mouth.clone().addScaledVector(e.dir, 0.01), e.dir.clone().add(spread).multiplyScalar(sp), { life: 3.6, s0: 0.018, s1: 0.13 + e.strength * 0.05, a: 0.42, warm: true });
+      }
+    }
+  }
+  // in AR: bring the end of the cigar to your mouth to draw on it; take it away to breathe out. Tip the can up at your lips to drink
+  function stepMyProps(t, dt) {
+    if (VIEW || me == null || mode !== "play") return;
+    const P = props[me], mouthW = camera.localToWorld(new THREE.Vector3(0, -0.075, -0.045)), tq = table.getWorldQuaternion(Q()).invert();
+    const heldCig = hands.some(H => H.tracked && H.holding?.which === "cigar"), heldCan = hands.some(H => H.tracked && H.holding?.which === "can");
+    const inMouth = heldCig && P.cigar.localToWorld(new THREE.Vector3(0, 0, -CIG_L / 2)).distanceTo(mouthW) < 0.055;
+    if (inMouth) { if (!P.wasIn) haptic(); P.draw = Math.min(3, (P.draw || 0) + dt); }
+    else if (P.wasIn && P.draw > 0.35) {
+      const fwd = camera.getWorldDirection(V()).applyQuaternion(tq).add(new THREE.Vector3(0, 0.12, 0));
+      exhale(toTable(mouthW).addScaledVector(fwd.clone().normalize(), 0.035), fwd, Math.min(1, P.draw / 2)); P.pf++; P.draw = 0;
+    } else if (!inMouth) P.draw = 0;
+    P.wasIn = inMouth; P.drawing = inMouth;
+    P.sipping = false;
+    if (heldCan) {
+      const c = P.can.userData, top = P.can.localToWorld(new THREE.Vector3(0, CAN_H, 0)), upY = new THREE.Vector3(0, 1, 0).applyQuaternion(P.can.getWorldQuaternion(Q())).y;
+      if (top.distanceTo(mouthW) < 0.075 && upY < 0.6) {
+        if (c.level > 0) { P.sipping = true; c.level = Math.max(0, c.level - dt * 0.07); P.sipT = (P.sipT || 0) + dt; if (P.sipT > 0.8) { P.sipT = 0; ctx.sfx("sip"); haptic(); } }
+        else if (!P.saidEmpty) { P.saidEmpty = true; say("Empty! Put it down and you'll get a fresh Dawn Brew", 3); }
+      }
+    }
+  }
+  // a still player (on a computer) smokes or drinks: the prop goes up to their face and back
+  const stillMouth = i => new THREE.Vector3(0, 0.42, 0.21).applyMatrix4(seatFrames[i].matrix);   // (their head is at (0, 0.47, 0.3) in their seat)
+  function stepPropAnim(i, t) {
+    const P = props[i], a = P.anim; if (!a) return false;
+    const f = t - a.t0, mouth = stillMouth(i), yaw = seatFrames[i].rotation.y, fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(yawQ(yaw));
+    const up = f < 0.8 ? ease(f / 0.8) : f < 2.4 ? 1 : f < 3.2 ? 1 - ease((f - 2.4) / 0.8) : 0;
+    if (a.kind === "smoke") {
+      // the end in their mouth goes to their mouth; the cigar points out and a little down
+      const q = yawQ(yaw + Math.PI).multiply(Q().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.25));
+      const atMouth = mouth.clone().add(new THREE.Vector3(0, 0, -CIG_L * .5).applyQuaternion(q).negate());
+      P.cigar.position.lerpVectors(P.homeCig.p, atMouth, up); P.cigar.quaternion.slerpQuaternions(P.homeCig.q, q, up);
+      a.drawing = f > 0.8 && f < 2.4;
+      if (f >= 2.5 && !a.out) { a.out = true; exhale(mouth, fwd.clone().add(new THREE.Vector3(0, 0.15, 0)), 0.8); }
+    } else {
+      const tilt = f < 0.8 ? 0 : f < 1.2 ? ease((f - 0.8) / 0.4) : f < 2.2 ? 1 : f < 2.6 ? 1 - ease((f - 2.2) / 0.4) : 0;
+      const q = yawQ(yaw).multiply(Q().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tilt * 1.9));
+      const atMouth = mouth.clone().add(new THREE.Vector3(0, -CAN_H * 0.95, 0.025).applyQuaternion(q));
+      P.can.position.lerpVectors(P.homeCan.p, atMouth, up); P.can.quaternion.slerpQuaternions(P.homeCan.q, q, up);
+      if (f > 1.3 && !a.s1) { a.s1 = true; ctx.sfx("sip"); } if (f > 1.8 && !a.s2) { a.s2 = true; ctx.sfx("sip"); }
+    }
+    if (f > 3.3) { P.anim = null; if (a.kind === "smoke") { P.cigar.position.copy(P.homeCig.p); P.cigar.quaternion.copy(P.homeCig.q); } else { P.can.position.copy(P.homeCan.p); P.can.quaternion.copy(P.homeCan.q); } }
+    return true;
+  }
 
   // ============================================================================
   // OTHER PLAYERS: a simple body with a photo of their equipped Dawn as the face, their name, and their live hands
@@ -968,6 +1143,27 @@ export async function start(ctx) {
       card.position.copy(c0 ? unpack(c0, 0).lerp(unpack(c, 0), k) : unpack(c, 0));
       card.quaternion.copy(c0 ? unq(c0, 3).slerp(unq(c, 3), k) : unq(c, 3));
     });
+    // their cigar and Dawn Brew: where they're holding them, and their smoke
+    const PR = props[a.seat];
+    if (P1.pr) {
+      [["cigar", 0, "homeCig"], ["can", 1, "homeCan"]].forEach(([w, ix, home]) => {
+        const o = PR[w], v1 = P1.pr[ix], v0 = P0.pr && P0.pr[ix];
+        if (v1) { o.position.copy(v0 ? unpack(v0, 0).lerp(unpack(v1, 0), k) : unpack(v1, 0)); o.quaternion.copy(v0 ? unq(v0, 3).slerp(unq(v1, 3), k) : unq(v1, 3)); }
+        else if (!PR.anim) { o.position.copy(PR[home].p); o.quaternion.copy(PR[home].q); }
+      });
+      PR.drawing = !!P1.pr[3];
+      if (a.pf == null) a.pf = P1.pr[2];
+      else if (P1.pr[2] > a.pf) {
+        a.pf = P1.pr[2];
+        const inv = table.matrixWorld.clone().invert(), m = a.headG.localToWorld(new THREE.Vector3(0, -0.06, -0.11)).applyMatrix4(inv);
+        const dir = new THREE.Vector3(0, 0.12, -1).applyQuaternion(a.headG.getWorldQuaternion(Q())).applyQuaternion(table.getWorldQuaternion(Q()).invert());
+        exhale(m, dir, 0.8);
+      }
+    } else PR.drawing = false;
+    // a player on a computer pressed Smoke a Cigar or Drink a Dawn Brew
+    const act = P1.a;
+    if (a.lastA === undefined) a.lastA = act ? act[1] : -1;
+    else if (act && act[1] !== a.lastA) { a.lastA = act[1]; PR.anim = { kind: act[0] === "drink" ? "drink" : "smoke", t0: t }; }
     // chips in their hands
     (P1.hc || []).forEach(hc => { if (!hc) return; const p = unpack(hc, 0); for (let j = 0; j < Math.min(hc[3], 12); j++) chipDraw.push([hc[4] | 0, p.clone().setY(p.y + j * CHIP_T), Q()]); });
   }
@@ -1226,6 +1422,18 @@ export async function start(ctx) {
     if (H.holding) return;
     const lp = toTable(H.pinchPt), mine = me != null ? seatCards(me) : [];
     // the pamphlet
+    if (me != null) {   // your cigar or your Dawn Brew
+      const P = props[me], cl = P.cigar.worldToLocal(H.pinchPt.clone()), kl = P.can.worldToLocal(H.pinchPt.clone());
+      const nearCig = Math.abs(cl.z) < CIG_L / 2 + 0.012 && Math.hypot(cl.x, cl.y) < 0.024 && !hands.some(o => o.holding?.which === "cigar");
+      const nearCan = Math.hypot(kl.x, kl.z) < CAN_R + 0.024 && kl.y > -0.012 && kl.y < CAN_H + 0.02 && !hands.some(o => o.holding?.which === "can");
+      if (nearCig || nearCan) {
+        const o = nearCig ? P.cigar : P.can;
+        for (let k = flyingObjs.length - 1; k >= 0; k--) if (flyingObjs[k].o === o) flyingObjs.splice(k, 1);
+        H.holding = { type: "prop", which: nearCig ? "cigar" : "can", obj: o, by, offset: handTableFrame(H).invert().multiply(o.matrix.clone()) };
+        if (nearCan && !o.userData.open) { o.userData.open = true; o.userData.hole.visible = true; ctx.sfx("pssh"); } else ctx.sfx("chip");
+        haptic(); return;
+      }
+    }
     if (myPamphlet.visible && myPamphlet.position.distanceTo(lp) < 0.1) { H.holding = { type: "pamphlet", by, offset: handTableFrame(H).invert().multiply(myPamphlet.matrix.clone()) }; myPamphlet.userData.target = 1; return; }
     // your cards and your chip stacks: whichever is closest to your pinch
     let cardHit = null, cardD = 1, towerHit = null, towerD = 1;
@@ -1290,6 +1498,12 @@ export async function start(ctx) {
   const myBehind = () => { const s = mySeat(); return s ? Math.max(0, s.stack - pending - hands.reduce((a, H) => a + (H.holding?.type === "chips" ? H.holding.amount : 0), 0)) : 0; };
   function release(H, lost = false) {
     const hd = H.holding; if (!hd) return; H.holding = null;
+    if (hd.type === "prop") {
+      const P = props[me ?? 0], home = hd.which === "cigar" ? P.homeCig : P.homeCan, o = hd.obj;
+      flyObj(o, home.p, home.q, 0.45);
+      if (hd.which === "can" && o.userData.level <= 0) setTimeout(() => { o.userData.level = 1; o.userData.open = false; o.userData.hole.visible = false; P.saidEmpty = false; if (!stopped && me != null) say("A fresh Dawn Brew", 1.8); }, 3000);
+      return;
+    }
     if (hd.type === "pamphlet") {
       myPamphlet.userData.target = 0;
       const p = myPamphlet.position;
@@ -1593,7 +1807,7 @@ export async function start(ctx) {
     if (me == null) return;
     const seat = me;   // (remembered: once you've left, you have no seat)
     myTotal.visible = false;
-    hands.forEach(H => { H.holding = null; }); pending = 0; prefold = false;
+    hands.forEach(H => { if (H.holding?.type === "prop") release(H, true); H.holding = null; }); pending = 0; prefold = false;
     seatCards(seat).forEach(c => { c.visible = false; c.userData.held = null; c.userData.fly = null; });
     await ctx.leave(); say("You left the table. Your chips go back to your David Dust", 3);
     mode = "seat"; myPamphlet.userData.placed = false;
@@ -1611,6 +1825,7 @@ export async function start(ctx) {
     if (VIEW) {
       const mh = ctx.myHand?.() || {};
       const body = me == null ? { watch: true, table: ctx.tableId } : { pose: { d: String(ctx.myDawn?.() || "").slice(0, 80), hk: [String(mh.model || "hand-none").slice(0, 24), String(mh.acc || "handacc-none").slice(0, 24)] } };
+      if (me != null && ctx.act?.()) body.pose.a = ctx.act();
       try { gotOthers(await ctx.call("/poker/pose", body)); } catch { /* try again next time */ }
       poseBusy = false; return;
     }
@@ -1625,6 +1840,8 @@ export async function start(ctx) {
     const mine = seatCards(me);
     const c = mine.map(card => card.userData.held || (card.visible && !card.userData.mucked && card.position.distanceTo(slotPose(me, mine.indexOf(card)).p) > 0.01) ? [...pk(card.position), ...pq(card.quaternion)] : null);
     if (c.some(Boolean)) pose.c = c;
+    { const P = props[me], off = (o, h) => o.position.distanceTo(h.p) > 0.004 || o.quaternion.angleTo(h.q) > 0.02;
+      pose.pr = [off(P.cigar, P.homeCig) ? [...pk(P.cigar.position), ...pq(P.cigar.quaternion)] : 0, off(P.can, P.homeCan) ? [...pk(P.can.position), ...pq(P.can.quaternion)] : 0, P.pf, P.drawing ? 1 : 0]; }
     const hc = hands.filter(H => H.holding?.type === "chips").map(H => [...pk(toTable(V().setFromMatrixPosition(H.frame))), H.holding.n, H.holding.k]);
     if (hc.length) pose.hc = hc;
     try { gotOthers(await ctx.call("/poker/pose", { pose })); } catch { /* try again next time */ }
@@ -1726,6 +1943,7 @@ export async function start(ctx) {
           if (o2 && !o2.userData.fly && !o2.userData.mucked && Math.hypot(o2.position.x - c.position.x, o2.position.z - c.position.z) < 0.05 && Math.abs(o2.position.y - c.position.y) < 0.035) { if (o2.userData.held) dropFrom(o2.userData.held, o2); grabCards(H, [o2], hd.by); ctx.sfx("card"); haptic(); }
         }
       } else if (hd.type === "pamphlet") hf.clone().multiply(hd.offset).decompose(myPamphlet.position, myPamphlet.quaternion, V());
+      else if (hd.type === "prop") hf.clone().multiply(hd.offset).decompose(hd.obj.position, hd.obj.quaternion, V());
     }
     // cards
     const allCards = [...boardCards, ...SEAT_CARDS.flat().filter(Boolean), ...BJ_CARDS.flat(), ...bjGone];
@@ -1741,6 +1959,16 @@ export async function start(ctx) {
       a.cards.forEach((c, k) => { if (!a.held[k] || !sc || sc[k].userData.mucked || !view?.seats[s]?.inHand) c.visible = false; });
       if (sc) sc.forEach((c, k) => { if (!c.userData.fly && !c.userData.mucked && view?.seats[s]?.inHand && view.phase !== "showdown") c.visible = !a.held[k]; });
     }
+    // the cigars, cans and smoke
+    props.forEach((P, i) => {
+      const seated = !!view?.seats[i] && !(BJ && i === DEALER) && mode !== "place";
+      P.tray.visible = P.cigar.visible = P.can.visible = seated;
+      if (!seated) { P.anim = null; P.drawing = false; P.cigar.position.copy(P.homeCig.p); P.cigar.quaternion.copy(P.homeCig.q); P.can.position.copy(P.homeCan.p); P.can.quaternion.copy(P.homeCan.q); }
+      if (VIEW && i === me) { const a = ctx.act?.(); const n = a ? a[1] : -1; if (P.myA !== undefined && n !== P.myA && a) P.anim = { kind: a[0], t0: t }; P.myA = n; }
+      stepPropAnim(i, t);
+      stepCigar(P.cigar, dt, P.drawing || (P.anim?.kind === "smoke" && P.anim.drawing));
+    });
+    stepMyProps(t, dt); stepExhales(t); stepSmoke(dt, t);
     // pamphlets: yours can be picked up; the others lie at their seats
     stepPamphlet(myPamphlet, dt);
     myPamphlet.visible = me != null && mode === "play";
@@ -1827,6 +2055,7 @@ export async function start(ctx) {
   if (VIEW) { table.visible = true; table.position.set(0, FLOOR_H, 0); base.visible = true; mode = "play"; }
   else say("Point your hand where you want the poker table, then pinch", 4);
   return { end, debug: { said: () => message, frames: () => frames, hands, table, view: () => view, scene, camera, seatCards, myPamphlet, pending: () => pending, mode: () => mode, buttons, towerSpots, seatSpot, remotes, boardCards,
+    props, smokeOn: () => smoke.filter(o => o.sp.visible).length,
     bjCards: () => BJ_CARDS.map(a => a.map(c => [c.userData.code, c.visible, +c.position.x.toFixed(3), +c.position.z.toFixed(3), c.userData.fly ? 1 : 0])), dealerAv, said2: () => message,
     btn: text => buttons.filter(b => b.userData.text === text && visibleUp(b)).map(b => { const v = b.getWorldPosition(V()); return [v.x, v.y, v.z]; }) } };
 }

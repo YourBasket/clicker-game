@@ -1127,3 +1127,11 @@ header.top { position: relative; }
 .pkrtag.win { background: #1f9d62; color: #fff; } .pkrtag.lose { background: #a33a3a; color: #fff; } .pkrtag.push { background: #b8860b; color: #fff; }
 .bjvalues { display: grid; gap: 8px; } .bjvalues div { display: flex; align-items: center; gap: 12px; } .bjvalues .pcard { flex: none; }
 
+
+/* the cigar and Dawn Brew buttons at the mixed tables */
+.pkrprops { display: inline-flex; gap: 6px; }
+.pkrplate { position: relative; }
+.pkrpropfx { position: absolute; left: 50%; top: -8px; font-size: 26px; pointer-events: none; animation: pkrprop 3.2s ease-out forwards; }
+.pkrpropfx.smoke::after { content: ""; position: absolute; left: 70%; top: -6px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, #ffffffaa, #ffffff00 70%); animation: pkrsmoke 3.2s ease-out forwards; }
+@keyframes pkrprop { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.7); } 15%, 75% { opacity: 1; transform: translate(-50%, -14px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -22px); } }
+@keyframes pkrsmoke { 0%, 55% { opacity: 0; transform: scale(.4); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(10px, -30px) scale(3); } }

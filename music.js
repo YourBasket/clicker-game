@@ -304,6 +304,10 @@ const Music = (() => {
     dust(c, d, t) { hiss(c, d, t, .9, .35, 6000, 1500, "highpass");   // the crackle as everything turns to dust
       hiss(c, d, t + .8, 5.6, .5, 400, 3500, "bandpass"); hiss(c, d, t + 1.1, 5, .22, 9000, 2500, "highpass");
       sweep(c, d, t + .8, 55, 28, 5.4, .45); sweep(c, d, t + 1, 220, 110, 4.8, .04, "triangle"); return 6.4; },
+    // the table props in AR: a can opening, a sip, and breathing out cigar smoke
+    pssh(c, d, t) { sweep(c, d, t, 2400, 900, .03, .2, "square"); hiss(c, d, t + .01, .45, .45, 9000, 3500, "highpass"); hiss(c, d, t + .05, .5, .12, 5000, 1200, "bandpass"); return .6; },
+    sip(c, d, t) { sweep(c, d, t, 230, 95, .13, .22, "sine"); hiss(c, d, t, .12, .06, 1200, 400, "lowpass"); return .2; },
+    puff(c, d, t) { hiss(c, d, t, 1.3, .22, 1100, 260, "bandpass"); hiss(c, d, t + .1, 1, .08, 4000, 1500, "highpass"); return 1.4; },
     zap(c, d, t) { sweep(c, d, t, 1400, 500, .09, .12, "square"); hiss(c, d, t, .08, .2, 6000, 2000, "highpass"); return .2; },
     hurt(c, d, t) { sweep(c, d, t, 180, 60, .35, .5, "sawtooth"); hiss(c, d, t, .3, .5, 2000, 200); return .5; },
     win(c, d, t) { hiss(c, d, t, 1.4, .5, 6000, 300); sweep(c, d, t, 110, 30, 1.2, .8);
