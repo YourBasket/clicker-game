@@ -1370,3 +1370,22 @@ header.top { position: relative; }
 .df-equip { padding: 7px; font-size: 12px; border-radius: 10px; }
 .df-pill { font-size: 10px; padding: 1px 7px; backdrop-filter: blur(4px); }
 @media (max-width: 700px) { .df-body { margin-top: -64px; padding-top: 40px; } }
+.df-load.one { grid-template-columns: 1fr; }
+.df-phasebox { margin: 0 0 14px; }
+.df-phasebox[hidden] { display: none; }
+.df-phasebox .fsec { margin: 0 0 8px; }
+.df-phasebox .df-grid { grid-template-columns: minmax(0, 240px); }
+.df-phasebox .df-tile { border-color: #ffd36b66; }
+@media (max-width: 700px) { .df-phasebox .df-grid { grid-template-columns: minmax(0, 200px) !important; } }
+/* the phase's Dawn: one wide, short tile (photo on the left, its text fading in from it) */
+.df-phasebox .df-grid { grid-template-columns: minmax(0, 520px) !important; }
+.df-phasebox .df-tile { display: grid; grid-template-columns: 128px 1fr; grid-template-rows: 1fr auto; }
+.df-phasebox .df-pic { grid-row: 1 / 3; aspect-ratio: auto !important; height: 100% !important; min-height: 128px; }
+.df-phasebox .df-body { margin: 0 0 0 -40px; padding: 10px 12px 2px 50px; background: linear-gradient(90deg, #120e2200 0, #120e22e6 40px, #120e22 100%); }
+.df-phasebox .df-tile.on .df-body { background: linear-gradient(90deg, #1c150a00 0, #1c150ae6 40px, #1c150a 100%); }
+.df-phasebox .df-acts { margin-left: -40px; padding-left: 50px; background: inherit; }
+.df-phasebox .df-tile.on .df-acts { background: #1c150a; }
+.df-phasebox .df-tile:not(.on) .df-acts { background: #120e22; }
+@media (max-width: 700px) { .df-phasebox .df-grid { grid-template-columns: 1fr !important; } .df-phasebox .df-tile { grid-template-columns: 96px 1fr; } }
+.df-phasebox .df-tile.on .df-acts { background: linear-gradient(90deg, #1c150a00 0, #1c150ae6 40px, #1c150a 100%); }
+.df-phasebox .df-tile:not(.on) .df-acts { background: linear-gradient(90deg, #120e2200 0, #120e22e6 40px, #120e22 100%); }

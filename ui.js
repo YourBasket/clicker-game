@@ -987,6 +987,7 @@ function startDawnClicker() {
   function forceView() {
     const title = h("h2"), sub = h("p", { class: "tabsub" }), load = h("div", { class: "df-load" }), nums = h("div", { class: "df-nums" });
     const tabs = h("div", { class: "df-tabs", role: "tablist", "aria-label": `${D.armyName} sections` }), grid = h("ul", { class: "df-grid" }), info = h("p", { class: "df-info" });
+    const phaseBox = h("section", { class: "df-phasebox" });   // the current phase's Dawn, always at the top
     let key = "";
     const servantOf = x => G.army.servants.find(a => a.form === x.name && C.clearedAt(a.form) < Infinity);
     const redraw = () => { key = ""; draw(); };
@@ -1043,14 +1044,14 @@ function startDawnClicker() {
         h("div", { class: "df-acts" }, h("button", { type: "button", class: "df-equip gift" + (on ? " on" : ""), "aria-pressed": String(on),
           onclick: () => { C.displayGift(on ? "" : x.id); save(); shown = -2; redraw(); profileSoon(); C.say(on ? `${x.name} isn't displayed anymore` : `${x.name} is displayed as your Dawn`); } }, on ? "✓ Displayed" : "Display Her")));
     }
-    return [[title, sub, load, nums, tabs, info, grid], () => {
+    return [[title, sub, load, nums, phaseBox, tabs, info, grid], () => {
       set(title, D.armyName);
       const size = C.armySize(), me = C.shownDawn(), disp = C.displayDawn(), sd = C.stageDawn();
       const gifts = G.mydawns.dawns.filter(x => x.gift && C.mineHas(x));
       const mine = G.mydawns.dawns.filter(x => C.mineHas(x) && !x.gift);
-      const servants = mine.filter(x => servantOf(x)), others = mine.filter(x => !servantOf(x));
+      const servants = mine.filter(x => servantOf(x) && x !== sd), others = mine.filter(x => !servantOf(x) && x !== sd);
       const hogs = C.hogsStage() ? HOGS.filter(a => C.canServe(a) || C.lv(a.id)) : [];
-      const T = [["servants", "Servants", servants.length], ["mine", "My Dawns", others.length + (sd && C.mineHas(sd) && !mine.includes(sd) ? 1 : 0)], ...(hogs.length ? [["hogs", "The Dawnhogs", hogs.length]] : []), ...(gifts.length ? [["gifts", "Gifts", gifts.length]] : [])];
+      const T = [["servants", "Servants", servants.length], ["mine", "My Dawns", others.length], ...(hogs.length ? [["hogs", "The Dawnhogs", hogs.length]] : []), ...(gifts.length ? [["gifts", "Gifts", gifts.length]] : [])];
       if (!T.some(([k]) => k === forceTab)) forceTab = "servants";
       const k = [forceTab, me.id, disp.id, sd?.id, size, C.v2() && C.s.v2.stage, JSON.stringify(C.s.v2?.res || {}), Math.floor(Math.log10(1 + C.rate.army) * 5), Math.floor(Math.log10(1 + C.s.points) * 4),
         G.mydawns.dawns.map(x => [C.mineHas(x), C.mineLv(x.id), Math.floor(C.s.mine.xp[x.id] / C.mineNeed(x.id) * 25), C.v2() && C.charged(x)].join()).join("|"),
@@ -1064,7 +1065,12 @@ function startDawnClicker() {
         h("div", { class: "df-sinfo" }, h("small", null, label), h("b", null, x.name), extra ? h("span", null, plain(extra)) : "", ...more));
       load.replaceChildren(
         slot("Clicking As", me, me.v2 ? "This phase's Dawn" : `Lv ${C.mineLv(me.id)} · ${abilityText(me, Math.max(1, C.mineLv(me.id)))}`, back),
-        slot("Displayed As", disp, disp.gift ? "A gift Dawn: on the clicker and your profile" : gifts.length ? "Display a gift Dawn from Gifts" : "On the clicker and your profile"));
+        ...(disp.gift ? [slot("Displayed As", disp, "A gift Dawn: on the clicker and your profile")] : []));   // (only with a gift Dawn displayed)
+      load.classList.toggle("one", !disp.gift);
+      // the current phase's Dawn, at the top
+      const phaseOk = sd && (sd.v2 || C.mineHas(sd));
+      phaseBox.hidden = !phaseOk;
+      if (phaseOk) phaseBox.replaceChildren(h("h3", { class: "fsec" }, plain(`This Phase's Dawn: ${sd.name}`)), h("ul", { class: "df-grid" }, sd.v2 ? phaseTile(sd) : dawnTile(sd)));
       load.classList.toggle("serumcard", C.boostedDawn(me));
       const resist = C.hogsStage() && !C.s.v2.egg.won ? C.resistance() : null;
       nums.replaceChildren(
@@ -1078,8 +1084,8 @@ function startDawnClicker() {
         : forceTab === "mine" ? "Your Dawns that don't serve in the Force. Click as any of them: the one you click as earns XP from your clicks."
         : forceTab === "hogs" ? `Recruit Dawnhogs, then add them to the Resistance Force to slow ${EGG.name} down. They don't earn while they're in it.`
         : "Gift Dawns are only for show: display one as your Dawn while you click as any Dawn.");
-      const list = forceTab === "servants" ? servants.sort((a, b) => (b === sd) - (a === sd)).map(dawnTile)
-        : forceTab === "mine" ? [...(sd && C.mineHas(sd) && !mine.includes(sd) ? [sd] : []), ...others].map(x => x.v2 ? phaseTile(x) : dawnTile(x))
+      const list = forceTab === "servants" ? servants.map(dawnTile)
+        : forceTab === "mine" ? others.map(dawnTile)
         : forceTab === "hogs" ? hogs.map(hogTile) : gifts.map(giftTile);
       grid.replaceChildren(...(list.length ? list : [h("li", { class: "df-empty" }, plain(forceTab === "servants" ? "No Dawn Servants yet." : "Nothing here yet."))]));
     }];
