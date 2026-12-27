@@ -152,14 +152,16 @@ function startDawnClicker() {
   const stg = (k = 0) => C.v2() ? V2S[C.s.v2.stage + k] : VS[C.s.verse.stage + k];   // Dawn's stage now (k = 1: the next one)
   const stages = () => C.v2() ? V2S : VS;
   function drawMulti() {
-    const st = stg(), who = C.shownDawn(), next = stg(1);
+    const st = stg(), who = C.shownDawn(), disp = C.displayDawn(), next = stg(1);
     theme(st.accent, true);
-    if (shown !== "verse:" + who.id + ":" + st.name) {
+    if (shown !== "verse:" + disp.id + ":" + st.name) {
       const first = typeof shown !== "string";
-      shown = "verse:" + who.id + ":" + st.name;
-      const pic = photo({ image: who.image, name: who.name });
-      if (!first && !calmMotion.matches) pic.classList.add("newhair");
-      $("clicker").replaceChildren(...(first ? [] : [$("clicker").lastChild]), pic);
+      shown = "verse:" + disp.id + ":" + st.name;
+      const pic = photo({ image: disp.image, name: disp.name }), fade = !first && !calmMotion.matches;
+      if (fade) pic.classList.add("newhair");
+      // the old picture stays under the new one only while it fades in, then it's taken away (so no other Dawn shows through)
+      $("clicker").replaceChildren(...(fade ? [$("clicker").lastChild] : []), pic);
+      if (fade) pic.addEventListener("animationend", () => { for (const c of [...$("clicker").children]) if (c !== pic && c.classList.contains("photo")) c.remove(); }, { once: true });
       $("clicker").style.setProperty("--slide", "0%");
       aura.hidden = sparks.hidden = true;
       for (const [k, v] of [["--a", st.sky[0]], ["--b", st.sky[1]], ["--land", st.land]]) $("scene").style.setProperty(k, v);
@@ -167,8 +169,8 @@ function startDawnClicker() {
     }
     serumScene(C.boostedDawn(who));
     // the big name is the Dawn you're clicking as; when that isn't the phase's own Dawn, the phase shows in the small line above it
-    const other = C.s.mine.on && who.id !== C.stageDawn()?.id;
-    set($("stageName"), other ? who.name : st.name);
+    const other = (C.s.mine.on || disp.id !== who.id) && disp.id !== C.stageDawn()?.id;
+    set($("stageName"), other ? disp.name : st.name);
     set($("stageOf"), C.v2() ? `Phase ${C.s.v2.stage + 1} of ${V2S.length}` : `Phase ${C.s.verse.stage + 1} of ${VS.length}`);
     set($("phaseLabel"), other ? `Phase: ${st.name}` : "Dawn's Phase");
     // the chip on her card: a Dawn overcharging in the Power Chamber, or the Dawn boosted by Compound D
@@ -976,90 +978,117 @@ function startDawnClicker() {
   /* ---------- THE DAWN FORCE after Dawnos: recruiting, collectors, and every Dawn's level ----------
      Every Dawn you've collected has a level and an ability; she levels up by herself as she gets XP.
      The one you equip is the Dawn you click, and only she gets XP from your clicks. */
+  /* ---------- THE DAWN FORCE (after Dawnos) ----------
+     At the top, your loadout: the Dawn you're clicking as (her level, ability and XP) and the Dawn you're displayed as (a gift Dawn,
+     or the same one), with the Force's numbers under them. Then tabs: Servants (Dawns you can recruit into the Force), My Dawns
+     (your other Dawns), The Dawnhogs (Verse 2, Stage 2: they go to the Resistance Force) and Gifts (gift Dawns, only for show).
+     Each Dawn is a tile. */
+  let forceTab = "servants";
   function forceView() {
-    const title = h("h2"), field = h("div", { class: "field small" }), now = h("div", { class: "clickas" }), body = h("div", { class: "forcelist" });
-    const top = h("div", { class: "stagedawn" });   // the Dawn of the stage you're at, ready to equip, above everything
-    const note = h("p", { class: "fnote" }, plain("Each Dawn earns XP for her own part in your progress: the one you equip from your clicks, and each kind in the Force from what it earns for you (collectors and Aura Farming count). They level up by themselves."));
-    let fieldKey = null, key = "";
+    const title = h("h2"), sub = h("p", { class: "tabsub" }), load = h("div", { class: "df-load" }), nums = h("div", { class: "df-nums" });
+    const tabs = h("div", { class: "df-tabs", role: "tablist", "aria-label": `${D.armyName} sections` }), grid = h("ul", { class: "df-grid" }), info = h("p", { class: "df-info" });
+    let key = "";
     const servantOf = x => G.army.servants.find(a => a.form === x.name && C.clearedAt(a.form) < Infinity);
-    // a Dawnhog (The Dawnhogs): recruit her like any Dawn, then add her to the Resistance Force instead of making her a miner
-    function hogCard(a) {
-      const f = formOf(a), n = C.lv(a.id), inRes = C.resOf(a), free = n - inRes, ok = C.canBuy(a);
-      const add = k => { const got = C.setResist(a.id, inRes + k); save(); fieldKey = null; key = ""; draw(); if (got > inRes) { Music.sfx("chip"); C.say(`${plural(got - inRes, a.form)} joined the Resistance Force`); } };
-      return h("li", { class: "fdawn hog" }, h("span", { class: "shot" }, photo(f)), h("div", { class: "finfo" },
-        h("span", { class: "fhead" }, h("b", null, a.form), h("span", { class: "fcount" }, plain(`${fmt(n)} in the Force`))),
-        h("span", { class: "fab" }, plain(`Resistance +${a.resist} each · ${fmt(inRes)} in the Resistance Force`)),
-        h("span", { class: "fearn" }, plain(`Each earns ${fmt(a.perSecond * C.rate.all * G.dawnverse.forceTimes * C.ab("force"))} per second outside the Resistance`))),
-        h("div", { class: "acts" },
-          h("button", { type: "button", class: ok ? "main" : "", "aria-disabled": !ok, onclick: () => purchase(a) }, `Recruit · ${fmt(C.costOf(a))}`),
-          h("button", { type: "button", class: free > 0 ? "blue" : "", "aria-disabled": !(free > 0), onclick: () => free > 0 ? add(free) : C.say(n ? `All your ${a.form}s are in the Resistance Force` : `Recruit a ${a.form} first`) },
-            free > 0 ? `Add ${fmt(free)} to Resistance` : n ? "All in the Resistance" : "Recruit one first")));
-    }
-    function card(x) {
-      const a = servantOf(x), lvl = C.mineLv(x.id), need = C.mineNeed(x.id), xp = C.s.mine.xp[x.id], on = C.shownDawn().id === x.id;
-      const head = h("span", { class: "fhead" }, h("b", null, x.name), x.gift ? "" : h("span", { class: "flv" }, `Lv ${lvl}`), a ? h("span", { class: "fcount" }, plain(`${fmt(C.lv(a.id))} in the Force`)) : "");
-      // a gift Dawn is just a look: no ability and no levels
-      const ability = h("span", { class: "fab" }, plain(x.gift ? "A gift from the developer. Equip her to click as her" : abilityText(x, Math.max(1, lvl)) + (lvl ? "" : " at Lv 1")));
-      const e = a && C.lv(a.id) ? C.kindEarns(a) : null, fs = a ? C.farmSlot(a) : -1;
-      const xps = e ? C.mineRate(a, e) : 0;
-      const bar = h("span", { class: "fxp" }, h("span", { class: "mbar" }, h("i", { style: `width:${Math.min(100, xp / need * 100)}%` })),
-        h("small", null, plain(`${fmt(Math.floor(xp))} / ${fmt(need)} XP${on ? ` · +${G.mydawns.clickXp} a click` : ""}${xps ? ` · +${xps < 1 ? xps.toFixed(2) : xps.toFixed(1)} a second${fs < 0 ? "" : " farming"}` : ""}`)));
-      const lines = x.gift ? [head, ability] : [head, ability, bar];
-      if (C.v2() && !x.gift) lines.splice(2, 0, h("span", { class: C.charged(x) ? "fcharged" : "fheld" }, plain(C.charged(x) ? `Powered in the ${G.chamber.name}: ${Math.round(C.chargeLv(x) * 100)}% power · her ${D.armyName} x${(1 + (G.chamber.force - 1) * C.chargeK(x)).toFixed(2)}` : `Held back to ${Math.round(C.held() * 100)}% in ${G.verse2.name}`)));
-      if (C.boostedDawn(x)) lines.splice(2, 0, h("span", { class: "fboosted" }, plain(`Boosted by ${G.compound.name}: ability x${G.mydawns.boosted} · her ${D.armyName} x${G.compound.again.force} · level XP x${G.compound.again.xp}`)));
-      const acts = h("div", { class: "acts" });
-      acts.append(h("button", { type: "button", class: on ? "equipped" : "equip", "aria-pressed": String(on), onclick: () => { if (on) return; C.equipDawn(x.id); save(); shown = -2; draw(); C.say(`Clicking as ${x.name}`); } }, on ? "✓ Clicking" : "Equip"));
+    const redraw = () => { key = ""; draw(); };
+    const equip = x => { C.equipDawn(x.id); save(); shown = -2; redraw(); C.say(`Clicking as ${x.name}`); };
+    const tile = (cls, pic, ...rest) => h("li", { class: "df-tile " + cls }, h("div", { class: "df-pic" }, photo(pic)), ...rest);
+    const pill = (cls, text) => h("span", { class: "df-pill " + cls }, plain(text));
+    // a Dawn of yours: her level, ability and XP; if she can serve in the Force, how many there are and the buttons to recruit and make collectors
+    function dawnTile(x) {
+      const a = servantOf(x), lvl = C.mineLv(x.id), need = C.mineNeed(x.id), xp = C.s.mine.xp[x.id], on = C.shownDawn().id === x.id, phase = C.stageDawn()?.id === x.id;
+      const e = a && C.lv(a.id) ? C.kindEarns(a) : null, fs = a ? C.farmSlot(a) : -1, xps = e ? C.mineRate(a, e) : 0, boosted = C.boostedDawn(x);
+      const tags = [phase ? pill("phase", "This Phase") : "", boosted ? pill("serum", G.compound.name) : "", C.v2() && C.charged(x) ? pill("power", `Powered ${Math.round(C.chargeLv(x) * 100)}%`) : "",
+        fs >= 0 ? pill("farm", D.auras[fs].name) : ""].filter(Boolean);
+      const body = h("div", { class: "df-body" },
+        h("div", { class: "df-head" }, h("b", null, x.name), h("span", { class: "df-lv" }, `Lv ${lvl}`)),
+        tags.length ? h("div", { class: "df-tags" }, ...tags) : "",
+        h("p", { class: "df-ab" }, plain(abilityText(x, Math.max(1, lvl)) + (lvl ? "" : " at Lv 1"))),
+        h("div", { class: "df-xp", title: `${fmt(Math.floor(xp))} / ${fmt(need)} XP` }, h("i", { style: `width:${Math.min(100, xp / need * 100)}%` })),
+        h("small", { class: "df-xpt" }, plain(`${fmt(Math.floor(xp))} / ${fmt(need)} XP${on ? ` · +${G.mydawns.clickXp} a click` : ""}${xps ? ` · +${xps < 1 ? xps.toFixed(2) : xps.toFixed(1)}/s` : ""}`)));
+      const acts = h("div", { class: "df-acts" });
       if (a) {
-        const slot = C.farmSlot(a), boosted = slot >= 0 ? ` · x${fmt(D.auras[slot].boost * C.ab("farm"))} in ${D.auras[slot].name}` : "";
-        const each = a.perSecond * C.rate.all * C.farmBoost(a) * G.dawnverse.forceTimes * C.ab("force");
-        lines.push(h("span", { class: "fearn" }, plain(`Each earns ${fmt(each)} per second${boosted}`)));
         const n = C.dist(a), free = C.lv(a.id) - n, okR = C.canBuy(a), okC = C.canPromote(a);
-        if (a.distributor && n) lines.push(h("span", { class: "dist" }, plain(`${plural(n, distWord())}, each brings in ${fmt(a.dust * C.farmBoost(a) * C.ab("cd"))} ${G.compound.name} a second`)));
-        acts.append(h("button", { type: "button", class: okR ? "main" : "", "aria-disabled": !okR, onclick: () => purchase(a) }, `Recruit · ${fmt(C.costOf(a))}`));
-        if (a.distributor) acts.append(h("button", { type: "button", class: okC ? "blue" : "", "aria-disabled": !okC, onclick: () => careful(C.distCost(a), () => { if (C.promote(a)) { draw(); save(); } }) },
-          free ? `Make ${distWord()} · ${fmt(C.distCost(a))}` : C.lv(a.id) ? `All are ${distWord()}s` : "Recruit one first"));
+        const each = a.perSecond * C.rate.all * C.farmBoost(a) * G.dawnverse.forceTimes * C.ab("force");
+        body.append(h("div", { class: "df-stat" }, h("span", null, h("b", null, fmt(C.lv(a.id))), plain(" in the Force")), h("span", null, h("b", null, fmt(each)), plain("/s each"))));
+        if (a.distributor && n) body.append(h("div", { class: "df-stat blue" }, h("span", null, h("b", null, fmt(n)), plain(` ${distWord()}${n === 1 ? "" : "s"}`)), h("span", null, h("b", null, fmt(a.dust * C.farmBoost(a) * C.ab("cd"))), plain(` ${G.compound.name}/s each`))));
+        acts.append(h("button", { type: "button", class: "df-buy" + (okR ? " ok" : ""), "aria-disabled": String(!okR), onclick: () => purchase(a) }, h("small", null, "Recruit"), h("b", null, fmt(C.costOf(a)))));
+        if (a.distributor) acts.append(h("button", { type: "button", class: "df-buy blue" + (okC ? " ok" : ""), "aria-disabled": String(!okC), onclick: () => careful(C.distCost(a), () => { if (C.promote(a)) { redraw(); save(); } }) },
+          h("small", null, free ? `Make ${distWord()}` : C.lv(a.id) ? `All ${distWord()}s` : "Recruit First"), h("b", null, free ? fmt(C.distCost(a)) : "—")));
       }
-      const boosted = C.boostedDawn(x);
-      return h("li", { class: "fdawn" + (on ? " on" : "") + (boosted ? " serumcard" : ""), title: boosted ? `Boosted by ${G.compound.name} forever` : null },
-        boosted ? cardSerum() : "", h("span", { class: "shot" }, photo({ image: x.image, name: x.name })), h("div", { class: "finfo" }, ...lines), acts);
+      acts.append(h("button", { type: "button", class: "df-equip" + (on ? " on" : ""), "aria-pressed": String(on), onclick: () => on ? null : equip(x) }, on ? "✓ Clicking" : "Click as Her"));
+      const t = tile("dawn" + (on ? " on" : "") + (boosted ? " serumcard" : ""), { image: x.image, name: x.name }, body, acts);
+      if (boosted) t.prepend(cardSerum());
+      return t;
     }
-    // the numbers across the top: how many Dawn Servants, how many collectors, and what the Force earns
-    const fstats = h("div", { class: "tabstats force" }), sub = h("p", { class: "tabsub" }, plain(C.crafting() ? `Recruit your Dawns to earn for you, and make ${DCR.miner}s: they bring in ${G.compound.name}, or dig for ores in the Dawn Mine.` : `Recruit your Dawns to earn for you, and make ${distWord()}s to bring in ${G.compound.name}.`));
-    return [[title, sub, now, fstats, field, top, note, body], () => {
-      const size = C.armySize();
+    // a Dawnhog: recruit her, then add her to the Resistance Force
+    function hogTile(a) {
+      const n = C.lv(a.id), inRes = C.resOf(a), free = n - inRes, ok = C.canBuy(a);
+      const add = () => { const got = C.setResist(a.id, n); save(); redraw(); if (got > inRes) { Music.sfx("chip"); C.say(`${plural(got - inRes, a.form)} joined the Resistance Force`); } };
+      return tile("hog", formOf(a),
+        h("div", { class: "df-body" }, h("div", { class: "df-head" }, h("b", null, a.form), h("span", { class: "df-lv hog" }, `+${a.resist} each`)),
+          h("p", { class: "df-ab" }, plain(`Each one in the Resistance Force slows ${EGG.name} down.`)),
+          h("div", { class: "df-stat" }, h("span", null, h("b", null, fmt(n)), plain(" recruited")), h("span", null, h("b", null, fmt(inRes)), plain(" in the Resistance"))),
+          h("div", { class: "df-stat" }, h("span", null, h("b", null, fmt(a.perSecond * C.rate.all * G.dawnverse.forceTimes * C.ab("force"))), plain("/s each outside it")))),
+        h("div", { class: "df-acts" },
+          h("button", { type: "button", class: "df-buy" + (ok ? " ok" : ""), "aria-disabled": String(!ok), onclick: () => purchase(a) }, h("small", null, "Recruit"), h("b", null, fmt(C.costOf(a)))),
+          h("button", { type: "button", class: "df-buy blue" + (free > 0 ? " ok" : ""), "aria-disabled": String(!(free > 0)), onclick: () => free > 0 ? add() : C.say(n ? `All your ${a.form}s are in the Resistance Force` : `Recruit a ${a.form} first`) },
+            h("small", null, "Resistance"), h("b", null, free > 0 ? `Add ${fmt(free)}` : n ? "All In" : "—"))));
+    }
+    // a gift Dawn: display her as your Dawn while you click as any Dawn
+    function giftTile(x) {
+      const on = C.displayDawn().id === x.id;
+      return tile("gift" + (on ? " on" : ""), { image: x.image, name: x.name },
+        h("div", { class: "df-body" }, h("div", { class: "df-head" }, h("b", null, x.name), h("span", { class: "df-lv gift" }, "Gift")),
+          h("p", { class: "df-ab" }, plain(on ? `Displayed as your Dawn on the clicker and your profile. You're still clicking as ${C.shownDawn().name}.` : "A one-of-a-kind gift from the developer. Display her as your Dawn."))),
+        h("div", { class: "df-acts" }, h("button", { type: "button", class: "df-equip gift" + (on ? " on" : ""), "aria-pressed": String(on),
+          onclick: () => { C.displayGift(on ? "" : x.id); save(); shown = -2; redraw(); profileSoon(); C.say(on ? `${x.name} isn't displayed anymore` : `${x.name} is displayed as your Dawn`); } }, on ? "✓ Displayed" : "Display Her")));
+    }
+    return [[title, sub, load, nums, tabs, info, grid], () => {
       set(title, D.armyName);
-      fstats.replaceChildren(
-        h("div", null, h("small", null, "Dawn Servants"), h("b", null, fmt(size))),
-        h("div", null, h("small", null, `${distWord()}s`), h("b", { class: "blue" }, fmt(G.army.servants.reduce((t, a) => t + C.dist(a), 0)))),
-        h("div", { class: "wide" }, h("small", null, "Earning"), h("b", { class: "gold" }, `${fmt(C.rate.army)} per Second`)));
-      const fk = G.army.servants.map(a => C.lv(a.id) + "/" + C.dist(a)).join();
-      if (fk !== fieldKey) {                   // up to 40 faces, in proportion to the real Force
-        fieldKey = fk;
-        const scale = Math.min(1, 40 / Math.max(1, size));
-        field.replaceChildren(...G.army.servants.flatMap(a => Array.from({ length: Math.ceil(C.lv(a.id) * scale) }, (_, i) => h("span", { class: i < Math.ceil(C.dist(a) * scale) ? "troop seller" : "troop" }, photo(formOf(a))))));
-        if (!size) field.append(h("b", null, "Recruit your first Dawn Servant"));
-      }
-      const k = G.mydawns.dawns.map(x => [C.mineHas(x), C.mineLv(x.id), Math.floor(C.s.mine.xp[x.id] / C.mineNeed(x.id) * 25)].join()).join("|") + C.shownDawn().id + "|" + fk + "|" + JSON.stringify(C.s.v2?.res || {}) + C.v2() + (C.v2() && C.s.v2.stage) + "|"
-        + G.army.servants.map(a => [C.canBuy(a), C.canPromote(a), C.farmSlot(a)].join()).join() + Math.floor(Math.log10(1 + C.rate.army) * 5);
+      const size = C.armySize(), me = C.shownDawn(), disp = C.displayDawn(), sd = C.stageDawn();
+      const gifts = G.mydawns.dawns.filter(x => x.gift && C.mineHas(x));
+      const mine = G.mydawns.dawns.filter(x => C.mineHas(x) && !x.gift);
+      const servants = mine.filter(x => servantOf(x)), others = mine.filter(x => !servantOf(x));
+      const hogs = C.hogsStage() ? HOGS.filter(a => C.canServe(a) || C.lv(a.id)) : [];
+      const T = [["servants", "Servants", servants.length], ["mine", "My Dawns", others.length + (sd && C.mineHas(sd) && !mine.includes(sd) ? 1 : 0)], ...(hogs.length ? [["hogs", "The Dawnhogs", hogs.length]] : []), ...(gifts.length ? [["gifts", "Gifts", gifts.length]] : [])];
+      if (!T.some(([k]) => k === forceTab)) forceTab = "servants";
+      const k = [forceTab, me.id, disp.id, sd?.id, size, C.v2() && C.s.v2.stage, JSON.stringify(C.s.v2?.res || {}), Math.floor(Math.log10(1 + C.rate.army) * 5), Math.floor(Math.log10(1 + C.s.points) * 4),
+        G.mydawns.dawns.map(x => [C.mineHas(x), C.mineLv(x.id), Math.floor(C.s.mine.xp[x.id] / C.mineNeed(x.id) * 25), C.v2() && C.charged(x)].join()).join("|"),
+        G.army.servants.map(a => [C.lv(a.id), C.dist(a), C.canBuy(a), C.canPromote(a), C.farmSlot(a)].join()).join()].join("#");
       if (k === key) return;
       key = k;
-      const me = C.shownDawn();
-      now.classList.toggle("serumcard", C.boostedDawn(me));
-      // (in Verse 2 you click as the stage's Dawn, or one of your Dawns: a button goes back to the stage's Dawn)
-      const back = C.v2() && !me.v2 ? h("button", { type: "button", class: "small", onclick: () => { C.equipDawn("v2-"); save(); shown = -2; draw(); C.say(`Clicking as ${C.shownDawn().name}`); } }, `Click as ${C.stageDawn().name}`) : "";
-      now.replaceChildren(...(C.boostedDawn(me) ? [cardSerum()] : []), h("span", { class: "shot" }, photo({ image: me.image, name: me.name })),
-        h("div", null, h("small", null, "Clicking as"), h("b", null, me.gift || me.v2 ? me.name : `${me.name} · Lv ${C.mineLv(me.id)}`)), back);
-      // the stage's own Dawn sits at the very top (so she isn't listed again below)
-      const sd = C.stageDawn();
-      top.replaceChildren(...(sd && C.mineHas(sd) ? [h("h3", { class: "fsec" }, `This Phase's Dawn: ${sd.name}`), h("ul", { class: "servants vforce" }, card(sd))] : []));
-      const have = G.mydawns.dawns.filter(x => C.mineHas(x) && x !== sd);
-      const force = have.filter(x => servantOf(x)), others = have.filter(x => !servantOf(x));
-      const hogs = C.hogsStage() ? HOGS.filter(a => C.canServe(a) || C.lv(a.id)) : [];
-      body.replaceChildren(
-        ...(hogs.length ? [h("h3", { class: "fsec" }, "The Dawnhogs"), h("ul", { class: "servants vforce" }, ...hogs.map(hogCard))] : []),
-        h("h3", { class: "fsec" }, "Dawn Servants"), h("ul", { class: "servants vforce" }, ...force.map(card)),
-        others.length ? h("h3", { class: "fsec" }, "Your Other Dawns") : "", others.length ? h("ul", { class: "servants vforce" }, ...others.map(card)) : "");
+      setPlain(sub, C.crafting() ? `Recruit your Dawns to earn for you, and make ${DCR.miner}s: they bring in ${G.compound.name} or dig in the Dawn Mine.` : `Recruit your Dawns to earn for you, and make ${distWord()}s to bring in ${G.compound.name}.`);
+      // the loadout: who you click as, and who you're displayed as
+      const back = C.v2() && !me.v2 ? h("button", { type: "button", class: "df-mini", onclick: () => { C.equipDawn("v2-"); save(); shown = -2; redraw(); C.say(`Clicking as ${C.shownDawn().name}`); } }, `Back to ${sd.name}`) : "";
+      const slot = (label, x, extra, ...more) => h("div", { class: "df-slot" }, h("div", { class: "df-spic" }, photo({ image: x.image, name: x.name })),
+        h("div", { class: "df-sinfo" }, h("small", null, label), h("b", null, x.name), extra ? h("span", null, plain(extra)) : "", ...more));
+      load.replaceChildren(
+        slot("Clicking As", me, me.v2 ? "This phase's Dawn" : `Lv ${C.mineLv(me.id)} · ${abilityText(me, Math.max(1, C.mineLv(me.id)))}`, back),
+        slot("Displayed As", disp, disp.gift ? "A gift Dawn: on the clicker and your profile" : gifts.length ? "Display a gift Dawn from Gifts" : "On the clicker and your profile"));
+      load.classList.toggle("serumcard", C.boostedDawn(me));
+      const resist = C.hogsStage() && !C.s.v2.egg.won ? C.resistance() : null;
+      nums.replaceChildren(
+        h("div", null, h("b", null, fmt(size)), h("small", null, "Dawn Servants")),
+        h("div", null, h("b", { class: "blue" }, fmt(G.army.servants.reduce((t, a) => t + C.dist(a), 0))), h("small", null, `${distWord()}s`)),
+        h("div", null, h("b", { class: "gold" }, fmt(C.rate.army)), h("small", null, "Earned per Second")),
+        ...(resist != null ? [h("div", null, h("b", { class: "pink" }, fmt(resist)), h("small", null, "Resistance Strength"))] : []));
+      tabs.replaceChildren(...T.map(([id, label, n]) => h("button", { type: "button", role: "tab", class: "df-tab" + (id === forceTab ? " on" : ""), "aria-selected": String(id === forceTab),
+        onclick: () => { forceTab = id; redraw(); } }, plain(label), h("span", null, String(n)))));
+      setPlain(info, forceTab === "servants" ? "Recruit Dawn Servants to earn Dawns for you. Each Dawn levels up from her part in your progress."
+        : forceTab === "mine" ? "Your Dawns that don't serve in the Force. Click as any of them: the one you click as earns XP from your clicks."
+        : forceTab === "hogs" ? `Recruit Dawnhogs, then add them to the Resistance Force to slow ${EGG.name} down. They don't earn while they're in it.`
+        : "Gift Dawns are only for show: display one as your Dawn while you click as any Dawn.");
+      const list = forceTab === "servants" ? servants.sort((a, b) => (b === sd) - (a === sd)).map(dawnTile)
+        : forceTab === "mine" ? [...(sd && C.mineHas(sd) && !mine.includes(sd) ? [sd] : []), ...others].map(x => x.v2 ? phaseTile(x) : dawnTile(x))
+        : forceTab === "hogs" ? hogs.map(hogTile) : gifts.map(giftTile);
+      grid.replaceChildren(...(list.length ? list : [h("li", { class: "df-empty" }, plain(forceTab === "servants" ? "No Dawn Servants yet." : "Nothing here yet."))]));
     }];
+    // the phase's own Dawn in Verse 2 (not one of your Dawns): click as her
+    function phaseTile(x) {
+      const on = C.shownDawn().id === x.id;
+      return tile("dawn" + (on ? " on" : ""), { image: x.image, name: x.name }, h("div", { class: "df-body" }, h("div", { class: "df-head" }, h("b", null, x.name)), h("div", { class: "df-tags" }, pill("phase", "This Phase")),
+        h("p", { class: "df-ab" }, plain("This phase's Dawn."))), h("div", { class: "df-acts" }, h("button", { type: "button", class: "df-equip" + (on ? " on" : ""), "aria-pressed": String(on), onclick: () => on ? null : (C.equipDawn("v2-"), save(), shown = -2, redraw(), C.say(`Clicking as ${x.name}`)) }, on ? "✓ Clicking" : "Click as Her")));
+    }
   }
 
   /* ---------- COMPOUND D (after Dawnos, replaces David Balls) ----------
@@ -1402,7 +1431,7 @@ function startDawnClicker() {
     eggOn = true; C.fighting = true; foe = EGG.name; draw();
     const st = C.dragonStats(), e = C.s.v2.egg;
     const hogs = HOGS.filter(a => C.resOf(a) > 0).map(a => ({ name: a.form, image: formOf(a).image, n: C.resOf(a) }));
-    Egg.fight({ egg: EGG, dawn: C.shownDawn(), stats: st, hogs, wish: e.wish, sound: Music.sfx, fmt, eatApple: () => { const ok = C.eatApple(); if (ok) save(); return ok; } }).then(won => {
+    Egg.fight({ egg: EGG, dawn: C.displayDawn(), stats: st, hogs, wish: e.wish, sound: Music.sfx, fmt, eatApple: () => { const ok = C.eatApple(); if (ok) save(); return ok; } }).then(won => {
       eggOn = false; C.fighting = false; foe = "";
       const r = C.eggOver(won); save(); draw();
       if (r === "won") { Music.sfx("win"); popup(plain(EGG.winTitle), EGG.winText, [["Awesome!", null, true]], EGG.image); }
@@ -1412,7 +1441,7 @@ function startDawnClicker() {
   }
   function startDragon() {
     C.fighting = true; foe = DRG.name; draw();
-    Dragon.fight({ dragon: DRG, dawn: C.shownDawn(), stats: C.dragonStats(), sound: Music.sfx, fmt,
+    Dragon.fight({ dragon: DRG, dawn: C.displayDawn(), stats: C.dragonStats(), sound: Music.sfx, fmt,
       eatApple: () => { const ok = C.eatApple(); if (ok) save(); return ok; } }).then(won => {
       C.fighting = false; foe = "";
       C.dragonOver(won); save(); draw();
@@ -2330,7 +2359,7 @@ function startDawnClicker() {
   // Dawn Poker (poker.js): it needs your leaderboard name, the Pi, and your David Dust
   if (typeof DawnPoker !== "undefined") DawnPoker.init({
     token: () => me.token, name: () => me.name, url: LB?.url, fmt, say: t => C.say(t), sfx: (n, a) => Music.sfx(n, a),
-    dawnPic: () => C.shownDawn()?.image || "",   // (your face at the AR poker table)
+    dawnPic: () => C.displayDawn()?.image || "",   // (your face at the AR poker table)
     handLook: () => ({ model: C.s.look.equip.hand || "hand-none", acc: C.s.look.equip.handacc || "handacc-none" }),   // (your hands at the AR poker table)
     ready: () => lbOn && C.s.dawnos.won, dust: () => C.s.product,
     take: n => { if (!(n > 0) || C.s.product < n) return false; C.s.product -= n; save(); draw(); Devices.used(); return true; },
@@ -2356,6 +2385,7 @@ function startDawnClicker() {
       const d = await r.json();
       if (d.namedAt) { me.namedAt = d.namedAt; saveMe(); }   // names are locked for 7 days after they're picked
       if (r.ok) { lastSent = key; myRank = d.rank; drawBoardBtn(); }
+      if (r.status === 429 && force) { clearTimeout(sendScore.again); sendScore.again = setTimeout(() => sendScore(name, true), 6000); }   // (too soon: a forced send tries again shortly)
       return r.status === 429 ? {} : d;
     } catch { lbState = "offline"; return { error: "The leaderboard is offline right now" }; }
   }
@@ -2556,7 +2586,7 @@ function startDawnClicker() {
   function allProfile() {
     const won = C.s.dawnos.won, who = won ? C.shownDawn() : C.form().now;
     const gifs = C.s.look.owned.filter(id => COSMETICS.get(id)?.kind === "gif").length;
-    return { ...(won ? { verse: C.s.vn } : {}), ...(verseLevels().length ? { vlevels: verseLevels(), legacy: verseLevels()[0] } : {}), stage: won ? stg().name : C.form().now.name, clicking: who?.name || "Dawn", sec: Math.floor(C.rate.sec), force: C.armySize(),
+    return { ...(won ? { verse: C.s.vn } : {}), ...(verseLevels().length ? { vlevels: verseLevels(), legacy: verseLevels()[0] } : {}), stage: won ? stg().name : C.form().now.name, clicking: who?.name || "Dawn", ...(won && C.displayDawn().id !== who?.id ? { shows: C.displayDawn().name } : {}), sec: Math.floor(C.rate.sec), force: C.armySize(),
       collectors: G.army.servants.reduce((t, a) => t + C.dist(a), 0), items: C.s.look.owned.filter(id => !COSMETICS.get(id)?.free).length - gifs, gifs,
       ...(C.s.look.equip.border && C.s.look.equip.border !== "border-none" ? { border: C.s.look.equip.border } : {}),
       ...(C.s.badges.length ? { badges: [...C.s.badges] } : {}),
@@ -2598,7 +2628,7 @@ function startDawnClicker() {
     const view = h("div", { class: "pv-view" },
       h("div", { class: "pv-band" }, banner(COSMETICS.get(bn)?.kind === "banner" ? bn : "banner-none")),
       h("div", { class: "pv-who" },
-        h("span", { class: "ppic pv-pic" + frame }, photo({ image: dawnPic(pr.clicking), name: pr.clicking || "Dawn" })),
+        h("span", { class: "ppic pv-pic" + frame }, photo({ image: dawnPic(pr.shows || pr.clicking), name: pr.shows || pr.clicking || "Dawn" })),
         h("h3", { class: "pv-name" }, raw(p.name), mine ? h("span", { class: "pv-you" }, "You") : ""),
         h("p", { class: "pv-meta" }, meta)),
       h("div", { class: "pv-big" }, ...big.map(([k, v]) => h("div", null, h("b", null, v), h("small", null, k)))),
@@ -2696,7 +2726,7 @@ function startDawnClicker() {
       if (!p) return h("div", { class: `step s${place} empty` });
       const vn = Math.floor(p.profile?.verse || 0);
       return h("button", { type: "button", class: `step s${place}`, onclick: () => showProfile(p, me.name && p.name.toLowerCase() === me.name.toLowerCase()) },
-        h("span", { class: "spic" }, photo({ image: dawnPic(p.profile?.clicking), name: p.profile?.clicking || "Dawn" })),
+        h("span", { class: "spic" }, photo({ image: dawnPic(p.profile?.shows || p.profile?.clicking), name: p.profile?.shows || p.profile?.clicking || "Dawn" })),
         h("b", { class: "sname" }, raw(p.name)), h("small", null, `${vn ? `Verse ${vn} · ` : ""}Lvl ${Number(p.level).toLocaleString("en-US")}`),
         h("span", { class: "sblock" }, h("b", null, `#${place}`), h("small", null, `${fmt(p.dawns)} ${G.currency}`)));
     };
@@ -2747,7 +2777,7 @@ function startDawnClicker() {
     me: () => ({ name: me.name, token: me.token }),
     settings: () => openSettings(),   // the only place a name is picked or changed
     dawnPic: name => dawnPic(name),   // a Dawn's picture, by her name (for players' pictures in the chat)
-    myDawn: () => myProfile().clicking,
+    myDawn: () => myProfile().shows || myProfile().clicking,
     async join(name) {
       const d = await sendScore(name, true);
       if (d.ok) { me.name = d.name; saveMe(); drawBoardBtn(); }

@@ -127,7 +127,8 @@ const Core = (() => {
     n.verse.pending = n.verse.beaten && isStage(rename(vd.pending)) && !n.verse.boosted.includes(rename(vd.pending)) ? rename(vd.pending) : "";
     // MY DAWNS: each Dawn's level and XP, and the one that's equipped ("" = follow Dawn's stage)
     const md = d.mine && typeof d.mine === "object" ? d.mine : {};
-    n.mine = { lv: {}, xp: {}, on: MD.dawns.some(x => x.id === md.on) ? md.on : "", reset: MD.reset || 0 };
+    n.mine = { lv: {}, xp: {}, on: MD.dawns.some(x => x.id === md.on) ? md.on : "", look: MD.dawns.some(x => x.gift && x.id === md.look) ? md.look : "", reset: MD.reset || 0 };
+    if (MD.dawns.some(x => x.gift && x.id === n.mine.on)) { n.mine.look = n.mine.on; n.mine.on = ""; }   // (older saves clicked as a gift Dawn: she's displayed now)
     const fresh = num(md.reset) !== (MD.reset || 0);   // Dawn levels were reset in an update: everyone starts back at 0
     for (const x of MD.dawns) { n.mine.lv[x.id] = fresh ? 0 : Math.floor(num((md.lv || {})[x.id])); n.mine.xp[x.id] = fresh ? 0 : num((md.xp || {})[x.id]); }
     n.econ = num(d.econ);
@@ -271,10 +272,15 @@ const Core = (() => {
   // the Dawn you click: the one you equipped, or Dawn's stage
   const v2Dawn = i => ({ id: "v2-" + i, name: V2.stages[i].name, image: V2.stages[i].image || V2.placeholder, v2: true });
   const stageDawn = () => v2() ? v2Dawn(s.v2.stage) : MD.dawns.find(x => x.stage === s.verse.stage);
-  const shownDawn = () => { const x = MD.dawns.find(y => y.id === s.mine.on); return x && mineHas(x) ? x : stageDawn(); };
+  const shownDawn = () => { const x = MD.dawns.find(y => y.id === s.mine.on); return x && mineHas(x) && !x.gift ? x : stageDawn(); };   // the Dawn you're clicking as
+  // GIFT DAWNS are only for show: one can be displayed as your Dawn (on the clicker, your profile and at the table) while you click as another
+  const displayDawn = () => { const x = MD.dawns.find(y => y.id === s.mine.look); return x && x.gift && mineHas(x) ? x : shownDawn(); };
+  function displayGift(id) { if (!id) { s.mine.look = ""; return true; } const x = MD.dawns.find(y => y.id === id); if (!x || !x.gift || !mineHas(x)) return false; s.mine.look = id; return true; }
   function equipDawn(id) {
     if (v2() && /^v2-/.test(id)) { s.mine.on = ""; return true; }   // back to the stage's Dawn
-    const x = MD.dawns.find(y => y.id === id); if (!verse() || !x || !mineHas(x)) return false; s.mine.on = !v2() && x.stage === s.verse.stage && !s.mine.on ? "" : id; return true;
+    const x = MD.dawns.find(y => y.id === id); if (!verse() || !x || !mineHas(x)) return false;
+    if (x.gift) return displayGift(id);   // (a gift Dawn is displayed, not clicked as)
+    s.mine.on = !v2() && x.stage === s.verse.stage && !s.mine.on ? "" : id; return true;
   }
   const mineOf = name => MD.dawns.find(x => x.name === name);
   // a gift Dawn from the developer: true if it's new
@@ -1271,7 +1277,7 @@ const Core = (() => {
   function load(d) { s = C.s = clean(d); repair(d); calc(); badgeCheck(true); }
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { crafting, collectorsAll, miners, minerShare, setMiners, digging, diggers, searchers, hasItem, ownedItems, bestOf, worn, wornAll, wearGear, craftSecs, tables, tableOf, helpOf, tableSpeed, setHelper, tableCost, canBuyTable, buyTable, orePrice, sellOre, beingCrafted, rareFind, oresNow, hogsStage, eggHolds, resistance, eggSlow, eggRate, eggLeft, energyDrainFor, setResist, resOf, pourCD, ballFind, canHunt, huntOdds, sendHunt, endHunt, makeWish, canFightEgg, eggOver, eggComes, startVerse2, findTimes, digTimes, gearAll, gearClick, hitsFor, digSecs, dig, canCraft, craft, apple, dragonStats, dragonAt, dragonWait, canFightDragon, eatApple, dragonOver, costFor, affordable, buyMany, v2At, v2, held, charged, v2Dawn, verseGoals, verseOpen, verseReady, verseGives, verseUp, chargeCost, siloCap, makeEnergy, chargeSlots, chargingNow, chargeState, canCharge, charge, stationMax, stationOf, chargeK, chargeLv, fillStation, emptyStation, unstation, pour, canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
+  return Object.assign(C, { displayDawn, displayGift, crafting, collectorsAll, miners, minerShare, setMiners, digging, diggers, searchers, hasItem, ownedItems, bestOf, worn, wornAll, wearGear, craftSecs, tables, tableOf, helpOf, tableSpeed, setHelper, tableCost, canBuyTable, buyTable, orePrice, sellOre, beingCrafted, rareFind, oresNow, hogsStage, eggHolds, resistance, eggSlow, eggRate, eggLeft, energyDrainFor, setResist, resOf, pourCD, ballFind, canHunt, huntOdds, sendHunt, endHunt, makeWish, canFightEgg, eggOver, eggComes, startVerse2, findTimes, digTimes, gearAll, gearClick, hitsFor, digSecs, dig, canCraft, craft, apple, dragonStats, dragonAt, dragonWait, canFightDragon, eatApple, dragonOver, costFor, affordable, buyMany, v2At, v2, held, charged, v2Dawn, verseGoals, verseOpen, verseReady, verseGives, verseUp, chargeCost, siloCap, makeEnergy, chargeSlots, chargingNow, chargeState, canCharge, charge, stationMax, stationOf, chargeK, chargeLv, fillStation, emptyStation, unstation, pour, canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
     cdRate, mineRate, luckyOften, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, stagePart, canStageUp, shaftLevel, shaftCap, shaftLuck, shaftUpCost, canShaftUp, shaftUp, shaftNeed, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;
