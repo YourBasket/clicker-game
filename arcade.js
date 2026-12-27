@@ -41,7 +41,7 @@ const Arcade = (() => {
   const unit = () => Math.max(1e5, Math.round(C.productRate()));
   // in the games, each speck is worth a fifth of a second of it (at least 20K), and less again in some games
   const GAME_SHARE = { dawnman: 1, invaders: 1, dawnout: 1, dawntris: 1, snake: .3 };
-  const playUnit = id => Math.max(2e4, Math.round(C.productRate() * .2)) * (GAME_SHARE[id] ?? 1);
+  const playUnit = id => Math.max(2.5e4, Math.round(C.productRate() * .25)) * (GAME_SHARE[id] ?? 1);   // (a bit more since The Dawnhogs Update: was .2)
   function give(r) {
     const a = A();
     if (r.tokens) a.tokens = Math.min(9999, a.tokens + r.tokens);

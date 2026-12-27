@@ -13,15 +13,15 @@ const Pix = (() => {
   const rng = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   const canvas = () => { const c = document.createElement("canvas"); c.width = c.height = S; return c; };
   const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`; };
-  const TIER = { iron: "#d8d8d8", gold: "#ffd84a", diamond: "#4fe8ee", wood: "#a0743a" };
-  const ORE = { iron: ["#d8af93", "#b98d6e", "#f0d0b8"], gold: ["#fce16a", "#d8a020", "#fff3b0"], diamond: ["#5ff0ff", "#1fb8c8", "#c8ffff"] };
+  const TIER = { iron: "#d8d8d8", gold: "#ffd84a", diamond: "#4fe8ee", wood: "#a0743a", dawnium: "#4aa8ff" };
+  const ORE = { iron: ["#d8af93", "#b98d6e", "#f0d0b8"], gold: ["#fce16a", "#d8a020", "#fff3b0"], diamond: ["#5ff0ff", "#1fb8c8", "#c8ffff"], dawnium: ["#e05aff", "#9a2ac8", "#f6c8ff"] };
 
   function stone(x, seed) {
     const r = rng(seed);
     for (let i = 0; i < S; i++) for (let j = 0; j < S; j++) { const v = 112 + Math.floor(r() * 4) * 9 - (r() < .12 ? 26 : 0); x.fillStyle = `rgb(${v},${v},${v + 2})`; x.fillRect(i, j, 1, 1); }
   }
   // the three ores (Dawern, Glawn and Dawmond) have their own pictures of Dawn, in images/v2/ores/
-  const ORE_PICS = { iron: 1, gold: 1, diamond: 1 };
+  const ORE_PICS = { iron: 1, gold: 1, diamond: 1, dawnium: 1 };
   function block(kind) {
     if (ORE_PICS[kind]) return `images/v2/ores/${kind}-block.png`;
     const key = "b:" + kind;
@@ -86,6 +86,9 @@ const Pix = (() => {
       "...olmo..olmo...", "..ollmo..ollmo..", ".olmmmo..olmmmo.", ".olmmdo..olmmdo.", ".oooooo..oooooo.", "................", "................", "................"],
     apple: ["................", "........b.......", ".......bg.......", "......bggg......", "...oooobooooo...", "..ollmmmmmmmdo..", ".olllmmmmmmmmdo.", ".ollmmmmmmmmmdo.",
       ".olmmmmmmmmmmdo.", ".ommmmmmmmmmddo.", ".ommmmmmmmmddo..", "..ommmmmmmmddo..", "...oommmmmddo...", ".....oooooo.....", "................", "................"],
+    // a vial of Compound D (the blue serum)
+    cd: ["................", "......oooo......", "......oBBo......", ".....oooooo.....", "......olmo......", "......olmo......", ".....olmmdo.....", "....olmmmmdo....",
+      "...olmmmmmmdo...", "...olmmmmmmdo...", "...olmmmmmmdo...", "...olmmmmmmdo...", "....olmmmmdo....", ".....oooooo.....", "................", "................"],
     table: null,
   };
   function item(kind, tier = "iron") {

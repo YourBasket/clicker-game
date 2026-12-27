@@ -221,6 +221,41 @@ GAME.songs = {
     drums: ["kkskkhsk", "kkskksss", "kkskkhsk", "kskskkss"],
   },
 
+  // The Dawnhogs (Verse 2, stage 2): bright, bouncy and fast, like running through green hills
+  "Dawn Hill Zone": {
+    tempo: 152, lead: "square", bass: "triangle",
+    notes: [
+      "G5 . E5 G5 . C6 . B5", "A5 - G5 . E5 . D5 .", "E5 . C5 E5 . G5 . A5", "G5 - - - . . . .",
+      "F5 . A5 C6 . A5 . G5", "E5 . G5 E5 . C5 . D5", "E5 F5 G5 A5 . G5 . E5", "D5 - - - . . G4 .",
+      "G5 . E5 G5 . C6 . D6", "E6 - D6 . C6 . A5 .", "B5 . G5 B5 . D6 . C6", "B5 - A5 - G5 - . .",
+      "A5 . C6 A5 . F5 . A5", "G5 . E5 G5 . C5 . E5", "D5 E5 F5 G5 A5 B5 C6 D6", "C6 - - - . . . .",
+    ],
+    bassNotes: [
+      "C3 . C4 . C3 . C4 .", "F2 . F3 . F2 . F3 .", "A2 . A3 . A2 . A3 .", "G2 . G3 . G2 . G3 .",
+      "F2 . F3 . F2 . F3 .", "C3 . C4 . C3 . C4 .", "A2 . A3 . F2 . F3 .", "G2 . G3 . G2 . B2 .",
+      "C3 . C4 . C3 . C4 .", "A2 . A3 . A2 . A3 .", "G2 . G3 . G2 . G3 .", "E2 . E3 . E2 . E3 .",
+      "F2 . F3 . F2 . F3 .", "C3 . C4 . C3 . C4 .", "G2 . G3 . G2 . G3 .", "C3 . G2 . C3 . . .",
+    ],
+    drums: ["k.hsk.hs", "k.hskkhs"],
+  },
+  // Dr. Egg Dawn: a big, villainous march
+  "Dr. Egg Dawn": {
+    tempo: 164, lead: "sawtooth", bass: "square",
+    notes: [
+      "C5 . C5 Eb5 . C5 G5 .", "F5 . Eb5 . D5 . Eb5 .", "C5 . C5 Eb5 . G5 Ab5 .", "G5 - - - F5 - Eb5 -",
+      "Ab5 . Ab5 G5 . F5 Eb5 .", "D5 . Eb5 F5 . G5 . .", "C5 Eb5 G5 C6 B5 G5 F5 D5", "C5 - - - G4 . B4 .",
+      "Eb5 . Eb5 F5 . Eb5 D5 .", "C5 . D5 Eb5 F5 . D5 .", "G5 . G5 Ab5 . G5 F5 .", "Eb5 - - - D5 - - .",
+      "Ab5 G5 F5 Eb5 D5 Eb5 F5 G5", "Ab5 . G5 . F5 . Eb5 .", "D5 Eb5 F5 G5 Ab5 G5 F5 D5", "C5 - - - . . . .",
+    ],
+    bassNotes: [
+      "C2 C3 C2 C3 C2 C3 C2 C3", "Ab1 Ab2 Ab1 Ab2 Ab1 Ab2 Ab1 Ab2", "C2 C3 C2 C3 C2 C3 C2 C3", "G1 G2 G1 G2 G1 G2 B1 B2",
+      "Ab1 Ab2 Ab1 Ab2 F1 F2 F1 F2", "G1 G2 G1 G2 G1 G2 G1 G2", "C2 C3 C2 C3 Ab1 Ab2 G1 G2", "C2 C3 C2 C3 G1 G2 B1 B2",
+      "Eb2 Eb3 Eb2 Eb3 Eb2 Eb3 Eb2 Eb3", "Ab1 Ab2 Ab1 Ab2 Bb1 Bb2 Bb1 Bb2", "Eb2 Eb3 Eb2 Eb3 C2 C3 C2 C3", "G1 G2 G1 G2 G1 G2 G1 G2",
+      "Ab1 Ab2 Ab1 Ab2 Ab1 Ab2 Ab1 Ab2", "F1 F2 F1 F2 F1 F2 F1 F2", "G1 G2 G1 G2 G1 G2 G1 G2", "C2 C3 C2 C3 C2 . . .",
+    ],
+    drums: ["k.skk.s.", "k.skk.sh"],
+  },
+
   "Temu Dawn": {
     tempo: 168, lead: "square", bass: "sawtooth",
     notes: [

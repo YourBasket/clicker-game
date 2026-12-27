@@ -307,6 +307,7 @@ const Music = (() => {
     // the table props in AR: a can opening, a sip, and breathing out cigar smoke
     pssh(c, d, t) { sweep(c, d, t, 2400, 900, .03, .2, "square"); hiss(c, d, t + .01, .45, .45, 9000, 3500, "highpass"); hiss(c, d, t + .05, .5, .12, 5000, 1200, "bandpass"); return .6; },
     sip(c, d, t) { sweep(c, d, t, 230, 95, .13, .22, "sine"); hiss(c, d, t, .12, .06, 1200, 400, "lowpass"); return .2; },
+    bonk(c, d, t) { sweep(c, d, t, 520, 150, .14, .45, "sine"); sweep(c, d, t, 260, 90, .18, .3, "triangle"); hiss(c, d, t, .05, .2, 2500, 600, "lowpass"); return .25; },
     puff(c, d, t) { hiss(c, d, t, 1.3, .22, 1100, 260, "bandpass"); hiss(c, d, t + .1, 1, .08, 4000, 1500, "highpass"); return 1.4; },
     zap(c, d, t) { sweep(c, d, t, 1400, 500, .09, .12, "square"); hiss(c, d, t, .08, .2, 6000, 2000, "highpass"); return .2; },
     hurt(c, d, t) { sweep(c, d, t, 180, 60, .35, .5, "sawtooth"); hiss(c, d, t, .3, .5, 2000, 200); return .5; },

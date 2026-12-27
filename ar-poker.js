@@ -60,8 +60,8 @@ export async function supported() {
 // HANDS: the hand model everyone sees, in every style from the Store and the David Store, plus accessories.
 // HandKit(THREE) is also used to draw the Store's pictures of each one.
 // ============================================================================
-export const HAND_MODELS = ["hand-none", "hand-glove", "hand-gold", "hand-bone", "hand-robot", "hand-ghost", "hand-dawmond", "hand-galaxy", "hand-gauntlet"];
-export const HAND_ACCS = ["handacc-none", "handacc-nails", "handacc-ring", "handacc-bracelet", "handacc-watch", "handacc-dawmondring", "handacc-aura", "handacc-stones", "handacc-trail"];
+export const HAND_MODELS = ["hand-none", "hand-glove", "hand-gold", "hand-bone", "hand-robot", "hand-ghost", "hand-dawmond", "hand-galaxy", "hand-gauntlet", "hand-dawnhog", "hand-super"];
+export const HAND_ACCS = ["handacc-none", "handacc-nails", "handacc-ring", "handacc-bracelet", "handacc-watch", "handacc-dawmondring", "handacc-aura", "handacc-stones", "handacc-trail", "handacc-emerald", "handacc-emeralds"];
 export function HandKit(THREE) {
   const V3 = () => new THREE.Vector3(), Q4 = () => new THREE.Quaternion();
   const UP = new THREE.Vector3(0, 1, 0);
@@ -161,6 +161,8 @@ export function HandKit(THREE) {
       case "hand-ghost": { const m = std({ color: 0x9cf0ff, emissive: 0x49d3ff, emissiveIntensity: .9, transparent: true, opacity: .45, roughness: .2 }); return { body: m, joint: m, nails: null, pulse: m }; }
       case "hand-dawmond": { const m = std({ color: 0x7ff3ff, roughness: .05, metalness: .2, emissive: 0x0b6f80, emissiveIntensity: .35, flatShading: true, transparent: true, opacity: .88, envMapIntensity: 2 }); return { body: m, joint: m, nails: null, facets: true }; }
       case "hand-galaxy": { const t = stars(); const m = std({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .75, roughness: .4 }); return { body: m, joint: m, nails: std({ color: 0xff7be0, emissive: 0xff7be0, emissiveIntensity: 1.4 }), scroll: t }; }
+      case "hand-dawnhog": return { body: std({ color: 0xf6f6f8, roughness: .85 }), joint: std({ color: 0xf6f6f8, roughness: .85 }), nails: null, cuff: std({ color: 0xe23a3a, roughness: .5, metalness: .1 }) };
+      case "hand-super": { const m = std({ color: 0xffd84a, emissive: 0xffb52e, emissiveIntensity: .55, roughness: .3, metalness: .4, envMapIntensity: 1.3 }); return { body: m, joint: m, nails: null, pulse: m, cuff: std({ color: 0xffffff, emissive: 0xfff2b0, emissiveIntensity: .8, roughness: .3 }) }; }
       case "hand-gauntlet": return { body: std({ color: 0xe0a82e, roughness: .28, metalness: 1, envMapIntensity: 1.3 }), joint: std({ color: 0x7a1414, roughness: .35, metalness: .7 }), nails: std({ color: 0xffd56a, roughness: .2, metalness: 1 }), knuckleStones: true, cuff: std({ color: 0xb8861f, roughness: .3, metalness: 1 }) };
       default: { const sk = new THREE.MeshPhysicalMaterial({ color: skin, roughness: .52, envMap: env(renderer), envMapIntensity: .55, sheen: .5, sheenColor: new THREE.Color(0xffb59a), sheenRoughness: .55, emissive: 0x3a1208, emissiveIntensity: .18 });
         return { body: sk, joint: sk, nails: std({ color: 0xf3c4ba, roughness: .3, envMapIntensity: .5, emissive: 0x2a0e08, emissiveIntensity: .2 }) }; }
@@ -200,12 +202,13 @@ export function HandKit(THREE) {
     const A = {};
     const gold = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: .2, metalness: 1, envMap: env(renderer), envMapIntensity: 1.4, side: THREE.DoubleSide });
     const bandGeo = new THREE.CylinderGeometry(1, 1, 0.55, 28, 1, true);   // a ring: a short band round the finger
-    if (acc === "handacc-ring" || acc === "handacc-dawmondring") { A.ring = new THREE.Mesh(bandGeo, gold); g.add(A.ring); }
+    if (acc === "handacc-ring" || acc === "handacc-dawmondring" || acc === "handacc-emerald") { A.ring = new THREE.Mesh(bandGeo, gold); g.add(A.ring); }
+    if (acc === "handacc-emerald") { A.gem = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x3dff7a, emissive: 0x18c050, emissiveIntensity: 1.1, roughness: .05, flatShading: true, envMap: env(renderer) })); g.add(A.gem); }
     if (acc === "handacc-dawmondring") { A.gem = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x9cf8ff, emissive: 0x49d3ff, emissiveIntensity: 1.1, roughness: .05, flatShading: true, envMap: env(renderer) })); g.add(A.gem); }
-    if (acc === "handacc-stones") {
+    if (acc === "handacc-stones" || acc === "handacc-emeralds") {
       A.rings = new THREE.InstancedMesh(bandGeo, gold, 5); A.rings.frustumCulled = false; g.add(A.rings);
       A.gems = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .05, flatShading: true, emissive: 0xffffff, emissiveIntensity: .6 }), 5);
-      STONES.forEach((c, i) => A.gems.setColorAt(i, new THREE.Color(c))); A.gems.frustumCulled = false; g.add(A.gems);
+      (acc === "handacc-emeralds" ? ["#3dff7a", "#4fd8ff", "#ff4f6a", "#c45cff", "#ffe14d"] : STONES).forEach((c, i) => A.gems.setColorAt(i, new THREE.Color(c))); A.gems.frustumCulled = false; g.add(A.gems);
     }
     if (acc === "handacc-watch") {
       A.band = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 30), new THREE.MeshStandardMaterial({ color: 0x3a2d63, roughness: .6 })); g.add(A.band);
@@ -531,7 +534,7 @@ export async function start(ctx) {
   { const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.07, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: .7, side: THREE.DoubleSide })); skirt.scale.set(A + .02, 1, B + .02); skirt.position.y = -0.04; base.add(skirt);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, FLOOR_H - 0.1, 24), new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: .6 })); ped.position.y = -(FLOOR_H) / 2 - 0.03; ped.castShadow = true; base.add(ped);
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.04, 40), new THREE.MeshStandardMaterial({ color: 0x120a08, roughness: .6 })); foot.scale.z = 0.6; foot.position.y = -FLOOR_H + 0.02; base.add(foot); }
-  const deckSpot = BJ ? new THREE.Vector3(0.24, 0, -0.33) : new THREE.Vector3(-0.34, 0, -0.02);   // (at Dawn Jack, by the dealer)
+  const deckSpot = BJ ? new THREE.Vector3(0.2, 0, -0.33) : new THREE.Vector3(0.62, 0, -0.07);   // (by David, the dealer)
   const deck = new THREE.Mesh(new THREE.BoxGeometry(CARD_W, 0.018, CARD_H), null); deck.position.copy(deckSpot).setY(0.009); deck.rotation.y = 0.3; deck.castShadow = true; table.add(deck);
   const potLabel = label("", { size: 0.034 }); potLabel.position.set(0, 0.1, -0.08); table.add(potLabel);
   const dealerBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.008, 32), [new THREE.MeshStandardMaterial({ color: 0xeeeeee }), new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 128, 128); g.fillStyle = "#111"; g.font = `900 52px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("D", 64, 66); }) }), new THREE.MeshStandardMaterial({ color: 0xeeeeee })]);
@@ -628,6 +631,7 @@ export async function start(ctx) {
   function boardPose(k) { return { p: new THREE.Vector3(-0.152 + k * 0.076, CARD_T / 2, 0), q: FLAT_UP.clone() }; }
   // a card moving somewhere: an arc, a spin, and a little flip
   function flyCard(card, to, { dur = 0.55, delay = 0, arc = 0.12, spin = 0 } = {}) {
+    card.userData.phys = null;
     card.userData.fly = { fromP: card.position.clone(), fromQ: card.quaternion.clone(), toP: to.p.clone(), toQ: to.q.clone(), t0: now() + delay, dur, arc, spin };
   }
   function stepFly(card, t) {
@@ -796,7 +800,7 @@ export async function start(ctx) {
       });
       head(g, "Good to Know", y + 26);
       y += 70;
-      for (const d of ["Each turn is 45 seconds. A ring of light by your bet line counts down.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust.", "Pick up your cigar or your Dawn Brew and bring it to your mouth. Let go of the cigar in your mouth or between two fingers and it stays.", "Can't see your hands? Turn Hand Hiding off in the wrist menu."]) {
+      for (const d of ["Each turn is 45 seconds. A ring of light by your bet line counts down.", "Your chips are David Dust. Leave the table and what's left goes back to your David Dust.", "Pick up your cigar or your Dawn Brew and bring it to your mouth. Let go of the cigar in your mouth or between two fingers and it stays.", "Throw the brown balls in your bowl at other players.", "Can't see your hands? Turn Hand Hiding off in the wrist menu."]) {
         g.fillStyle = GOLD; g.beginPath(); g.arc(58, y - 8, 6, 0, Math.PI * 2); g.fill();
         y = wrap(g, d, 78, y, w - 124, 24, 1.35, SOFT) + 14;
       }
@@ -881,8 +885,238 @@ export async function start(ctx) {
     u.leftHinge.rotation.z = -(1 - o) * Math.PI * 0.995; u.leftHinge.position.y = (1 - o) * 0.0019;
   }
   const myPamphlet = makePamphlet(); myPamphlet.visible = false; table.add(myPamphlet);
+  // the hand rankings on a single stiff card at every poker seat (not at Dawn Jack): pick it up to read it
+  SPOT.rank = new THREE.Vector3(0.33, 0, -0.14);
+  const RANK_W = 0.1, RANK_H = RANK_W * PAN_H / PAN_W;
+  function makeRankSheet() {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(RANK_W, 0.0014, RANK_H), [edgeMat, edgeMat, new THREE.MeshStandardMaterial({ map: PAGES.hands, roughness: .75 }), new THREE.MeshStandardMaterial({ map: PAGES.blank, roughness: .75 }), edgeMat, edgeMat]);
+    m.castShadow = true; m.receiveShadow = true; table.add(m); return m;
+  }
+  const rankHome = i => ({ p: seatSpot(i, "rank").setY(0.0008), q: yawQ(seatFrames[i].rotation.y - 0.2) });
+  const mySheet = makeRankSheet(); mySheet.visible = false;
+  const otherSheets = Array.from({ length: SEATS }, (_, i) => { const m = makeRankSheet(), h = rankHome(i); m.position.copy(h.p); m.quaternion.copy(h.q); m.visible = false; return m; });
   const otherPamphlets = [];
   for (let i = 0; i < SEATS; i++) { const p = makePamphlet(); p.scale.setScalar(1); const s = seatSpot(i, "pamphlet"); p.position.copy(s).setY(0.002); p.quaternion.copy(yawQ(seatFrames[i].rotation.y + 0.25)); table.add(p); otherPamphlets.push(p); }
+
+  // ============================================================================
+  // DAVID, THE DEALER: stands behind the table (at Dawn Jack in the dealer's place; at poker at the end of the table,
+  // with the deck), deals the cards with his right hand, and looks at whoever's turn it is
+  // ============================================================================
+  const david = (() => {
+    const g = new THREE.Group(); table.add(g);
+    if (BJ) { const f = seatFrames[DEALER]; g.position.copy(new THREE.Vector3(0, 0, 0.14).applyMatrix4(f.matrix)); g.rotation.y = f.rotation.y + Math.PI; }
+    else { g.position.set(A + 0.14, 0, 0); g.rotation.y = -Math.PI / 2; }
+    const mat = (c, r = .7, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...extra });
+    const fabric = (base, n = 18) => canvasTex(256, 256, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h); for (let k = 0; k < 2600; k++) { const v = Math.random() * n - n / 2; c.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v) / 400})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 1); } });
+    const suitTexS = fabric("#1a1e2e"); suitTexS.wrapS = suitTexS.wrapT = THREE.RepeatWrapping; suitTexS.repeat.set(3, 3);
+    const suit = new THREE.MeshPhysicalMaterial({ map: suitTexS, roughness: .78, sheen: .5, sheenRoughness: .6, sheenColor: new THREE.Color(0x48507a) });
+    const pants = new THREE.MeshPhysicalMaterial({ color: 0x1d2131, roughness: .8, sheen: .4, sheenColor: new THREE.Color(0x3a4060) });
+    const skin = mat(0xc49c86, .55), shirt = mat(0x767b82, .6), shoe = mat(0x0b0b0f, .3, { metalness: .2 });
+    const add = (geo, m, x = 0, y = 0, z = 0, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+    // legs: tapered trousers with a crease of light, and polished shoes (feet on the floor; the felt is at 0)
+    for (const x of [-0.085, 0.085]) {
+      add(new THREE.CylinderGeometry(0.074, 0.056, 0.9, 20), pants, x, -FLOOR_H + 0.5, 0);
+      const sh = add(new THREE.CapsuleGeometry(0.04, 0.17, 6, 14), shoe, x, -FLOOR_H + 0.035, 0.05); sh.rotation.x = Math.PI / 2; sh.scale.set(1.05, 1, 0.75);
+    }
+    // the jacket: one smooth shape from the hem to the collar, wider at the chest and shoulders, oval across
+    const prof = [[0, 0.04], [0.162, 0.05], [0.168, 0.14], [0.156, 0.26], [0.168, 0.38], [0.186, 0.5], [0.196, 0.59], [0.19, 0.645], [0.158, 0.692], [0.1, 0.725], [0.062, 0.74], [0, 0.75]];
+    const vOf = y => { for (let k = 1; k < prof.length; k++) if (y <= prof[k][1]) return (k - 1 + (y - prof[k - 1][1]) / (prof[k][1] - prof[k - 1][1])) / (prof.length - 1); return 1; };
+    // painted on the jacket's front: the grey shirt in the V, the yellow striped tie with its clip, lapels, the pocket square, buttons
+    const frontTex = canvasTex(1024, 512, (c, w, h) => {
+      c.drawImage(suitTexS.userData.canvas, 0, 0, w, h); c.drawImage(suitTexS.userData.canvas, w / 2, 0, w / 2, h);
+      const X = u => u * w, Y = y => (1 - vOf(y)) * h, M = 0.0097;   // (about 0.0097 of the way round per centimetre, at the chest)
+      const cx = 0.5;
+      c.fillStyle = "#767b82"; c.beginPath(); c.moveTo(X(cx - 7.5 * M), Y(0.705)); c.lineTo(X(cx + 7.5 * M), Y(0.705)); c.lineTo(X(cx), Y(0.38)); c.closePath(); c.fill();
+      const tg = c.createLinearGradient(0, 0, 40, 40); c.fillStyle = "#e8c23a";
+      c.beginPath(); c.moveTo(X(cx - 1.5 * M), Y(0.70)); c.lineTo(X(cx + 1.5 * M), Y(0.70)); c.lineTo(X(cx + 2.7 * M), Y(0.45)); c.lineTo(X(cx), Y(0.41)); c.lineTo(X(cx - 2.7 * M), Y(0.45)); c.closePath(); c.fill();
+      c.save(); c.clip(); c.strokeStyle = "#b8901a"; c.lineWidth = 4; for (let y = Y(0.72); y < Y(0.38); y += 11) { c.beginPath(); c.moveTo(X(cx - 4 * M), y); c.lineTo(X(cx + 4 * M), y + 14); c.stroke(); } c.restore();
+      c.fillStyle = "#d8b24a"; c.fillRect(X(cx - 2.4 * M), Y(0.552), 4.8 * M * w, 4);   // tie clip
+      // lapels: a darker edge and a soft highlight along each side of the V
+      for (const sx of [-1, 1]) { c.strokeStyle = "rgba(0,0,0,.55)"; c.lineWidth = 5; c.beginPath(); c.moveTo(X(cx + sx * 7.5 * M), Y(0.705)); c.lineTo(X(cx), Y(0.38)); c.stroke();
+        c.strokeStyle = "rgba(140,150,190,.18)"; c.lineWidth = 9; c.beginPath(); c.moveTo(X(cx + sx * 10 * M), Y(0.7)); c.lineTo(X(cx + sx * 2.5 * M), Y(0.4)); c.stroke(); }
+      c.strokeStyle = "rgba(0,0,0,.45)"; c.lineWidth = 3; c.beginPath(); c.moveTo(X(cx), Y(0.38)); c.lineTo(X(cx + 1 * M), Y(0.05)); c.stroke();   // where the jacket closes
+      c.fillStyle = "#0a0a0e"; for (const y of [0.33, 0.24]) { c.beginPath(); c.arc(X(cx + 0.6 * M), Y(y), 5, 0, Math.PI * 2); c.fill(); }
+      c.fillStyle = "#e7c769"; c.beginPath(); c.moveTo(X(cx - 12 * M), Y(0.6)); c.lineTo(X(cx - 7 * M), Y(0.615)); c.lineTo(X(cx - 6.5 * M), Y(0.6)); c.lineTo(X(cx - 12 * M), Y(0.59)); c.closePath(); c.fill();   // pocket square
+      c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 2; c.strokeRect(X(cx - 13 * M), Y(0.6), 7 * M * w, 4);
+    });
+    const torsoGeo = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 48, Math.PI, Math.PI * 2);
+    const torso = add(torsoGeo, new THREE.MeshPhysicalMaterial({ map: frontTex, roughness: .78, sheen: .5, sheenRoughness: .6, sheenColor: new THREE.Color(0x48507a) }), 0, 0, 0);
+    torso.scale.set(1.08, 1, 0.64);
+    // the shirt collar round his neck, and his neck
+    const collarG = new THREE.Group(); collarG.position.set(0, 0.745, 0.004); collarG.rotation.y = Math.PI; g.add(collarG);   // (open at the front, where the tie is)
+    add(new THREE.TorusGeometry(0.052, 0.011, 8, 24, Math.PI * 1.2), shirt, 0, 0, 0, collarG).rotation.x = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.047, 0.053, 0.1, 18), skin, 0, 0.775, 0);
+    // his head: a skull and a jaw, his face from his picture wrapped round the front, short grey-brown hair, ears
+    const head = new THREE.Group(); head.position.set(0, 0.875, 0.005); g.add(head);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 24), skin); skull.scale.set(0.86, 1.08, 0.96); skull.castShadow = true; head.add(skull);
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.075, 24, 16), skin); jaw.position.set(0, -0.05, 0.012); jaw.scale.set(0.86, 0.72, 0.95); head.add(jaw);
+    const faceTexD = canvasTex(256, 352, (c, w, h) => { c.fillStyle = "#c49c86"; c.fillRect(0, 0, w, h); });
+    loadImg("images/david.png").then(img => {
+      if (!img) return; const u = faceTexD.userData, c = u.g, w = u.w, h = u.h; c.setTransform(u.canvas.width / w, 0, 0, u.canvas.height / h, 0, 0);
+      c.save(); c.beginPath(); c.ellipse(w / 2, h * .5, w * .5, h * .5, 0, 0, Math.PI * 2); c.clip();
+      c.drawImage(img, 150, 28, 128, 178, 0, 0, w, h); c.restore();
+      const fade = c.createRadialGradient(w / 2, h / 2, w * .34, w / 2, h / 2, w * .56); fade.addColorStop(0, "rgba(196,156,134,0)"); fade.addColorStop(1, "rgba(196,156,134,1)");
+      c.fillStyle = fade; c.fillRect(0, 0, w, h); faceTexD.needsUpdate = true;
+    });
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.1015, 32, 24, Math.PI / 2 - 1.05, 2.1, 0.32, 1.95), new THREE.MeshStandardMaterial({ map: faceTexD, roughness: .6, emissiveMap: faceTexD, emissive: 0x6a6a6a }));
+    face.scale.copy(skull.scale); head.add(face);
+    const hairTex = fabric("#6e6155", 60);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.104, 32, 18, Math.PI / 2 + 0.95, Math.PI * 2 - 1.9, 0, 1.95), new THREE.MeshStandardMaterial({ map: hairTex, roughness: .95 })); hair.scale.copy(skull.scale); head.add(hair);
+    for (const x of [-0.085, 0.085]) { const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), skin); ear.scale.set(0.45, 1, 0.75); ear.position.set(x, -0.005, -0.005); head.add(ear); }
+    const tag = label("David · Dealer", { size: 0.035 }); tag.position.set(0, 0.2, 0); head.add(tag);
+    // arms: tapered sleeves with a rounded elbow, a shirt cuff, and a hand with a palm, four fingers and a thumb
+    function makeHand(sx) {
+      const hg = new THREE.Group(); g.add(hg);   // (its own z: along the fingers; its -y: the palm)
+      const palm = add(new THREE.SphereGeometry(1, 16, 12), skin, 0, 0, 0.025, hg); palm.scale.set(0.037, 0.015, 0.046);
+      [-0.024, -0.008, 0.008, 0.023].forEach((x, k) => {
+        const len = [0.05, 0.058, 0.055, 0.045][k], f = new THREE.Group(); f.position.set(x * sx, -0.002, 0.066); f.rotation.x = 0.55; hg.add(f);
+        add(new THREE.CapsuleGeometry(0.0085, len, 4, 8), skin, 0, 0, len / 2, f).rotation.x = Math.PI / 2;
+      });
+      const th = new THREE.Group(); th.position.set(-0.033 * sx, -0.006, 0.02); th.rotation.set(0.4, -0.7 * sx, 0); hg.add(th);
+      add(new THREE.CapsuleGeometry(0.01, 0.04, 4, 8), skin, 0, 0, 0.025, th).rotation.x = Math.PI / 2;
+      return hg;
+    }
+    const arms = [-1, 1].map(sx => {
+      const sh = new THREE.Vector3(sx * 0.185, 0.655, -0.005);
+      const pad = add(new THREE.SphereGeometry(0.056, 16, 12), suit, sh.x, sh.y, sh.z); pad.scale.set(1.05, 0.85, 1);
+      const cyl = (r0, r1) => { const m = add(new THREE.CylinderGeometry(r1, r0, 1, 18), suit); return m; };
+      const upper = cyl(0.05, 0.042), fore = cyl(0.042, 0.035), elbow = add(new THREE.SphereGeometry(0.042, 14, 10), suit);
+      const cuff = add(new THREE.CylinderGeometry(0.033, 0.033, 0.022, 14), shirt);
+      const hand = makeHand(sx);
+      const rest = new THREE.Vector3(sx * 0.17, 0.075, 0.2);   // (hands resting on the edge of the table)
+      return { sx, sh, upper, fore, elbow, cuff, hand, rest, cur: rest.clone() };
+    });
+    const L1 = 0.32, L2 = 0.31, UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
+    function place(a, T) {
+      const S = a.sh, d = T.clone().sub(S), len = clamp(d.length(), 0.08, L1 + L2 - 0.005), dir = d.normalize();
+      const cosA = clamp((L1 * L1 + len * len - L2 * L2) / (2 * L1 * len), -1, 1), ang = Math.acos(cosA);
+      const pole = new THREE.Vector3(a.sx * 0.6, -0.5, -0.6), axis = new THREE.Vector3().crossVectors(dir, pole).normalize();   // (elbows out, down and back)
+      const E = S.clone().addScaledVector(dir.clone().applyAxisAngle(axis, ang), L1), H = S.clone().addScaledVector(dir, len);
+      const bone = (m, p0, p1) => { m.position.copy(p0).lerp(p1, 0.5); m.quaternion.setFromUnitVectors(UP, p1.clone().sub(p0).normalize()); m.scale.y = p0.distanceTo(p1); };
+      bone(a.upper, S, E); bone(a.fore, E, H); a.elbow.position.copy(E);
+      const fd = H.clone().sub(E).normalize();
+      a.cuff.position.copy(H).addScaledVector(fd, -0.012); a.cuff.quaternion.setFromUnitVectors(UP, fd);
+      // the hand: along the forearm, palm down, the fingers curling onto the table
+      const z = fd.clone().setY(fd.y * 0.4).normalize(), x = new THREE.Vector3().crossVectors(UP, z).normalize(), y = new THREE.Vector3().crossVectors(z, x);
+      a.hand.position.copy(H); a.hand.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    }
+    const reaches = [];   // the right hand goes out to where a card is going, and back to the deck
+    const toLocal = p => g.worldToLocal(table.localToWorld(p.clone()));
+    function reach(to, delay = 0) { reaches.push({ t0: now() + delay, to: to.clone() }); }
+    let lookYaw = 0, lookPitch = 0;
+    function step(t, dt, lookAt) {
+      g.updateMatrixWorld(true);
+      const deckL = toLocal(deckSpot.clone().setY(0.06));
+      // the right hand: at the deck, out toward the card being dealt, back again
+      let k = 0, goal = null;
+      for (let i = reaches.length - 1; i >= 0; i--) { const r = reaches[i], f = (t - r.t0) / 0.5; if (f > 1) { reaches.splice(i, 1); continue; } if (f >= 0 && !goal) { k = Math.sin(Math.PI * f); goal = r.to; } }
+      const R = arms[1], hold = deckL.clone().lerp(R.rest, 0.35);
+      const want = goal ? hold.clone().lerp(toLocal(goal.clone().setY(0.06)), 0.45 * k) : (reaches.length ? hold : R.rest);
+      R.cur.lerp(want, 1 - Math.exp(-dt * (goal ? 30 : 6)));
+      arms[0].cur.lerp(arms[0].rest.clone().add(new THREE.Vector3(0, Math.sin(t * 0.7) * 0.004, 0)), 1 - Math.exp(-dt * 6));
+      arms.forEach(a => place(a, a.cur));
+      // his head turns to whoever's turn it is (or the card being dealt), a little breathing and swaying
+      const target = goal || lookAt; let yaw = 0, pitch = -0.25;
+      if (target) { const l = toLocal(target.clone().setY(0.25)).sub(head.position); yaw = clamp(Math.atan2(l.x, l.z), -1.0, 1.0); pitch = clamp(Math.atan2(l.y, Math.hypot(l.x, l.z)), -0.6, 0.2); }
+      lookYaw += (yaw - lookYaw) * (1 - Math.exp(-dt * 4)); lookPitch += (pitch - lookPitch) * (1 - Math.exp(-dt * 4));
+      head.rotation.set(-lookPitch, lookYaw + Math.sin(t * 0.37) * 0.04, 0, "YXZ");
+      torso.scale.y = 1 + Math.sin(t * 1.6) * 0.008;
+    }
+    let bonkT = -9;
+    const step0 = step;
+    function stepAll(t, dt, lookAt) { step0(t, dt, lookAt); const f = t - bonkT; if (f < 0.6) head.rotation.x -= Math.sin(f / 0.6 * Math.PI) * 0.35 * (1 - f / 0.6); }
+    return { g, step: stepAll, reach, head, bonk: t => { bonkT = t; } };
+  })();
+
+  // ============================================================================
+  // BROWN BALLS: a bowl of three at every AR player's seat. Pick one up and throw it at someone
+  // ============================================================================
+  const BALL_R = 0.028, BALLS_PER = 3;
+  SPOT.balls = new THREE.Vector3(-0.34, 0, -0.085);
+  const ballTex = canvasTex(128, 64, (c, w, h) => {
+    c.fillStyle = "#7a4a26"; c.fillRect(0, 0, w, h);
+    for (let k = 0; k < 400; k++) { const v = (Math.random() * 40) | 0; c.fillStyle = `rgba(${60 + v},${32 + v / 2},${14},${.25 + Math.random() * .3})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); }
+  });
+  const ballGeo = new THREE.SphereGeometry(BALL_R, 20, 14), ballMat = new THREE.MeshStandardMaterial({ map: ballTex, roughness: .7 });
+  const bowlPts = []; for (let k = 0; k <= 8; k++) { const a = k / 8 * Math.PI / 2; bowlPts.push(new THREE.Vector2(0.03 + Math.sin(a) * 0.035, 0.035 - Math.cos(a) * 0.035 + 0.003)); }
+  const bowlGeo = new THREE.LatheGeometry(bowlPts, 28), bowlMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: .55, side: THREE.DoubleSide });
+  const bowlSpot = (i, k) => V().copy(SPOT.balls).add(k < 0 ? V() : new THREE.Vector3(Math.cos(k * 2.1) * 0.022, BALL_R + 0.004 + (k === 2 ? 0.012 : 0), Math.sin(k * 2.1) * 0.022)).applyMatrix4(seatFrames[i].matrix);
+  const bowls = Array.from({ length: SEATS }, (_, i) => {
+    const b = new THREE.Mesh(bowlGeo, bowlMat); b.position.copy(bowlSpot(i, -1)); b.castShadow = b.receiveShadow = true; table.add(b);
+    const deco = Array.from({ length: BALLS_PER }, (_, k) => { const m = new THREE.Mesh(ballGeo, ballMat); m.position.copy(bowlSpot(i, k)); m.castShadow = true; table.add(m); return m; });
+    return { b, deco };
+  });
+  // your own balls; and the balls other players throw (simulated here from where and how fast they let go)
+  const myBalls = Array.from({ length: BALLS_PER }, (_, k) => { const m = new THREE.Mesh(ballGeo, ballMat); m.castShadow = true; m.visible = false; table.add(m); return { m, k, state: "bowl", p: V(), v: V(), mine: true }; });
+  const flying = [];   // other players' thrown balls
+  const myThrows = []; let throwN = 0;
+  function throwBall(b, v) {
+    b.state = "fly"; b.v.copy(v); b.hits = new Set(); b.restT = 0; b.id = ++throwN;
+    myThrows.push({ id: b.id, p: b.p.clone(), v: v.clone(), t: now() });
+  }
+  function spawnRemoteBall(from, seat, p, v) {
+    const m = new THREE.Mesh(ballGeo, ballMat); m.castShadow = true; table.add(m);
+    flying.push({ m, p, v, state: "fly", from, seat, hits: new Set(), restT: 0, born: now() });
+  }
+  // what a ball can hit: other players' heads and bodies, David, and you
+  function targets() {
+    const out = [], inv = table.matrixWorld.clone().invert();
+    for (const [seat, a] of remotes) if (a.g.visible) { out.push({ key: "h" + seat, name: a.name, seat, p: a.headG.getWorldPosition(V()).applyMatrix4(inv), r: 0.12 }); out.push({ key: "b" + seat, name: a.name, seat, p: a.body.getWorldPosition(V()).applyMatrix4(inv), r: 0.19 }); }
+    out.push({ key: "david", name: "David", david: true, p: david.head.getWorldPosition(V()).applyMatrix4(inv), r: 0.13 });
+    if (!VIEW) out.push({ key: "me", me: true, p: toTable(camera.getWorldPosition(V())), r: 0.13 });
+    else if (me != null) out.push({ key: "me", me: true, p: new THREE.Vector3(0, 0.47, 0.3).applyMatrix4(seatFrames[me].matrix), r: 0.13 });   // (on a computer: your avatar in your seat)
+    return out;
+  }
+  function stepBall(b, dt, t, tg) {
+    if (b.state === "rest") return;
+    for (let sub = 0; sub < 4; sub++) {
+      const h = dt / 4, was = b.p.y;
+      b.v.y -= 9.8 * h; b.p.addScaledVector(b.v, h);
+      const overTable = (b.p.x / A) ** 2 + (b.p.z / B) ** 2 < 1;
+      const floor = overTable && was >= BALL_R - 0.01 ? BALL_R : -FLOOR_H + BALL_R;
+      if (b.p.y < floor) {
+        b.p.y = floor;
+        if (b.v.y < -0.4) { b.v.y *= -0.5; b.v.x *= 0.8; b.v.z *= 0.8; ctx.sfx("chip"); }
+        else { b.v.y = 0; const f = Math.exp(-h * 2.5); b.v.x *= f; b.v.z *= f; }   // (rolling, slowing down)
+      }
+      for (const o of tg) {
+        if (b.hits.has(o.key) || (b.mine && o.me) || (!b.mine && o.seat === b.seat)) continue;
+        const d = b.p.clone().sub(o.p); if (d.length() > o.r + BALL_R) continue;
+        // a hit: it bounces off them, with a bonk
+        const nrm = d.normalize(); b.v.addScaledVector(nrm, -1.4 * b.v.dot(nrm)).multiplyScalar(0.45); b.p.copy(o.p).addScaledVector(nrm, o.r + BALL_R + 0.002);
+        ["h", "b"].forEach(k => b.hits.add(k + (o.seat ?? ""))); b.hits.add(o.key);
+        ctx.sfx("bonk");
+        if (o.david) david.bonk(t);
+        if (o.me) { haptic(); (VIEW ? m => ctx.say?.(m) : m => say(m, 2.5, true))(`${b.from} hit you with a brown ball!`); }
+        else if (b.mine) say(`You hit ${o.name}!`, 2, true);
+      }
+    }
+    if (b.p.y <= BALL_R + 0.001 || b.p.y <= -FLOOR_H + BALL_R + 0.001) { if (Math.hypot(b.v.x, b.v.z) < 0.03) { b.state = "rest"; b.restT = t; } }
+    if (b.p.y < -5) { b.state = "rest"; b.restT = t - 10; }
+  }
+  function stepBalls(t, dt) {
+    const tg = targets(), seated = me != null && !VIEW && mode === "play";
+    myBalls.forEach(b => {
+      b.m.visible = seated;
+      if (!seated) { b.state = "bowl"; return; }
+      if (b.state === "bowl") b.p.copy(bowlSpot(me, b.k));
+      else if (b.state === "fly" || b.state === "rest") {
+        stepBall(b, dt, t, tg);
+        if (b.state === "rest" && t - b.restT > 4) b.state = "bowl";   // (a few seconds after it stops, it's back in your bowl)
+      }
+      b.m.position.copy(b.p);
+    });
+    for (let i = flying.length - 1; i >= 0; i--) {
+      const b = flying[i]; stepBall(b, dt, t, tg); b.m.position.copy(b.p);
+      if ((b.state === "rest" && t - b.restT > 4) || t - b.born > 15) { table.remove(b.m); flying.splice(i, 1); }
+    }
+    for (let i = myThrows.length - 1; i >= 0; i--) if (now() - myThrows[i].t > 2.5) myThrows.splice(i, 1);
+    // the bowls: at the seats of players in AR, with the balls that are still in them
+    bowls.forEach((w, i) => {
+      const s = view?.seats[i], on = !!(s && s.ar) && mode !== "place" && !(BJ && i === DEALER);
+      w.b.visible = on; w.deco.forEach((m, k) => { m.visible = on && i !== me; });
+    });
+  }
 
   // ============================================================================
   // TABLE PROPS: a cigar on an ashtray and a can of Dawn Brew at every seat. Pick them up and bring them to your mouth
@@ -969,34 +1203,57 @@ export async function start(ctx) {
     cigar.position.copy(homeCig.p); cigar.quaternion.copy(homeCig.q); can.position.copy(homeCan.p); can.quaternion.copy(homeCan.q);
     return { tray, cigar, can, homeCig, homeCan, anim: null, lastA: null, pf: 0, flyCan: 0 };
   });
-  // smoke: soft puffs that rise, swirl, spread out and fade
-  const SMOKE_N = 460, smoke = [];
-  for (let k = 0; k < SMOKE_N; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex(k), color: 0xe8e4ec, transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; sp.renderOrder = 2; table.add(sp); smoke.push({ sp, life: 0 }); }
+  // smoke: soft puffs that rise, swirl, spread out and fade. All of it is one mesh drawn in a single call: each puff is a
+  // camera-facing square whose place, size, turn, see-through-ness and picture come from per-puff numbers
+  const SMOKE_N = 320, smoke = [];
+  const smokeAtlas = canvasTex(256, 256, g => { for (let n = 0; n < 4; n++) g.drawImage(smokeTex(n).userData.canvas, (n % 2) * 128, (n >> 1) * 128, 128, 128); });
+  const smokeGeo = new THREE.InstancedBufferGeometry(); smokeGeo.copy(new THREE.PlaneGeometry(1, 1)); smokeGeo.instanceCount = 0;
+  const sOff = new THREE.InstancedBufferAttribute(new Float32Array(SMOKE_N * 3), 3), sLook = new THREE.InstancedBufferAttribute(new Float32Array(SMOKE_N * 4), 4);   // look: size, alpha, turn, picture + warm
+  sOff.setUsage(THREE.DynamicDrawUsage); sLook.setUsage(THREE.DynamicDrawUsage); smokeGeo.setAttribute("iOff", sOff); smokeGeo.setAttribute("iLook", sLook);
+  const smokeMesh = new THREE.Mesh(smokeGeo, new THREE.ShaderMaterial({
+    uniforms: { map: { value: smokeAtlas } }, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec3 iOff; attribute vec4 iLook; varying vec2 vUv; varying float vA; varying float vWarm;
+      void main() {
+        float c = cos(iLook.z), s = sin(iLook.z); vec2 corner = mat2(c, s, -s, c) * position.xy * iLook.x;
+        float pic = floor(iLook.w); vWarm = iLook.w - pic; vA = iLook.y;
+        vUv = (uv + vec2(mod(pic, 2.0), floor(pic / 2.0))) * 0.5;
+        vec4 mv = modelViewMatrix * vec4(iOff, 1.0); mv.xy += corner; gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying float vA; varying float vWarm;
+      void main() { float a = texture2D(map, vUv).a * vA; if (a < 0.003) discard; gl_FragColor = vec4(mix(vec3(0.80, 0.83, 0.88), vec3(0.87, 0.85, 0.88), vWarm), a); }`,
+  }));
+  smokeMesh.frustumCulled = false; smokeMesh.renderOrder = 2; table.add(smokeMesh);
+  for (let k = 0; k < SMOKE_N; k++) smoke.push({ on: false });
   let smokeNext = 0;
   // drag: how fast it loses the push it came out with; lift: how fast it rises once it's slowed down
   function puff(p, vel, { life = 6, s0 = 0.008, s1 = 0.12, a = 0.3, warm = false, drag = 1.6, lift = 0.025 } = {}) {
     const o = smoke[smokeNext]; smokeNext = (smokeNext + 1) % SMOKE_N;
     o.p = p.clone(); o.v = vel.clone(); o.age = 0; o.life = life * (0.75 + Math.random() * .5); o.s0 = s0; o.s1 = s1 * (0.75 + Math.random() * .5); o.a = a * (0.8 + Math.random() * .4);
     o.rot = Math.random() * 6; o.spin = (Math.random() - .5) * .35; o.seed = Math.random() * 100; o.drag = drag; o.lift = lift * (0.7 + Math.random() * .6);
-    o.sp.material.color.set(warm ? 0xdedae2 : 0xcdd3e0); o.sp.visible = true;
+    o.pic = (Math.random() * 4) | 0; o.warm = warm ? 0.9 : 0; o.on = true;
   }
   function stepSmoke(dt, t) {
+    let n = 0; const off = sOff.array, look = sLook.array;
     for (const o of smoke) {
-      if (!o.sp.visible) continue;
+      if (!o.on) continue;
       o.age += dt; const k = o.age / o.life;
-      if (k >= 1) { o.sp.visible = false; continue; }
+      if (k >= 1) { o.on = false; continue; }
       // it loses its push, then hangs and rises slowly, curling in slow eddies that get wider as it spreads
-      o.v.multiplyScalar(Math.exp(-dt * o.drag));
-      const sw = 0.012 + k * 0.03, p = o.p;
-      o.v.x += (Math.sin(p.y * 7 + t * 0.6 + o.seed) + Math.sin(p.z * 11 - t * 0.4)) * sw * dt;
-      o.v.z += (Math.cos(p.y * 6 - t * 0.5 + o.seed * 1.3) + Math.cos(p.x * 9 + t * 0.3)) * sw * dt;
-      o.v.y += (o.lift - o.v.y * 0.5) * dt;
-      p.addScaledVector(o.v, dt); o.sp.position.copy(p);
-      const size = o.s0 + (o.s1 - o.s0) * (1 - (1 - k) ** 2.2); o.sp.scale.setScalar(size);
+      const v = o.v, p = o.p, dr = Math.exp(-dt * o.drag); v.x *= dr; v.y *= dr; v.z *= dr;
+      const sw = (0.012 + k * 0.03) * dt;
+      v.x += (Math.sin(p.y * 7 + t * 0.6 + o.seed) + Math.sin(p.z * 11 - t * 0.4)) * sw;
+      v.z += (Math.cos(p.y * 6 - t * 0.5 + o.seed * 1.3) + Math.cos(p.x * 9 + t * 0.3)) * sw;
+      v.y += (o.lift - v.y * 0.5) * dt;
+      p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
+      const size = o.s0 + (o.s1 - o.s0) * (1 - (1 - k) ** 2.2);
       // it thins out as it spreads, so it fades slowly and lingers
-      o.sp.material.opacity = o.a * Math.min(1, o.age * 4) * (1 - k) ** 1.2 * Math.min(1, (o.s0 * 3 / size) ** 0.45 + 0.25);
-      o.sp.material.rotation = o.rot + o.spin * o.age;
+      const alpha = o.a * Math.min(1, o.age * 4) * (1 - k) ** 1.2 * Math.min(1, (o.s0 * 3 / size) ** 0.45 + 0.25);
+      off[n * 3] = p.x; off[n * 3 + 1] = p.y; off[n * 3 + 2] = p.z;
+      look[n * 4] = size; look[n * 4 + 1] = alpha; look[n * 4 + 2] = o.rot + o.spin * o.age; look[n * 4 + 3] = o.pic + o.warm;
+      n++;
     }
+    smokeGeo.instanceCount = n; smokeMesh.visible = n > 0;
+    if (n) { sOff.needsUpdate = true; sLook.needsUpdate = true; }
   }
   const tipOf = cig => cig.localToWorld(new THREE.Vector3(0, 0, CIG_L * .5 + 0.003)).applyMatrix4(table.matrixWorld.clone().invert());
   // the lit end smokes a little all the time, and more when someone draws on it
@@ -1006,20 +1263,21 @@ export async function start(ctx) {
     const flick = 0.85 + Math.sin(now() * 13 + cig.id) * .08 + Math.sin(now() * 31 + cig.id) * .05;
     u.emberMat.emissiveIntensity = (0.5 + u.heat * 3.2) * flick; u.glow.material.opacity = (0.22 + u.heat * .6) * flick; u.glow.scale.setScalar(0.024 + u.heat * 0.03);
     if (!cig.visible) return;
-    u.acc = (u.acc || 0) + dt * (7 + u.heat * 16);
-    while (u.acc > 1) { u.acc -= 1; puff(tipOf(cig), new THREE.Vector3((Math.random() - .5) * .012, 0.06 + Math.random() * .03, (Math.random() - .5) * .012), { life: 7, s0: 0.005, s1: 0.11 + u.heat * 0.05, a: 0.26 + u.heat * .12, drag: 0.4, lift: 0.05 }); }
+    u.acc = (u.acc || 0) + dt * (4.5 + u.heat * 11);
+    while (u.acc > 1) { u.acc -= 1; puff(tipOf(cig), new THREE.Vector3((Math.random() - .5) * .012, 0.06 + Math.random() * .03, (Math.random() - .5) * .012), { life: 6, s0: 0.006, s1: 0.13 + u.heat * 0.05, a: 0.3 + u.heat * .12, drag: 0.4, lift: 0.05 }); }
   }
   // breathing out after a drag: a cloud from the mouth, pushed forward, then rising
   const exhales = [];
   function exhale(mouth, dir, strength) { exhales.push({ mouth: mouth.clone(), dir: dir.clone().normalize(), t0: now(), dur: 0.7 + strength * 0.7, strength }); ctx.sfx("puff"); }
-  function stepExhales(t) {
+  function stepExhales(t, dt) {
     for (let k = exhales.length - 1; k >= 0; k--) {
       const e = exhales[k], f = (t - e.t0) / e.dur;
       if (f >= 1) { exhales.splice(k, 1); continue; }
-      const n = Math.round(2 + 4 * e.strength * (1 - f * 0.7));
+      e.acc = (e.acc || 0) + dt * (20 + 40 * e.strength) * (1 - f * 0.7);   // (about 30 to 50 big puffs a breath, at any frame rate)
+      const n = Math.floor(e.acc); e.acc -= n;
       for (let j = 0; j < n; j++) {
         const sp = (0.38 + Math.random() * .3) * (1 - f * .65), spread = new THREE.Vector3((Math.random() - .5), (Math.random() - .5) * .5, (Math.random() - .5)).multiplyScalar(0.16 + f * 0.2);
-        puff(e.mouth.clone().addScaledVector(e.dir, 0.01), e.dir.clone().add(spread).multiplyScalar(sp), { life: 9, s0: 0.016, s1: 0.32 + e.strength * 0.14, a: 0.36, warm: true, drag: 2.4, lift: 0.018 });
+        puff(e.mouth.clone().addScaledVector(e.dir, 0.01), e.dir.clone().add(spread).multiplyScalar(sp), { life: 9, s0: 0.02, s1: 0.36 + e.strength * 0.14, a: 0.42, warm: true, drag: 2.4, lift: 0.018 });
       }
     }
   }
@@ -1229,6 +1487,7 @@ export async function start(ctx) {
     const tp = th.getWorldPosition(V()), ip = ix.getWorldPosition(V()), d = tp.distanceTo(ip);
     H.prevPt.copy(H.pinchPt); H.pinchPt.addVectors(tp, ip).multiplyScalar(.5);
     H.vel.lerp(V().subVectors(H.pinchPt, H.prevPt).divideScalar(Math.max(dt, 1e-3)), 0.35);
+    const vh = H.velHist || (H.velHist = []); vh.push([now(), H.vel.clone()]); while (vh.length && now() - vh[0][0] > 0.2) vh.shift();   // (for throws)
     const wasPinch = H.pinch; H.pinch = H.pinch ? d < 0.045 : d < 0.025;
     // a fist: the middle and ring fingertips curled in near the palm
     const wp = wrist.getWorldPosition(V()), mt = J(H, "middle-finger-tip").getWorldPosition(V()), rt2 = J(H, "ring-finger-tip").getWorldPosition(V()), mm = J(H, "middle-finger-metacarpal").getWorldPosition(V());
@@ -1299,7 +1558,7 @@ export async function start(ctx) {
         const c = seatCards(i)[round]; c.userData.held = null; c.userData.mucked = false;
         setFace(c, i === me ? (v.seats[i].cards[round] || "??") : "??");
         c.position.copy(deckSpot).setY(0.02); c.quaternion.copy(deck.quaternion); c.userData.shownBeforeFly = false; c.visible = false;
-        flyCard(c, slotPose(i, round), { dur: 0.5, delay: n * 0.16, arc: 0.06, spin: Math.PI * 2 });
+        flyCard(c, slotPose(i, round), { dur: 0.5, delay: n * 0.16, arc: 0.06, spin: Math.PI * 2 }); david.reach(slotPose(i, round).p, n * 0.16 - 0.1);
         const d = n * 160; setTimeout(() => ctx.sfx("card"), d); n++;
       }
       for (let i = 0; i < SEATS; i++) if (!order.includes(i) && SEAT_CARDS[i][0]) SEAT_CARDS[i].forEach(c => { c.visible = false; });
@@ -1311,7 +1570,7 @@ export async function start(ctx) {
       const c = boardCards[k]; setFace(c, v.board[k]);
       c.position.copy(deckSpot).setY(0.02); c.quaternion.copy(FLAT_DOWN); c.userData.shownBeforeFly = false; c.visible = false;
       const delay = (k - shownBoard) * 0.25 + (k >= 3 ? 0 : 0);
-      flyCard(c, boardPose(k), { dur: 0.55, delay, arc: 0.08 });
+      flyCard(c, boardPose(k), { dur: 0.55, delay, arc: 0.08 }); david.reach(boardPose(k).p, delay - 0.1);
       setTimeout(() => ctx.sfx("card"), delay * 1000);
     }
     shownBoard = v.board.length;
@@ -1382,7 +1641,7 @@ export async function start(ctx) {
         if (!c) {
           c = makeCard(); BJ_CARDS[i][k] = c; setFace(c, code);
           c.position.copy(deckSpot).setY(0.02); c.quaternion.copy(deck.quaternion); c.visible = false; c.userData.shownBeforeFly = false;
-          flyCard(c, bjPose(i, k, code !== "??"), { dur: 0.5, delay: n * 0.2, arc: 0.06, spin: Math.PI * 2 });
+          flyCard(c, bjPose(i, k, code !== "??"), { dur: 0.5, delay: n * 0.2, arc: 0.06, spin: Math.PI * 2 }); david.reach(bjPose(i, k).p, n * 0.2 - 0.1);
           const d = n * 200; setTimeout(() => ctx.sfx("card"), d); n++;
         } else if (c.userData.code !== code) {   // the dealer turns over the hidden card
           setFace(c, code); flyCard(c, bjPose(i, k, true), { dur: 0.45, arc: 0.07, delay: n * 0.2 }); ctx.sfx("card"); n++;
@@ -1452,6 +1711,10 @@ export async function start(ctx) {
     if (H.holding) return;
     const lp = toTable(H.pinchPt), mine = me != null ? seatCards(me) : [];
     // the pamphlet
+    if (me != null && !VIEW) {   // a brown ball (from your bowl, or one lying about)
+      const b = myBalls.find(x => (x.state === "bowl" || x.state === "rest") && x.p.distanceTo(lp) < BALL_R + 0.025 && !hands.some(o => o.holding?.ball === x));
+      if (b) { b.state = "held"; H.holding = { type: "ball", ball: b, by }; ctx.sfx("chip"); return; }
+    }
     if (me != null) {   // your cigar or your Dawn Brew
       const P = props[me], cl = P.cigar.worldToLocal(H.pinchPt.clone()), kl = P.can.worldToLocal(H.pinchPt.clone());
       const nearCig = Math.abs(cl.z) < CIG_L / 2 + 0.012 && Math.hypot(cl.x, cl.y) < 0.024 && !hands.some(o => o.holding?.which === "cigar");
@@ -1464,6 +1727,13 @@ export async function start(ctx) {
         H.holding = { type: "prop", which: nearCig ? "cigar" : "can", obj: o, by, offset: handTableFrame(H).invert().multiply(o.matrix.clone()) };
         if (nearCan && !o.userData.open) { o.userData.open = true; o.userData.hole.visible = true; ctx.sfx("pssh"); } else ctx.sfx("chip");
         haptic(); return;
+      }
+    }
+    if (mySheet.visible && !hands.some(o => o.holding?.type === "sheet")) {
+      const sl = mySheet.worldToLocal(H.pinchPt.clone());
+      if (Math.abs(sl.x) < RANK_W / 2 + 0.015 && Math.abs(sl.z) < RANK_H / 2 + 0.015 && Math.abs(sl.y) < 0.03) {
+        for (let k = flyingObjs.length - 1; k >= 0; k--) if (flyingObjs[k].o === mySheet) flyingObjs.splice(k, 1);
+        H.holding = { type: "sheet", by, offset: handTableFrame(H).invert().multiply(mySheet.matrix.clone()) }; ctx.sfx("card"); return;
       }
     }
     if (myPamphlet.visible && myPamphlet.position.distanceTo(lp) < 0.1) { H.holding = { type: "pamphlet", by, offset: handTableFrame(H).invert().multiply(myPamphlet.matrix.clone()) }; myPamphlet.userData.target = 1; return; }
@@ -1517,19 +1787,53 @@ export async function start(ctx) {
   const cardDist = (c, lp) => { const d = lp.clone().sub(c.position).applyQuaternion(c.quaternion.clone().invert()); return Math.hypot(Math.max(0, Math.abs(d.x) - CARD_W / 2), Math.max(0, Math.abs(d.z) - CARD_H / 2), Math.abs(d.y)); };
   // holding cards: one card where you pinched it; two cards fanned, like a real hand of cards
   function grabCards(H, cards, by) {
-    const hf = handTableFrame(H), inv = hf.clone().invert();
-    const prev = H.holding?.type === "cards" ? H.holding.cards : [];
-    const all = [...new Set([...prev, ...cards])];
-    let offsets;
-    if (all.length === 1) offsets = [inv.clone().multiply(cards[0].matrix.clone())];
-    else {
-      // a fan: both cards share a corner at your fingers, spread 16 degrees apart, faces toward your palm
-      const base = prev.length ? H.holding.offsets[0].clone() : inv.clone().multiply(cards[0].matrix.clone());
-      const bp = V(), bq = Q(); base.decompose(bp, bq, V());
-      offsets = all.map((c, n) => new THREE.Matrix4().compose(bp.clone().add(new THREE.Vector3((n - .5) * 0.012, n * 0.0008, 0).applyQuaternion(bq)), bq.clone().multiply(yawQ((n - .5) * 0.28)), ONE));
+    const prev = H.holding?.type === "cards" ? H.holding : null;
+    const all = [...new Set([...(prev ? prev.cards : []), ...cards])];
+    all.forEach(c => { c.userData.held = H; c.userData.fly = null; c.userData.phys = null; c.userData.slide = 0; });
+    H.holding = { type: "cards", by, cards: all, offsets: [], from: all[0].position.clone(), armed: prev ? prev.armed : false, gripQ: prev?.gripQ || null, gripP: prev?.gripP || null };
+  }
+  // how a hand really holds cards: pinched near the bottom edge between your thumb and index finger, the card standing out
+  // past your fingertips (never back through your hand or wrist), its face turned toward you. Two cards: a fan.
+  const _gm = new THREE.Matrix4(), _gq = new THREE.Quaternion();
+  function holdCards(H, hd, dt) {
+    const th = J(H, "thumb-phalanx-distal"), ix = J(H, "index-finger-phalanx-distal"), wr = J(H, "wrist");
+    if (!th || !ix || !wr) return;
+    const P = toTable(H.pinchPt), w = toTable(wr.getWorldPosition(V())), head = toTable(camera.getWorldPosition(V()));
+    const n = toTable(ix.getWorldPosition(V())).sub(toTable(th.getWorldPosition(V()))).normalize();   // across the grip: thumb to finger
+    const out = P.clone().sub(w); out.addScaledVector(n, -out.dot(n));
+    if (out.lengthSq() < 1e-6) out.set(0, 1, 0); out.normalize();                                     // away from your wrist, through your fingertips
+    const y = head.clone().sub(P).dot(n) > 0 ? n.clone().negate() : n.clone();   // (the face, the card's -y, toward your eyes)
+    const z = out.clone().negate(), x = new THREE.Vector3().crossVectors(y, z).normalize();
+    _gm.makeBasis(x, y, z); _gq.setFromRotationMatrix(_gm);
+    // smoothed a little, so tracking wobble doesn't shake the cards
+    const k = 1 - Math.exp(-dt * 22);
+    if (!hd.gripQ) { hd.gripQ = _gq.clone(); hd.gripP = P.clone(); } else { hd.gripQ.slerp(_gq, k); hd.gripP.lerp(P, Math.min(1, k * 1.6)); }
+    const N = hd.cards.length;
+    hd.cards.forEach((c, i) => {
+      const fan = N > 1 ? (i - (N - 1) / 2) * 0.3 : 0;
+      const q = hd.gripQ.clone().multiply(yawQ(fan));
+      // the pivot is where you pinch, a centimetre up from the bottom edge; the card hangs out from there
+      c.position.copy(hd.gripP).add(new THREE.Vector3(0, -i * 0.0009, -(CARD_H / 2 - 0.011)).applyQuaternion(q));
+      c.quaternion.copy(q);
+    });
+  }
+  // a card let go of in the air: it floats down (air pushes back on a card a lot), turns flat, lands and slides a little
+  function stepCardPhys(c, dt) {
+    const ph = c.userData.phys; if (!ph) return;
+    for (let s2 = 0; s2 < 2; s2++) {
+      const h = dt / 2;
+      ph.v.y -= 9.8 * h; ph.v.multiplyScalar(Math.exp(-h * (ph.landed ? 0 : 3.2)));
+      c.position.addScaledVector(ph.v, h);
+      const want = ph.faceUp ? yawQ(ph.yaw).multiply(FLAT_UP) : yawQ(ph.yaw);
+      c.quaternion.slerp(want, Math.min(1, h * (ph.landed ? 18 : 5)));
+      const floor = CARD_T / 2 + ph.layer * 0.0008;
+      if (c.position.y <= floor) {
+        c.position.y = floor; ph.v.y = 0; if (!ph.landed) { ph.landed = true; ctx.sfx("card"); }
+        const sp = Math.hypot(ph.v.x, ph.v.z), keep = sp > 1e-6 ? Math.max(0, sp - 2.5 * h) / sp : 0; ph.v.x *= keep; ph.v.z *= keep;
+      }
     }
-    all.forEach(c => { c.userData.held = H; c.userData.fly = null; c.userData.slide = 0; });
-    H.holding = { type: "cards", by, cards: all, offsets, from: all[0].position.clone(), armed: false };
+    if (!onFelt(c.position) && c.position.y < 0.05) { c.userData.phys = null; const i = SEAT_CARDS[me ?? 0]?.indexOf(c); flyCard(c, slotPose(me ?? 0, Math.max(0, i)), { dur: 0.45, arc: 0.05 }); return; }   // (slid off the felt: back to your spot)
+    if (ph.landed && Math.hypot(ph.v.x, ph.v.z) < 0.01) { c.quaternion.copy(ph.faceUp ? yawQ(ph.yaw).multiply(FLAT_UP) : yawQ(ph.yaw)); c.userData.phys = null; }
   }
   function dropFrom(H, card) {
     if (H.holding?.type !== "cards") return;
@@ -1541,6 +1845,21 @@ export async function start(ctx) {
   const myBehind = () => { const s = mySeat(); return s ? Math.max(0, s.stack - looseValue(loose) - heldChips()) : 0; };
   function release(H, lost = false) {
     const hd = H.holding; if (!hd) return; H.holding = null;
+    if (hd.type === "ball") {
+      const b = hd.ball;
+      if (lost) { b.state = "bowl"; return; }
+      // the fastest your hand moved in the last tenth of a second (hand tracking smooths it, and you slow as you let go)
+      let best = H.vel; for (const [tt, vv] of H.velHist || []) if (now() - tt < 0.12 && vv.length() > best.length()) best = vv;
+      const v = best.clone().applyQuaternion(table.getWorldQuaternion(Q()).invert()).multiplyScalar(1.15);
+      if (v.length() > 9) v.setLength(9);
+      throwBall(b, v); return;
+    }
+    if (hd.type === "sheet") {
+      const p = mySheet.position;
+      if (lost || !onFelt(p) || p.y > 0.3) { const h = rankHome(me ?? 0); flyObj(mySheet, h.p, h.q, 0.45); }
+      else { const up = V(0, 1, 0).applyQuaternion(mySheet.quaternion).y > -0.2, yaw = new THREE.Euler().setFromQuaternion(mySheet.quaternion, "YXZ").y; flyObj(mySheet, p.clone().setY(0.0008), up ? yawQ(yaw) : yawQ(yaw).multiply(FLAT_UP), 0.2 + p.y); }
+      ctx.sfx("card"); return;
+    }
     if (hd.type === "prop") {
       const P = props[me ?? 0], home = hd.which === "cigar" ? P.homeCig : P.homeCan, o = hd.obj;
       // let go of the cigar while it's in your mouth: it stays there
@@ -1588,7 +1907,8 @@ export async function start(ctx) {
         const lp = c.position.clone();
         const faceUp = V(0, 1, 0).applyQuaternion(c.quaternion).y < -0.2;   // (its face was showing toward the ceiling)
         const yaw = new THREE.Euler().setFromQuaternion(c.quaternion, "YXZ").y;
-        if (!lost && onFelt(lp) && lp.y < 0.3) flyCard(c, { p: lp.setY(CARD_T / 2 + k * 0.0008), q: faceUp ? yawQ(yaw).multiply(FLAT_UP) : yawQ(yaw) }, { dur: 0.22 + lp.y * 0.6, arc: 0.0 });
+        if (!lost && onFelt(lp) && lp.y < 0.035) flyCard(c, { p: lp.setY(CARD_T / 2 + k * 0.0008), q: faceUp ? yawQ(yaw).multiply(FLAT_UP) : yawQ(yaw) }, { dur: 0.15 + lp.y * 2, arc: 0.0 });
+        else if (!lost && onFelt(lp) && lp.y < 0.45) c.userData.phys = { v: v.clone().multiplyScalar(0.7), faceUp, yaw, layer: k, landed: false };
         else flyCard(c, slotPose(me, seatCards(me).indexOf(c)), { dur: 0.45, arc: 0.05 });
       });
       ctx.sfx("card");
@@ -1960,7 +2280,7 @@ export async function start(ctx) {
     if (me == null) return;
     const seat = me;   // (remembered: once you've left, you have no seat)
     myTotal.visible = false;
-    hands.forEach(H => { if (H.holding?.type === "prop") release(H, true); H.holding = null; }); pending = 0; prefold = false; loose.length = 0; towersFor = null;
+    hands.forEach(H => { if (H.holding?.type === "prop" || H.holding?.type === "sheet") release(H, true); H.holding = null; }); pending = 0; prefold = false; loose.length = 0; towersFor = null;
     seatCards(seat).forEach(c => { c.visible = false; c.userData.held = null; c.userData.fly = null; });
     await ctx.leave(); say("You left the table. Your chips go back to your David Dust", 3);
     mode = "seat"; myPamphlet.userData.placed = false;
@@ -1994,6 +2314,7 @@ export async function start(ctx) {
     const c = mine.map(card => card.userData.held || (card.visible && !card.userData.mucked && card.position.distanceTo(slotPose(me, mine.indexOf(card)).p) > 0.01) ? [...pk(card.position), ...pq(card.quaternion)] : null);
     if (c.some(Boolean)) pose.c = c;
     { const P = props[me], off = (o, h) => o.position.distanceTo(h.p) > 0.004 || o.quaternion.angleTo(h.q) > 0.02;
+      if (myThrows.length) pose.bt = myThrows.map(x => [x.id, ...pk(x.p), ...pk(x.v)]);
       pose.pr = [off(P.cigar, P.homeCig) ? [...pk(P.cigar.position), ...pq(P.cigar.quaternion)] : 0, off(P.can, P.homeCan) ? [...pk(P.can.position), ...pq(P.can.quaternion)] : 0, P.pf, P.drawing ? 1 : 0]; }
     const hc = hands.filter(H => H.holding?.type === "chips").map(H => [...pk(toTable(H.pinchPt).add(new THREE.Vector3(0, -CHIP_T * H.holding.chips.length, 0))), Math.min(20, H.holding.chips.length), H.holding.chips[0]]);
     if (hc.length) pose.hc = hc;
@@ -2007,6 +2328,9 @@ export async function start(ctx) {
         seen.add(o.seat);
         let a = remotes.get(o.seat);
         if (!a || a.name !== o.name) { if (a) dropAvatar(a); a = makeAvatar(o.seat, o.name); remotes.set(o.seat, a); }
+        // a brown ball they just threw (each throw once; ones already flying when you first see them are skipped)
+        if (!a.balls) a.balls = new Set((o.pose?.bt || []).map(x => x[0]));
+        for (const x of o.pose?.bt || []) if (Array.isArray(x) && x.length === 7 && !a.balls.has(x[0])) { a.balls.add(x[0]); spawnRemoteBall(o.name, o.seat, unpack(x, 1), unpack(x, 4)); }
         const last = a.samples[a.samples.length - 1], js = JSON.stringify(o.pose);
         // (kept in time order, so a late update never pulls them backward)
         if (!last || last.js !== js) { a.samples.push({ t: Math.max(tt - (o.age || 0), last ? last.t + 0.02 : 0), p: o.pose, js }); if (a.samples.length > 8) a.samples.shift(); }
@@ -2022,8 +2346,7 @@ export async function start(ctx) {
   let ringK = -1;
   const betLabel = label(" ", { size: 0.026 }); betLabel.visible = false; table.add(betLabel);
   const commitRing = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.097, 48, 1, 0, 0.01).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7dffa8, depthWrite: false, transparent: true })); commitRing.visible = false; table.add(commitRing);
-  const dealerAv = BJ ? makeAvatar(DEALER, "Dealer") : null;
-  if (dealerAv) dealerAv.samples.push({ t: 0, p: { d: "images/dawn-dawnsenberg.jpg" }, js: "" });
+  const dealerAv = null;   // (the dealer is David now: see DAVID, THE DEALER)
   const myTotal = label(" ", { size: 0.026 }); myTotal.visible = false; table.add(myTotal);
   const seatTags = Array.from({ length: SEATS }, (_, i) => { const l = label(" ", { size: 0.028 }); l.visible = false; table.add(l); return l; });
   let lastT = now();
@@ -2079,8 +2402,8 @@ export async function start(ctx) {
           const tipL = c.worldToLocal(O.tip.clone());
           if (Math.abs(tipL.x) < CARD_W / 2 && Math.abs(tipL.y) < 0.02 && tipL.z > -CARD_H / 2 && tipL.z < CARD_H / 2 + 0.03 && Math.abs(tipL.x) < best) { best = Math.abs(tipL.x); under = c; }
         });
+        holdCards(H, hd, dtNow);
         hd.cards.forEach((c, n) => {
-          const m = hf.clone().multiply(hd.offsets[n]); m.decompose(c.position, c.quaternion, V());
           if (hd.cards.length > 1) {
             let slide = c.userData.slide || 0;
             if (c === under) { const tipL = c.worldToLocal(O.tip.clone()); slide = clamp(CARD_H / 2 + 0.02 - tipL.z, 0, 0.035); }
@@ -2097,11 +2420,13 @@ export async function start(ctx) {
         }
       } else if (hd.type === "pamphlet") hf.clone().multiply(hd.offset).decompose(myPamphlet.position, myPamphlet.quaternion, V());
       else if (hd.type === "prop") hf.clone().multiply(hd.offset).decompose(hd.obj.position, hd.obj.quaternion, V());
+      else if (hd.type === "sheet") hf.clone().multiply(hd.offset).decompose(mySheet.position, mySheet.quaternion, V());
+      else if (hd.type === "ball") { hd.ball.p.copy(hd.by === "grip" ? toTable(V().setFromMatrixPosition(H.frame)) : toTable(H.pinchPt)); hd.ball.m.position.copy(hd.ball.p); }
     }
     // cards
     const allCards = [...boardCards, ...SEAT_CARDS.flat().filter(Boolean), ...BJ_CARDS.flat(), ...bjGone];
-    if (dealerAv) stepAvatar(dealerAv, t);
-    for (const c of allCards) if (!c.userData.held) stepFly(c, t);
+    david.step(t, dtNow, view && view.toAct != null ? seatSpot(view.toAct, "cards") : null);
+    for (const c of allCards) if (!c.userData.held) { if (c.userData.phys) stepCardPhys(c, dt); else stepFly(c, t); }
     for (let i = flyingObjs.length - 1; i >= 0; i--) { const f = flyingObjs[i], k = ease((t - f.t0) / f.dur); f.o.position.lerpVectors(f.fromP, f.toP, k); f.o.quaternion.slerpQuaternions(f.fromQ, f.toQ, k); if (k >= 1) flyingObjs.splice(i, 1); }
     // other players' held cards take the place of the ones on their table spot
     for (const [s, a] of remotes) {
@@ -2122,10 +2447,14 @@ export async function start(ctx) {
       stepPropAnim(i, t);
       stepCigar(P.cigar, dt, P.drawing || (P.anim?.kind === "smoke" && P.anim.drawing));
     });
-    stepMyProps(t, dt); stepExhales(t); stepSmoke(dt, t);
+    stepMyProps(t, dt); stepExhales(t, dtNow); stepSmoke(dt, t); stepBalls(t, Math.min(dtNow, 0.05));
     // pamphlets: yours can be picked up; the others lie at their seats
     stepPamphlet(myPamphlet, dt);
     myPamphlet.visible = me != null && mode === "play";
+    mySheet.visible = !BJ && me != null && mode === "play";
+    if (mySheet.visible && !mySheet.userData.placed) { mySheet.userData.placed = true; const h = rankHome(me); mySheet.position.copy(h.p); mySheet.quaternion.copy(h.q); }
+    if (!mySheet.visible) mySheet.userData.placed = false;
+    otherSheets.forEach((m, i) => { m.visible = !BJ && i !== me && !!view?.seats[i] && mode !== "place"; });
     if (myPamphlet.visible && !myPamphlet.userData.placed) { myPamphlet.userData.placed = true; myPamphlet.position.copy(seatSpot(me, "pamphlet")).setY(0.002); myPamphlet.quaternion.copy(yawQ(seatFrames[me].rotation.y + 0.25)); }
     if (me == null) myPamphlet.userData.placed = false;
     otherPamphlets.forEach((p, i) => { p.visible = i !== me && !!view?.seats[i] && mode !== "place"; stepPamphlet(p, dt); });
@@ -2208,8 +2537,9 @@ export async function start(ctx) {
   await poll0(); poll();
   if (VIEW) { table.visible = true; table.position.set(0, FLOOR_H, 0); base.visible = true; mode = "play"; }
   else say("Point your hand where you want the poker table, then pinch", 4);
-  return { end, debug: { said: () => message, frames: () => frames, hands, table, view: () => view, scene, camera, seatCards, myPamphlet, pending: () => pending, loose, myTowers: () => myTowers, betDbg: () => [betAllowed(), loose.map(c => [inBetArea(c.p), !!c.lock, +c.p.x.toFixed(3), +c.p.z.toFixed(3)]), seatSpot(me ?? 0, "bet").toArray().map(x => +x.toFixed(3)), message], mode: () => mode, buttons, towerSpots, seatSpot, remotes, boardCards,
-    props, smokeOn: () => smoke.filter(o => o.sp.visible).length,
+  return { end, debug: { said: () => message, frames: () => frames, hands, table, view: () => view, scene, camera, seatCards, myPamphlet, pending: () => pending, mySheet, david, myBalls, flying, cam,
+    throwAt: (x, y, z) => { const b = myBalls.find(q => q.state === "bowl"); if (!b) return false; const tp = toTable(new THREE.Vector3(x, y, z)), d = tp.clone().sub(b.p), T = d.length() / 4; throwBall(b, d.divideScalar(T).add(new THREE.Vector3(0, 4.9 * T, 0))); return true; }, loose, myTowers: () => myTowers, betDbg: () => [betAllowed(), loose.map(c => [inBetArea(c.p), !!c.lock, +c.p.x.toFixed(3), +c.p.z.toFixed(3)]), seatSpot(me ?? 0, "bet").toArray().map(x => +x.toFixed(3)), message], mode: () => mode, buttons, towerSpots, seatSpot, remotes, boardCards,
+    props, smokeOn: () => smoke.filter(o => o.on).length,
     bjCards: () => BJ_CARDS.map(a => a.map(c => [c.userData.code, c.visible, +c.position.x.toFixed(3), +c.position.z.toFixed(3), c.userData.fly ? 1 : 0])), dealerAv, said2: () => message,
     btn: text => buttons.filter(b => b.userData.text === text && visibleUp(b)).map(b => { const v = b.getWorldPosition(V()); return [v.x, v.y, v.z]; }) } };
 }

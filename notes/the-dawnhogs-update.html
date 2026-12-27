@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Dawnhogs Update · Dawn Clicker Update Notes</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<style>
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("../fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("../fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("../fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("../fonts/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 800; font-display: swap; src: url("../fonts/inter-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("../fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 600; font-display: swap; src: url("../fonts/space-grotesk-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; font-display: swap; src: url("../fonts/space-grotesk-latin-700-normal.woff2") format("woff2"); }
+:root {
+  color-scheme: dark;
+  --bg: #09061a; --card: #140f2a; --raise: #1a1336; --ink: #efeaff; --muted: #a89ec9; --line: #ffffff17; --soft: #ffffff0b;
+  --gold: #f4b13a; --pu: #a57bff; --pu2: #6a3df0; --green: #2ea86b; --cdblue: #49d3ff;
+  --head: "Space Grotesk", Inter, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; color: var(--ink); font: 400 16px/1.6 Inter, system-ui, sans-serif;
+  background: radial-gradient(900px 600px at 30% 0%, #2a1460 0%, transparent 60%), radial-gradient(700px 500px at 92% 100%, #0f3a52 0%, transparent 60%), var(--bg);
+  background-attachment: fixed; min-height: 100vh;
+}
+a { color: var(--pu); }
+b, strong { color: #fff; font-weight: 700; }
+
+/* the top bar, like the game's */
+.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 12px clamp(16px, 4vw, 40px);
+  background: #0b0820cc; backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.logo { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font: 800 22px var(--head); color: #2a1600;
+  background: linear-gradient(135deg, #ffd56a, #f4b13a 50%, #e8590c); box-shadow: 0 6px 18px #f4b13a44; }
+.brand { font: 700 19px var(--head); }
+.chip { font: 800 11px var(--head); letter-spacing: .08em; padding: 4px 10px; border-radius: 999px; background: linear-gradient(135deg, #8b5cff, #6a3df0); color: #fff; }
+.top .sp { flex: 1; }
+.back { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; text-decoration: none; color: #2a1600;
+  font: 700 14px var(--head); background: linear-gradient(135deg, #ffd56a, #f4b13a); box-shadow: 0 6px 18px #f4b13a33; }
+.back:hover { filter: brightness(1.08); }
+
+main { max-width: 980px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 80px; }
+
+/* the hero */
+.hero { position: relative; overflow: hidden; border-radius: 28px; padding: clamp(26px, 5vw, 48px); min-height: 330px;
+  background: radial-gradient(600px 360px at 80% 30%, #f4b13a33, transparent 60%), radial-gradient(500px 400px at 10% 100%, #49d3ff22, transparent 60%), linear-gradient(140deg, #2a1460, #140f2a 55%, #0f2a3e);
+  border: 1px solid #ffffff1f; box-shadow: 0 1px 2px #0009, 0 24px 60px #0008; }
+.hero::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, #ffffff06 0 2px, transparent 2px 16px); pointer-events: none; }
+.kick { font: 700 13px var(--head); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+.hero h1 { margin: 10px 0 12px; font: 700 clamp(38px, 6.4vw, 64px)/1.02 var(--head); letter-spacing: -.02em; max-width: 9.5em; text-shadow: 0 4px 24px #0008; position: relative; z-index: 1; }
+.hero p { max-width: 30em; margin: 0; color: #ddd6f5; position: relative; z-index: 1; }
+.hero img { position: absolute; right: 3%; bottom: 2%; width: min(50%, 480px); filter: drop-shadow(0 24px 30px #000a); }
+.when { display: flex; gap: 10px; align-items: center; margin-top: 18px; position: relative; z-index: 1; flex-wrap: wrap; }
+.tag { font: 800 11px var(--head); letter-spacing: .08em; padding: 5px 11px; border-radius: 999px; text-transform: uppercase; }
+.tag.update { background: linear-gradient(135deg, #8ef0b4, #2fbf6f); color: #04210f; }
+.when small { color: var(--muted); font-size: 14px; }
+
+/* contents */
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 6px; }
+.toc a { text-decoration: none; color: var(--ink); font: 600 14px var(--head); padding: 8px 14px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
+.toc a:hover { background: #ffffff16; }
+
+/* sections: cards like the game's */
+section.card { margin-top: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: clamp(20px, 3.6vw, 32px); box-shadow: 0 1px 2px #0009, 0 14px 40px #0006; scroll-margin-top: 84px; }
+.sechead { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+.sechead h2 { margin: 0; font: 700 clamp(24px, 3.4vw, 30px)/1.15 var(--head); }
+.badge { font: 800 11px var(--head); letter-spacing: .08em; padding: 5px 11px; border-radius: 999px; text-transform: uppercase; }
+.badge.new { background: linear-gradient(135deg, #8ef0b4, #2fbf6f); color: #04210f; }
+.badge.changed { background: linear-gradient(135deg, #ffd56a, #f4b13a); color: #2a1600; }
+.badge.balance { background: linear-gradient(135deg, #9cf0ff, #2aa7e8); color: #04161f; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+h3 { font: 700 19px var(--head); margin: 26px 0 8px; color: #fff; }
+ul { margin: 8px 0; padding-left: 22px; }
+li { margin: 6px 0; color: #ddd6f5; }
+li::marker { color: var(--gold); }
+
+/* the gestures */
+.moves { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 12px 0 4px; }
+.move { background: var(--raise); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+.move b { display: block; font: 700 16px var(--head); margin-bottom: 4px; }
+.move span { color: #cfc6e6; font-size: 14.5px; }
+
+/* pictures */
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 18px 0 4px; }
+figure { margin: 0; }
+.pic { border-radius: 18px; padding: 14px; background: radial-gradient(ellipse at 50% 40%, #2a1d56, #120d28 70%); border: 1px solid var(--line); display: grid; place-items: center; min-height: 200px; }
+.pic img { max-width: 100%; max-height: 300px; display: block; filter: drop-shadow(0 14px 20px #0009); }
+.pic.ui { padding: 0; background: none; border: 0; min-height: 0; }
+.pic.ui img { border-radius: 16px; max-height: 340px; box-shadow: 0 14px 40px #0008; filter: none; }
+figcaption { color: var(--muted); font-size: 13.5px; margin-top: 8px; text-align: center; }
+.wide .pic img { max-height: 360px; }
+
+.list2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.box { background: var(--raise); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; }
+.box h4 { margin: 0 0 6px; font: 700 15px var(--head); color: var(--gold); letter-spacing: .02em; }
+.box p { margin: 0; color: #ddd6f5; font-size: 14.5px; }
+
+.end { text-align: center; margin: 40px 0 0; color: var(--muted); }
+.end .back { margin-top: 14px; }
+@media (max-width: 520px) { .top .chip { display: none; } .brand { white-space: nowrap; font-size: 17px; } .back { padding: 9px 14px; font-size: 13px; white-space: nowrap; } }
+@media (max-width: 720px) { .hero img { position: relative; width: 100%; right: auto; bottom: auto; margin-top: 18px; } .hero { min-height: 0; } }
+.hero img { width: min(36%, 340px); border-radius: 18px; bottom: 9%; }
+.hero p { max-width: 26em; }
+.hero img.fan { width: min(44%, 420px); border-radius: 0; bottom: 50%; transform: translateY(50%); filter: drop-shadow(0 20px 30px #000a); }
+@media (max-width: 720px) { .hero img.fan { transform: none; width: 100%; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo">D</div><div class="brand">Dawn Clicker</div><span class="chip">UPDATE NOTES</span>
+  <div class="sp"></div>
+  <a class="back" href="../index.html">Back to the Game</a>
+</div>
+
+<main>
+  <div class="hero">
+    <div class="kick">Verse 2 · Stage 2</div>
+    <h1>The Dawnhogs Update</h1>
+    <p>Stage 2 of Verse 2 is here, with new upgrades and shop items, redesigned player profiles, a big Dawn Mine update, a new Power Chamber and more for AR Poker.</p>
+    <div class="when"><span class="tag update">Update</span><small>December 27, 2026</small></div>
+    <img class="fan" src="img/dawnhogs-hero.webp" alt="The Dawnhogs">
+  </div>
+
+  <nav class="toc">
+    <a href="#stage2">Verse 2, Stage 2</a><a href="#upgrades">Upgrades and Shop</a><a href="#profiles">Player Profiles</a><a href="#mine">Dawn Mine</a><a href="#chamber">Power Chamber</a><a href="#ar">AR Poker</a><a href="#other">Other Changes</a>
+  </nav>
+
+  <section class="card" id="stage2">
+    <div class="sechead"><span class="badge new">New</span><h2>Verse 2, Stage 2</h2></div>
+    <p class="sub">Beat the <b>Ender Dragdawn</b> and Phase Up to start the <b>second stage of Verse 2</b>. There are five new phases, each with a new Dawn, a new ore to mine, a new way to use your Dawn Force, the return of the <b>David Balls</b>, a new boss and a new badge. We'll let you find out the rest!</p>
+  </section>
+
+  <section class="card" id="upgrades">
+    <div class="sechead"><span class="badge new">New</span><h2>Upgrades and Shop</h2></div>
+    <ul>
+      <li><b>New Click, Helper and Boost upgrades</b> show up as you go through Verse 2's new stage.</li>
+      <li><b>New items in both shops</b> for the new stage, in every kind: borders, color styles, click effects, backgrounds, cursors, leaderboard banners, chat GIFs, soundtracks, hand models and hand accessories.</li>
+      <li>You get <b>a bit more David Dust</b> from playing Arcade games.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="profiles">
+    <div class="sechead"><span class="badge changed">Changed</span><h2>Player Profiles</h2></div>
+    <ul>
+      <li>Profiles on the leaderboard have a <b>brand new look</b>.</li>
+      <li>The button at the top right is now <b>My Profile</b>: press it to see your own profile and edit it.</li>
+      <li>Choose <b>what other players see</b>: open your profile and press <b>Edit Profile</b> to turn each stat on or off. Your name, rank, level and Dawns are always shown.</li>
+      <li>Pick <b>a GIF for your profile</b> from the chat GIFs you have. Everyone who opens your profile sees it.</li>
+      <li><b>Reorder your stats</b>: drag them up or down to change the order of the list under your profile GIF.</li>
+    </ul>
+    <div class="shots">
+      <figure><div class="pic"><img src="img/profile.webp" alt="A player profile"></div><figcaption>The new profile, with a profile GIF.</figcaption></figure>
+      <figure><div class="pic"><img src="img/profile-edit.webp" alt="Editing a profile"></div><figcaption>Choose what other players see and put your stats in order.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="card" id="mine">
+    <div class="sechead"><span class="badge changed">Changed</span><h2>Dawn Mine</h2></div>
+    <h3>Crafting</h3>
+    <ul>
+      <li><b>Crafting takes time.</b> Better ores and bigger pieces take longer, and each recipe shows how long it takes.</li>
+      <li>Put Dawns from your Dawn Force at a Crafting Table as <b>helpers</b> to craft faster. Higher level Dawns help more, and each table fits 3.</li>
+      <li>Build up to <b>3 Crafting Tables</b> with ores to craft more than one thing at a time.</li>
+      <li>What you craft goes in your <b>Inventory</b>. Drag a sword and armor onto your <b>gear slots</b> to wear them. Only what you wear counts toward your boosts and in boss fights.</li>
+    </ul>
+    <div class="shots">
+      <figure><div class="pic"><img src="img/mine-gear.webp" alt="Gear slots and inventory"></div><figcaption>Your gear slots and inventory.</figcaption></figure>
+      <figure><div class="pic"><img src="img/mine-tables.webp" alt="Crafting tables with helpers"></div><figcaption>Crafting tables and helpers.</figcaption></figure>
+    </div>
+    <h3>Ores</h3>
+    <ul>
+      <li><b>Sell ores</b> for Dawns or David Dust.</li>
+      <li>Your ores now show under your Dawns, each in its own colored oval.</li>
+      <li>Phase Ups in Verse 2 now cost <b>ores</b> instead of Compound D. The amount goes up each phase, and the ores are used up.</li>
+      <li>Keep an eye out while mining: something super rare might turn up.</li>
+    </ul>
+    <div class="shots">
+      <figure><div class="pic"><img src="img/mine-sell.webp" alt="Selling ores"></div><figcaption>Sell ores for Dawns or David Dust.</figcaption></figure>
+      <figure><div class="pic"><img src="img/mine-ores.webp" alt="Ore ovals"></div><figcaption>Your ores under your Dawns.</figcaption></figure>
+    </div>
+    <h3>Badges and Shop Items</h3>
+    <ul>
+      <li>New mine badges: <b>Full Crew</b>, <b>Master Workshop</b>, <b>Armed and Ready</b>, <b>Ore Trader</b>, <b>Bedrock</b> and <b>Master Crafter</b>.</li>
+      <li>In the Shop: the <b>Ore Chunks</b> click effect, <b>Dawern Pickaxe</b> cursor and <b>Workshop</b> banner. In the David Store: the <b>Anvil Sparks</b> click effect, <b>Dawmond Pickaxe</b> cursor and <b>Master Forge</b> banner.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="chamber">
+    <div class="sechead"><span class="badge changed">Changed</span><h2>Power Chamber</h2></div>
+    <ul>
+      <li>Overcharges are replaced by <b>stations</b>. Make energy from the silo, drag as much as you like into a station (up to its limit), then drag a Dawn in.</li>
+      <li>The more energy in her station, the bigger her boost.</li>
+      <li>She stays the full 10 minutes, then cools down for 30. Taking her out early asks you first.</li>
+    </ul>
+    <div class="shots wide"><figure><div class="pic"><img src="img/chamber.webp" alt="The silo and the stations"></div><figcaption>The silo, your energy and the stations.</figcaption></figure></div>
+  </section>
+
+  <section class="card" id="ar">
+    <div class="sechead"><span class="badge new">New</span><h2>AR Poker</h2></div>
+    <ul>
+      <li><b>Holding cards</b> feels like the real thing: they sit between your thumb and index finger, facing you, and fall to the table when you let go.</li>
+      <li>A <b>hand rankings sheet</b> sits on the table. Pick it up to check which hands win.</li>
+      <li><b>David is the dealer</b> at every table.</li>
+      <li>Throw <b>brown balls</b> at other players.</li>
+      <li>Cigar smoke runs smoother.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="other">
+    <div class="sechead"><span class="badge changed">Changed</span><h2>Other Changes</h2></div>
+    <ul>
+      <li>When you click as a different Dawn, the phase now shows as <b>Phase: name</b>.</li>
+      <li>The Dawnverse button and screen are now called <b>My Dawnverse</b>.</li>
+    </ul>
+  </section>
+
+  <div class="end">Thanks for playing Dawn Clicker!<br><a class="back" href="../index.html">Back to the Game</a></div>
+</main>
+</body>
+</html>

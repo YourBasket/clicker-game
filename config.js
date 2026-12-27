@@ -93,6 +93,13 @@ const GAME = {
       { id: "a10", form: "Dawnfront",   cost: 6e22, growth: 1.09, perSecond: 8e17, distributor: true, dust: 4500 },
       { id: "a11", form: "Dawn Noir",   cost: 2e24, growth: 1.09, perSecond: 1e19, distributor: true, dust: 11000 },
       { id: "a12", form: "Dawnlander",  cost: 6e25, growth: 1.09, perSecond: 1.3e20, distributor: true, dust: 27000 },
+      // THE DAWNHOGS (Verse 2, Stage 2): each joins once you reach her phase ("v2" = that Verse 2 phase). Send them to the
+      // Resistance Force (in the Power Chamber) instead of the mine: each one there slows Dr. Egg Dawn down by "resist".
+      { id: "a19", form: "Dawnic",      v2: 11, cost: 2e33,   growth: 1.09, perSecond: 5e27,   distributor: false, resist: 1 },
+      { id: "a20", form: "Dawnkles",    v2: 12, cost: 1e34,   growth: 1.09, perSecond: 6.5e28, distributor: false, resist: 2 },
+      { id: "a21", form: "Tawn",        v2: 13, cost: 5e34,   growth: 1.09, perSecond: 8.5e29, distributor: false, resist: 4 },
+      { id: "a22", form: "Dawnmy Rose", v2: 14, cost: 2.5e35, growth: 1.09, perSecond: 1.1e31, distributor: false, resist: 8 },
+      { id: "a23", form: "Shadawn",     v2: 15, cost: 1.25e36, growth: 1.09, perSecond: 1.4e32, distributor: false, resist: 16 },
     ],
   },
 
@@ -357,10 +364,17 @@ const GAME = {
   },
   /* VERSE 2: Dawn's phases here work like the Dawnverse's (Phase Up costs Dawns and Compound D, each phase "growth" times more).
      YOUR DAWNS ARE HELD BACK: in Verse 2 their abilities count "suppress.start" as much at the first stage, rising to full strength
-     at the last stage (an overcharged Dawn in the Power Chamber isn't held back). */
+     at the last stage (a Dawn in a full Power Chamber station isn't held back). */
   verse2: {
     name: "Verse 2",
-    stageUp: { dawns: 1.8e22, dawnsGrowth: 13, cd: 3.6e9, cdGrowth: 4.6 },   // (with cumulative progress and mine levels: Dawncraft takes about 10–12 hours)
+    // PHASE UP in Verse 2 needs the Dawns you've earned in the phase, and ORES, which are spent: "ores" for each phase (from the
+    // first; the last one keeps going if there are more phases). Compound D isn't needed here: it goes to the Power Chamber.
+    // ("hogs": The Dawnhogs' own Dawn costs, from Dawnic on)
+    stageUp: { dawns: 1.26e22, dawnsGrowth: 13, cd: 3.6e9, cdGrowth: 4.6, hogs: { dawns: 2.5e38, dawnsGrowth: 1.25 },   // (with cumulative progress and mine levels: Dawncraft takes about 12–13 hours)
+      ores: [{ iron: 4 }, { iron: 6 }, { iron: 8, gold: 2 }, { iron: 10, gold: 3 }, { iron: 12, gold: 5 }, { iron: 14, gold: 6, diamond: 1 },
+        { iron: 16, gold: 8, diamond: 2 }, { iron: 18, gold: 10, diamond: 3 }, { iron: 20, gold: 12, diamond: 4 }, { iron: 24, gold: 14, diamond: 5 },
+        // The Dawnhogs (the first one, into Dawnic, once the Ender Dragdawn is beaten)
+        { iron: 26, gold: 16, diamond: 6 }, { gold: 40, diamond: 16, dawnium: 4 }, { gold: 50, diamond: 22, dawnium: 12 }, { gold: 60, diamond: 28, dawnium: 16 }, { gold: 70, diamond: 34, dawnium: 20 }] },
     suppress: { start: 0.2 },
     // VERSE 2, STAGE 1: DAWNCRAFT. Its 11 Dawns, in order (the pictures are in images/v2/dawncraft).
     // After the last one, beat the Ender Dragdawn (see "dawncraft" below) to clear the stage.
@@ -376,31 +390,71 @@ const GAME = {
       { name: "Dawnpy",       image: "images/v2/dawncraft/dawnpy.jpg",       accent: "#ffa62e", sky: ["#2a1606", "#a8621c"], land: "#3b2410" },
       { name: "DawnularMMOs", image: "images/v2/dawncraft/dawnularmmos.jpg", accent: "#43e3e0", sky: ["#120d26", "#4a3a8a"], land: "#2a2a36" },
       { name: "DawnTDM",      image: "images/v2/dawncraft/dawntdm.jpg",      accent: "#49c6ff", sky: ["#061426", "#1d4f8a"], land: "#0b1a2e" },
+      // VERSE 2, STAGE 2: THE DAWNHOGS (pictures in images/v2/dawnhogs). Dr. Egg Dawn takes over your Power Chamber (see "egg" below)
+      { name: "Dawnic",      image: "images/v2/dawnhogs/dawnic.jpg",      accent: "#2f6bff", sky: ["#0a1a4a", "#3f8fff"], land: "#2a8a3a" },
+      { name: "Dawnkles",    image: "images/v2/dawnhogs/dawnkles.jpg",    accent: "#ff3a3a", sky: ["#2a0a0a", "#c83a2a"], land: "#3a5a1a" },
+      { name: "Tawn",        image: "images/v2/dawnhogs/tawn.jpg",        accent: "#ffa22e", sky: ["#3a1a06", "#ffb24a"], land: "#4a7a22" },
+      { name: "Dawnmy Rose", image: "images/v2/dawnhogs/dawnmy-rose.jpg", accent: "#ff6ac8", sky: ["#14082a", "#6a2a8a"], land: "#2a1a3a" },
+      { name: "Shadawn",     image: "images/v2/dawnhogs/shadawn.jpg",     accent: "#ff2a3a", sky: ["#08060c", "#3a0a14"], land: "#14080c" },
     ],
     // Verse 2's stages (more come later): which phases each one has, and the boss that clears it
     parts: [
       { name: "Dawncraft", from: 0, to: 10, boss: "dragon" },
+      { name: "The Dawnhogs", from: 11, to: 15, boss: "egg" },
     ],
     placeholder: "images/v2/dawncraft/dawnlager.jpg",
     title: "Welcome to Verse 2!",
-    message: "You broke through into Verse 2! Its first stage is Dawncraft: your collectors become miners, so send them into the Dawn Mine, dig out the ores they find, and craft gear at the Crafting Table to get ready for the Ender Dragdawn at the end. Your level, Dawns and upgrades start over here, and your Dawns are held back until you get further. Use the Power Chamber to overcharge them.",
+    message: "You broke through into Verse 2! Its first stage is Dawncraft: your collectors become miners, so send them into the Dawn Mine, dig out the ores they find, and craft gear at the Crafting Table to get ready for the Ender Dragdawn at the end. Your level, Dawns and upgrades start over here, and your Dawns are held back until you get further. Power them up in the Power Chamber.",
   },
-  /* THE POWER CHAMBER (Verse 2, replaces the Compound D tab): it holds energy (the Compound D put in at the Verse-Up, and any more
-     you pour in). OVERCHARGE a Dawn: for "minutes" she isn't held back and her ability is "power" times stronger, and her kind in the
-     Dawn Force earns "force" times more. Then she cools down for "cooldown" minutes. The energy it costs grows with her level
-     ("cost" x "costGrowth" per level). It overcharges one Dawn at a time at first: one more at each stage in "slots" (Verse 2 stage numbers, from 0). */
+  /* DR. EGG DAWN (Verse 2, Stage 2: The Dawnhogs): once you reach Dawnic she takes over your Power Chamber and drains it, farming its
+     power for an all-powerful aura that would end the Dawnverse. A full chamber drains in "drainSecs" with nobody resisting; the
+     Resistance Force slows her: the drain is divided by (1 + √strength / "resistK"), where strength = each Dawnhog there x her "resist".
+     Pouring in Compound D (crafted from Dawnium) fills it back up. Making energy drains it too: each press makes one full station's worth and costs "energyDrain".
+     When it's empty she comes for the Dawnverse: beat her in the fight, or lose ALL of your Verse 2 progress (a wish can give you a rematch).
+     Tuned so that recruiting Dawnhogs and pouring Compound D as you go, the chamber runs dry during Shadawn, the last phase. */
+  egg: {
+    name: "Dr. Egg Dawn", image: "images/v2/dawnhogs/dr-egg-dawn.jpg", stage: "The Dawnhogs",
+    drainSecs: 9000, resistK: 35, energyDrain: 0.015,
+    takeTitle: "Dr. Egg Dawn has taken over your Power Chamber!",
+    takeText: "Dr. Egg Dawn has seized your Power Chamber and is draining its power to build herself an all-powerful aura, one strong enough to end the entire Dawnverse! Recruit Dawnhogs into your Dawn Force and send them to the Resistance Force to slow her down. Dawnium can now be found in the Dawn Mine: craft it into Compound D and pour it back into the chamber. Making energy still works, but it drains the chamber too. When the chamber runs dry, she comes for the Dawnverse!",
+    comeTitle: "Dr. Egg Dawn has drained your Power Chamber!",
+    comeText: "Her all-powerful aura is complete, and she's coming to destroy the Dawnverse! Beat her, or lose everything you've done in Verse 2.",
+    winTitle: "You saved the Dawnverse!",
+    winText: "Dr. Egg Dawn's aura shatters and the Power Chamber is yours again! The Dawnhogs cheer: your Dawn Force earns x2 for good.",
+    loseTitle: "The Dawnverse has fallen...",
+    loseText: "Dr. Egg Dawn's aura swallowed the Dawnverse. Verse 2 starts over from the very beginning.",
+    winTimes: 2,
+    // THE FIGHT: her health, and how hard each thing hits (your hearts and sword come from your gear at the Crafting Table)
+    fight: { hp: 4000, phases: [0.66, 0.33] },
+    // the wishes the 7 David Balls can grant for the fight
+    wishes: [
+      { id: "slow",   name: "Slow Dr. Egg Dawn down", text: "Her attacks come slower and her missiles fly slower." },
+      { id: "shield", name: "A Dawnhog shield",       text: "Start the fight with a shield that blocks 3 hits." },
+      { id: "again",  name: "A second chance",        text: "If you lose, fight her again instead of losing Verse 2." },
+    ],
+  },
+
+  /* THE POWER CHAMBER (Verse 2, replaces the Compound D tab): the Compound D you earn fills the silo; Make Energy turns it into energy.
+     STATIONS: drag energy into a station (as little as you like, up to a full station), then drag a Dawn into it (a station needs
+     some energy first). How much she's boosted depends on how much energy is powering her station: a little, a little; full, she
+     isn't held back at all, her ability is "power" times stronger and her kind in the Dawn Force earns "force" times more.
+     A FULL STATION holds what "cost" x "costGrowth" per level would be for your highest-level Dawn, so the most it can do keeps
+     pace with your Dawns and never runs away with progression.
+     She's in the station for "minutes" (always), at the same boost the whole time (you can add energy while she's in), then the
+     energy is used up and she cools down for "cooldown" minutes (always, even if you take her out early).
+     One station at first: one more at each stage in "slots" (Verse 2 stage numbers, from 0). */
   chamber: {
     name: "Power Chamber",
-    minutes: 10, cooldown: 30, power: 3, force: 3,
+    minutes: 10, cooldown: 30, power: 2.2, force: 2.2,   // (the boost holds the whole 10 minutes, so it tops out lower than when it drained)
     cost: 2e10, costGrowth: 1.15,
     slots: [0, 3, 6],
     pour: 0.5,   // (no longer used: Compound D now flows into the silo by itself)
-    // THE SILO: the Compound D you earn in Verse 2 flows into it by itself; Make Energy turns it into energy, which pays for overcharges.
-    // It holds "silo" times the energy of your most expensive overcharge (so it grows as your Dawns level up);
+    // THE SILO: the Compound D you earn in Verse 2 flows into it by itself; Make Energy turns it into energy for the stations.
+    // It holds "silo" full stations' worth (so it grows as your Dawns level up);
     // when it's full, Compound D goes back to piling up as usual.
     silo: 12,
     energyPer: 1,   // Make Energy: each Compound D in the silo becomes this much energy
-    intro: "Overcharge a Dawn to unleash her for a while: she isn't held back, her ability is stronger, and her kind in the Dawn Force earns more. Then she needs to cool down.",
+    intro: "Make energy from the Compound D in the silo, drag it into a station, then drag a Dawn in. The more energy in her station, the more she's boosted.",
   },
 
   /* DAWNCRAFT (Verse 2, stage 1): YOUR COLLECTORS BECOME MINERS.
@@ -438,6 +492,8 @@ const GAME = {
       { id: "iron",    name: "Dawern",    every: 240, hits: 8,  secs: 20,  color: "#d8d8d8", dark: "#a8a8a8" },
       { id: "gold",    name: "Glawn",    every: 480, hits: 11, secs: 60, color: "#ffd84a", dark: "#d8a020" },
       { id: "diamond", name: "Dawmond", every: 1200, hits: 15, secs: 240, color: "#5ff0ff", dark: "#1fb8c8" },
+      // found only in Stage 2 (The Dawnhogs): it's what Compound D is made from (see "Compound D" in items)
+      { id: "dawnium", name: "Dawnium", every: 300, hits: 12, secs: 90, color: "#e05aff", dark: "#9a2ac8", stage2: true },
     ],
     items: [
       { id: "pick-iron",    kind: "pickaxe", tier: "iron",    name: "Dawern Pickaxe",    cost: { iron: 3 },    find: 1.3, dig: 1.4 },
@@ -459,7 +515,43 @@ const GAME = {
       { id: "legs-diamond",    kind: "leggings",   tier: "diamond", name: "Dawmond Leggings",     cost: { diamond: 7 }, armor: 6, earn: .06 },
       { id: "boots-diamond",   kind: "boots",      tier: "diamond", name: "Dawmond Boots",        cost: { diamond: 4 }, armor: 3, earn: .03 },
       { id: "apple", kind: "apple", tier: "gold", name: "Glawn Apple", cost: { gold: 4 }, heal: 4, most: 5 },
+      // THE DAWNHOGS: Compound D made from Dawnium. Pour it into the Power Chamber to fill it back up ("fill" of a full chamber each)
+      { id: "cd", kind: "cd", tier: "dawnium", name: "Compound D", cost: { dawnium: 4 }, fill: 0.015, most: 12, stage2: true },
     ],
+    /* CRAFTING TAKES TIME at a crafting table. An item's time on its own (no helpers): "kind" seconds for what it is,
+       x "ore" for what it's made of, x (1 + its stats x "stat" each), so better gear takes longer.
+       (Dawern Helmet: about 3½ minutes; Dawmond Chestplate: about 40 minutes.)
+       HELPERS: put Dawns from your Dawn Force at a table (up to "helpers" at each). Each one speeds it up by her level x "perLevel"
+       (three level-30 Dawns: x5.5 as fast). A Dawn helping at a table can't go in a Power Chamber station at the same time.
+       TABLES: everyone has one; you can buy up to "most" with ores ("tableCost": the 2nd, then the 3rd). */
+    craftTime: {
+      kind: { pickaxe: 150, sword: 120, helmet: 160, chestplate: 300, leggings: 240, boots: 130, apple: 60, cd: 120 },
+      ore: { iron: 1, gold: 2, diamond: 4, dawnium: 1.5 },
+      stat: { armor: 0.08, damage: 0.05, hearts: 0.15, find: 0.6, dig: 0.3, earn: 3, clicks: 1.5, heal: 0.1 },
+    },
+    helpers: 3, perLevel: 0.05,
+    tables: 3, tableCost: [{ iron: 30, gold: 12 }, { iron: 45, gold: 20, diamond: 6 }],
+    /* YOUR GEAR: what you craft goes into your inventory. Drag a sword and armor onto the slots to wear them: what you wear is what
+       you fight the Ender Dragdawn with, and gives a small boost (a sword's "clicks", armor's "earn"). Pickaxes work just by owning them. */
+    slots: ["sword", "helmet", "chestplate", "leggings", "boots"],
+    /* SELLING ORES you don't need: for Dawns or David Dust (you choose). Each ore is worth "dawns" seconds of what you earn in Dawns,
+       or "dust" seconds of the David Dust you make: a lot more Dawns than David Dust. */
+    sell: { iron: { dawns: 120, dust: 12 }, gold: { dawns: 360, dust: 36 }, diamond: { dawns: 1500, dust: 150 }, dawnium: { dawns: 900, dust: 90 } },
+    /* SUPER RARE FINDS: each ore your miners dig out has a "chance" (x "oreTimes" for better ores) of turning up one of these,
+       one you don't have yet. Very unlikely, but possible: about one in every 600 ores. Each find is a Dawn, or a matching
+       leaderboard banner and Global Chat GIF. */
+    // DAVID BALLS (The Dawnhogs): send collectors from the Dawn Mine to search for them. A trip takes "tripMin" seconds at least and
+    // comes back empty-handed after "tripMax"; more and stronger collectors (their Compound D a second) find one sooner, up to "luck"
+    // odds a trip. All 7: make a wish for the Dr. Egg Dawn fight (see egg.wishes)
+    balls: { count: 7, search: 1.5e10, tripMin: 120, tripMax: 3600, luck: 0.85 },
+    rare: {
+      chance: 0.0016, oreTimes: { iron: 1, gold: 1.5, diamond: 3, dawnium: 2 },
+      finds: [
+        { id: "herobrine", name: "Herobrine Dawn", dawn: "herobrine", text: "Your miners dug too deep and found something staring back: Herobrine Dawn, a super rare Dawn! Equip her in the Dawn Force." },
+        { id: "yearn", name: "I Yearn for the Mines", looks: ["banner-yearn", "gif-yearn"], text: "Your miners dug up a super rare find: the I YEARN FOR THE MINES banner and chat GIF! Put the banner on in the Locker, and send the GIF in Global Chat." },
+        { id: "deve", name: "I... Am Deve", looks: ["banner-deve", "gif-am-deve"], text: "Your miners dug up a super rare find: the I... AM DEVE banner and chat GIF! Put the banner on in the Locker, and send the GIF in Global Chat." },
+      ],
+    },
     /* THE ENDER DAWN DRAGON: the boss at the end of Dawncraft (after its last phase).
        YOUR HEALTH (in hearts): "baseHearts", +1 for every "levelsPerHeart" levels (up to "mostLevelHearts"), +1 for every 2 phases you've reached,
        + your sword's hearts, + 1 for every "armorPerHeart" armor points. Armor also blocks "block" of the damage per point (up to 20 points).
@@ -475,8 +567,8 @@ const GAME = {
       arrow: 2, fist: 1, levelPerDamage: 1600, levelPerSword: 3000,
       loseDawns: 0.05, rest: 180, winTimes: 2,
       winTitle: "The End!", winText: "You beat the Ender Dragdawn and cleared Dawncraft! Here's what you get:",
-      winRewards: ["Everything earns x2 for good", "The Ender Dragdawn badge", "Dawncraft is cleared on The Dawnverse"],
-      loseTitle: "You Died!", loseText: "The Ender Dragdawn won this time. Craft better gear, then try again.",
+      winRewards: ["Everything earns x2 for good", "The Ender Dragdawn badge", "Dawncraft is cleared on My Dawnverse"],
+      loseTitle: "You Died!", loseText: "The Ender Dragdawn won this time, and you lost every item you crafted in the Dawn Mine. Craft them all again, then fight her again.",
     },
   },
 
@@ -524,6 +616,7 @@ const GAME = {
       // gift Dawns: never earned, only given (see "gifts" below)
       { id: "pearl", name: "Dawn Pearl", image: "images/dawn-pearl.jpg", ability: "none", per: 0, gift: true },   // just a look: no ability
       { id: "hat", name: "Dawn in the Hat", image: "images/dawn-in-the-hat.jpg", ability: "none", per: 0, gift: true },   // just a look: no ability
+      { id: "herobrine", name: "Herobrine Dawn", image: "images/herobrine-dawn.jpg", ability: "none", per: 0, gift: true, mined: true },   // a super rare find in the Dawn Mine (see dawncraft.rare)
     ],
   },
   /* GIFTS FROM THE DEVELOPER: a gift Dawn for one player, by their leaderboard name (capital letters don't matter).
@@ -563,6 +656,9 @@ const GAME = {
     { t: "2026-12-25T12:00:00Z", tag: "Update", title: "Further Into the Dawnverse",
       text: "Dawn Poker comes into your room: play at the new AR table on a Meta Quest 3 with your hands, and dress them up with new hand models and accessories. You can also link your computer and your Quest to play the same game on both, and there are new upgrades, shop items and Phase Up changes.",
       link: "notes/further-into-the-dawnverse.html", linkText: "Read the Update Notes" },
+    { t: "2026-12-27T20:00:00Z", tag: "Update", title: "The Dawnhogs Update (Verse 2, Stage 2)",
+      text: "Stage 2 of Verse 2 is here, after the Ender Dragdawn! There are new upgrades and shop items, redesigned player profiles where you choose what others see and add a GIF, a big Dawn Mine update, a new Power Chamber and more for AR Poker.",
+      link: "notes/the-dawnhogs-update.html", linkText: "Read the Update Notes" },
   ],
   badges: [
     { id: "temu",          name: "Temu Takedown",     image: "images/badges/temu.png",          how: "Beat Temu Dawn" },
@@ -572,11 +668,18 @@ const GAME = {
     { id: "injected",      name: "Serum Shot",        image: "images/badges/injected.png",      how: "Inject a Dawn with Compound D" },
     { id: "soldier",       name: "Soldier Down",      image: "images/badges/soldier.png",       how: "Beat Soldier Dawn" },
     { id: "dragon",        name: "The End",           image: "images/badges/dragon.png",        how: "Beat the Ender Dragdawn" },
+    { id: "egg",           name: "Dawnverse Saved",   image: "images/badges/egg.png",           how: "Beat Dr. Egg Dawn" },
     { id: "first-ore",     name: "Strike the Earth",  image: "images/badges/first-ore.png",     how: "Dig an ore out of the Dawn Mine" },
     { id: "diamonds",      name: "Dawmonds!",         image: "images/badges/diamonds.png",      how: "Dig out a Dawmond" },
     { id: "crafter",       name: "Crafter",           image: "images/badges/crafter.png",       how: "Craft something at the Crafting Table" },
     { id: "full-diamond",  name: "Suit Up",           image: "images/badges/full-diamond.png",  how: "Craft a full set of Dawmond armor" },
     { id: "deep-dawncraft", name: "Into the Deep",    image: "images/badges/deep-dawncraft.png", how: "Reach the last Dawncraft phase" },
+    { id: "full-crew",      name: "Full Crew",        image: "images/badges/full-crew.png",      how: "Fill a crafting table with Dawn Force helpers" },
+    { id: "three-tables",   name: "Master Workshop",  image: "images/badges/three-tables.png",   how: "Own 3 crafting tables" },
+    { id: "geared-up",      name: "Armed and Ready",  image: "images/badges/geared-up.png",      how: "Wear a sword and all four pieces of armor" },
+    { id: "ore-trader",     name: "Ore Trader",       image: "images/badges/ore-trader.png",     how: "Sell 50 ores" },
+    { id: "mine-max",       name: "Bedrock",          image: "images/badges/mine-max.png",       how: "Upgrade the Dawn Mine to its last level" },
+    { id: "master-crafter", name: "Master Crafter",   image: "images/badges/master-crafter.png", how: "Craft every tool, weapon and piece of armor" },
     { id: "shareholder",   name: "Shareholder",       image: "images/badges/shareholder.png",   how: "Buy shares on the Dawn Stock Exchange" },
     { id: "dawn-street",   name: "Wolf of Dawn Street", image: "images/badges/dawn-street.png", how: "Sell shares for a profit 10 times" },
     { id: "dawnverse",     name: "End of the Dawnverse", image: "images/badges/dawnverse.png",  how: "Reach the last Dawnverse phase" },
@@ -677,6 +780,10 @@ const GAME = {
     { id: "c13", name: "Railway Punch",   icon: "glove", cost: 2e24, growth: 1.25, adds: 0, share: 0.015, verse: 8, image: "" },
     { id: "c14", name: "Soldier Strike",  icon: "bolt",  cost: 1e26, growth: 1.25, adds: 0, share: 0.02, verse: 11, image: "" },
     { id: "c15", name: "Verse Breaker",   icon: "burst", cost: 1e28, growth: 1.25, adds: 0, share: 0.025, verse: 12, image: "" },
+    // The Dawnhogs (Verse 2, Stage 2): "v2" = the Verse 2 phase they show up at
+    { id: "c16", name: "Spin Dash",       icon: "burst", cost: 1e36, growth: 1.25, adds: 0, share: 0.03, v2: 11, image: "" },
+    { id: "c17", name: "Homing Attack",   icon: "bolt",  cost: 2e37, growth: 1.25, adds: 0, share: 0.035, v2: 13, image: "" },
+    { id: "c18", name: "Chaos Spear",     icon: "star",  cost: 3e38, growth: 1.25, adds: 0, share: 0.04, v2: 15, image: "" },
   ],
 
   /* HELPERS: "perSecond" = what each one earns. */
@@ -706,6 +813,10 @@ const GAME = {
     { id: "h20", name: "Mawn Palace",       icon: "city",    cost: 3e24, growth: 1.15, perSecond: 0, support: 0.009, verse: 9, image: "" },
     { id: "h21", name: "Soldier Barracks",  icon: "people",  cost: 1e26, growth: 1.15, perSecond: 0, support: 0.011, verse: 11, image: "" },
     { id: "h22", name: "Dawnverse Gate",    icon: "ring",    cost: 2e27, growth: 1.15, perSecond: 0, support: 0.013, verse: 12, image: "" },
+    // The Dawnhogs (Verse 2, Stage 2)
+    { id: "h23", name: "Ring Collector",    icon: "ring",    cost: 5e35, growth: 1.15, perSecond: 0, support: 0.015, v2: 11, image: "" },
+    { id: "h24", name: "Tawn's Workshop",   icon: "hammer",  cost: 1e37, growth: 1.15, perSecond: 0, support: 0.017, v2: 13, image: "" },
+    { id: "h25", name: "Emerald Shrine",    icon: "city",    cost: 2e38, growth: 1.15, perSecond: 0, support: 0.02, v2: 15, image: "" },
   ],
 
   /* BOOSTS: bought once. "type": "click", "all", "helper" (with a "target" id),
@@ -746,5 +857,10 @@ const GAME = {
     { id: "b31", name: "Railway Rush",      icon: "rocket",   cost: 4e24,   type: "cd",    amount: 1.25, verse: 9,  image: "" },
     { id: "b32", name: "Dawnlander Drive",  icon: "hammer",   cost: 3e25,   type: "force", amount: 1.25, verse: 10, image: "" },
     { id: "b33", name: "Soldier's Salute",  icon: "star",     cost: 3e27,   type: "all",   amount: 1.3,  verse: 12, image: "" },
+    // The Dawnhogs (Verse 2, Stage 2)
+    { id: "b34", name: "Gotta Go Fast",     icon: "rocket",   cost: 3e36,   type: "all",   amount: 1.3,  v2: 11, image: "" },
+    { id: "b35", name: "Resistance Rally",  icon: "people",   cost: 2e37,   type: "force", amount: 1.3,  v2: 12, image: "" },
+    { id: "b36", name: "Emerald Energy",    icon: "bolt",     cost: 1e38,   type: "cd",    amount: 1.3,  v2: 13, image: "" },
+    { id: "b37", name: "Super Form",        icon: "star",     cost: 1e39,   type: "all",   amount: 1.35, v2: 15, image: "" },
   ],
 };

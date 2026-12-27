@@ -145,7 +145,7 @@ const DawnPoker = (() => {
     try {
       const m = await loadAR();
       if (watchFor !== id) return;
-      const w = await m.start({ view: watchEl, tableId: id, game: tableGame(id), call, fmt: n => host.fmt(n), say: () => {}, sfx: () => {}, dust: () => host.dust(), take: () => false, give: () => {},
+      const w = await m.start({ view: watchEl, tableId: id, game: tableGame(id), call, fmt: n => host.fmt(n), say: t => host.say(t), sfx: (n, x) => { if (["bonk", "puff", "sip", "pssh"].includes(n)) host.sfx(n, x); }, dust: () => host.dust(), take: () => false, give: () => {},
         myDawn: () => host.dawnPic?.(), myHand: () => host.handLook?.() || {}, act: () => propAct, voice: getVoice(), onEnd: () => { if (watcher === w) watcher = null; } });
       if (watchFor !== id) { w.end(); return; }
       watcher = w; window.__dawnWatch = w;
