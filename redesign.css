@@ -2007,3 +2007,148 @@ html.bg-ndy-fireworks .scene::before { content: ""; position: absolute; inset: 0
   .toasts { transition: opacity .2s; }
   body:has(.rail.radopen) .toasts { opacity: 0; }
 }
+
+/* ===== DAWN POKER AND DAWN JACK ON PHONES: a tall table that fits the screen, seats round it, the table log under it,
+   and big touch controls at the bottom ===== */
+@media (max-width: 760px) {
+  .pkr { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .pkrtop { gap: 8px; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top)); }
+  .pkrtop h2 { font-size: 16px; gap: 7px; } .pkrtop .pmark { width: 16px; height: 16px; }
+  .pkrdust { font-size: 12.5px; }
+  .pkrhelpbtn, .pkrclose { min-height: 34px !important; padding: 0 10px !important; font-size: 12.5px !important; }
+  .pkrbody { padding: 8px 8px calc(10px + env(safe-area-inset-bottom)); gap: 8px; flex: none; }
+  .pkrintro { font-size: 13.5px; }
+  .pkrtables { grid-template-columns: 1fr; gap: 10px; margin-top: 8px; }
+  .pkrtable { padding: 16px; } .pkrtable b { font-size: 17px; }
+  /* the bar over the table: the table's name on its own line, the buttons under it */
+  .pkrinfo { flex-wrap: wrap; justify-content: flex-start; gap: 6px; font-size: 12px; }
+  .pkrinfo > span:not([id]) { order: -1; flex-basis: 100%; text-align: center; color: #cfc6e6; }
+  .pkrinfo .small { min-height: 34px; padding: 0 12px; font-size: 12.5px; flex: 1 1 auto; }
+  .pkrmain, .pkrmain.withwatch, .pkrmain.withwatch.watchoff { display: flex; flex-direction: column; gap: 8px; }
+  /* the table, standing up: as wide as the screen and as tall as fits */
+  .pkrtablewrap { padding: 34px 10px 46px; }
+  .pkrrail { width: min(100%, calc((100svh - 330px) * .64)); min-width: 280px; aspect-ratio: .64; padding: 12px; }
+  .pkrfelt::before { inset: 6% 9%; }
+  .pkrlogo { top: 20%; font-size: 11px; } .pkrlogo .pmark { width: 14px; height: 14px; }
+  .pkrpot { top: 30%; font-size: 13px; }
+  .pkrboard { gap: 3px; }
+  .pkr .pcard { width: 40px; height: 56px; border-radius: 5px; } .pkr .pcard.big { width: 46px; height: 64px; } .pkr .pcard.mid { width: 44px; height: 62px; } .pkr .pcard.small { width: 28px; height: 40px; border-radius: 4px; }
+  .pcorner { left: 3px; top: 2px; } .pcorner b { font-size: 12px; } .pcorner i { font-size: 10px; }
+  .pkrresult { top: 64%; padding: 6px 12px; font-size: 12px; white-space: normal; width: max-content; max-width: 86%; }
+  /* seats round the tall table (s0 is you, at the bottom) */
+  .pkrseat.s0 { left: 50%; top: 100%; } .pkrseat.s1 { left: 9%; top: 74%; } .pkrseat.s2 { left: 9%; top: 32%; }
+  .pkrseat.s3 { left: 50%; top: 0%; } .pkrseat.s4 { left: 91%; top: 32%; } .pkrseat.s5 { left: 91%; top: 74%; }
+  .pkrplate { min-width: 0; width: 88px; padding: 5px 6px; border-radius: 11px; }
+  .pkrplate b { font-size: 11.5px; max-width: 76px; margin: 0 auto; }
+  .pkrstack { font-size: 11px; } .pkrplate small { font-size: 9.5px; letter-spacing: .2px; }
+  .pkravatar { display: none; }
+  .pkrseat.empty span { padding: 7px 10px; font-size: 11.5px; }
+  .pkrsit { padding: 8px 12px; font-size: 12.5px; }
+  .pkrbet { padding: 2px 7px 2px 3px; font-size: 11px; gap: 4px; }
+  .pkrbet .pstchip, .pkrbet .dstack { transform: scale(.8); }
+  .pkrseat.s0 .pkrbet { top: -30px; } .pkrseat.s3 .pkrbet { bottom: -28px; }
+  .pkrseat.s1 .pkrbet, .pkrseat.s2 .pkrbet { left: calc(100% + 2px); top: 50%; }
+  .pkrseat.s4 .pkrbet, .pkrseat.s5 .pkrbet { right: calc(100% + 2px); top: 50%; }
+  .pkrdealer { width: 20px; height: 20px; font-size: 10.5px; }
+  .pkrseat.s0 .pkrdealer { right: -24px; } .pkrseat.s3 .pkrdealer { left: -24px; }
+  .pkrseat.s1 .pkrdealer, .pkrseat.s2 .pkrdealer { right: -10px; top: -14px; } .pkrseat.s4 .pkrdealer, .pkrseat.s5 .pkrdealer { left: -10px; top: -14px; }
+  .pkrseat.s0 .pkrcards .pcard { width: 52px; height: 72px; }   /* your own cards, bigger */
+  /* the table log: a short box under the table */
+  .pkrside { order: 2; } .pkrlog { max-height: 120px; font-size: 11.5px; }
+  .pkrwatch { display: none; }
+  /* the controls: full-width touch buttons, stuck to the bottom of the screen */
+  .pkrbar { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; gap: 8px; min-height: 0; padding: 10px; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; background: #120c1ef2; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .pkryour { flex-basis: 100%; text-align: center; font-size: 13px; }
+  .pkrfold, .pkrcall, .pkrraise { flex: 1 1 0; min-width: 0; min-height: 50px; padding: 0 10px; font-size: 14.5px; }
+  .pkrraisebox { flex-basis: 100%; flex-direction: column; align-items: stretch; gap: 8px; }
+  .pkrpresets { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .pkrpresets .small { min-height: 38px; padding: 0 4px; font-size: 12.5px; }
+  .pkrslide { gap: 10px; } .pkrslide input { flex: 1; width: auto; height: 30px; }
+  .pkrhint { font-size: 13.5px; text-align: center; }
+  .pkrbuybox { width: min(420px, 94vw); padding: 18px; }
+  .pkrbuybox .row button { flex: 1; min-height: 46px; }
+  /* Dawn Jack: the dealer on top, the five seats in two rows near the bottom */
+  .bjlogo { top: 30% !important; } .bjrules { top: 36%; font-size: 9.5px; letter-spacing: .08em; white-space: normal; width: 80%; text-align: center; }
+  .bjdealer { top: 3%; } .bjdealertag { padding: 4px 10px; font-size: 12px; }
+  .bjbanner { top: 47%; padding: 6px 14px; font-size: 15px; white-space: nowrap; }
+  .pkrseat.bjseat.b0 { left: 19%; top: 63%; } .pkrseat.bjseat.b4 { left: 81%; top: 63%; }
+  .pkrseat.bjseat.b2 { left: 50%; top: 73%; }
+  .pkrseat.bjseat.b1 { left: 19%; top: 90%; } .pkrseat.bjseat.b3 { left: 81%; top: 90%; }
+  .bjcards .pcard + .pcard { margin-left: -14px; }
+  .bjtotal { font-size: 11px; padding: 1px 6px; }
+  .bjcircle { width: 26px; height: 26px; }
+  .pkrseat.bjseat.me .bjcards .pcard { width: 44px; height: 62px; }
+}
+@media (max-width: 760px) {
+  /* the top bar on one line */
+  .pkrtop h2 { white-space: nowrap; font-size: 15px; }
+  .pkrdust { white-space: nowrap; } .pkrdustword { display: none; }
+  .pkrhelpbtn, .pkrclose { white-space: nowrap; }
+  /* the table sized to fit above the controls, so your own cards are never under them */
+  .pkrinfo { gap: 5px; } .pkrinfo .small { min-height: 30px; font-size: 12px; }
+  .pkrtablewrap { padding: 30px 8px 26px; }
+  .pkrrail { aspect-ratio: .7; width: min(100%, calc((100svh - 372px) * .7)); min-width: 270px; padding: 10px; }
+  .pkrseat.s0 { top: 93%; }
+  /* your turn: Fold, Check/Call and Bet in one row, the bet sizes and slider under them */
+  .pkrbar.turnbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; }
+  .pkrbar.turnbar .pkryour { grid-column: 1 / -1; font-size: 11px; letter-spacing: .12em; }
+  .pkrbar.turnbar .pkrraisebox { display: contents; }
+  .pkrbar.turnbar .pkrfold, .pkrbar.turnbar .pkrcall, .pkrbar.turnbar .pkrraise { min-height: 46px; grid-row: 2; font-size: 14px; }
+  .pkrbar.turnbar .pkrraise { grid-column: 3; }
+  .pkrbar.turnbar .pkrpresets { grid-column: 1 / -1; grid-row: 3; }
+  .pkrbar.turnbar .pkrpresets .small { min-height: 34px; }
+  .pkrbar.turnbar .pkrslide { grid-column: 1 / -1; grid-row: 4; }
+  .pkrbar.turnbar:not(:has(.pkrraisebox)) .pkrfold, .pkrbar.turnbar:not(:has(.pkrraisebox)) .pkrcall { grid-column: span 1; }
+  .pkrbar.turnbar:not(:has(.pkrraisebox)) { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 760px) {
+  /* Dawn Jack: placing a bet: the sizes in one row, the slider, then the Bet button across the bottom */
+  .pkrbar.turnbar.bjbetbar { grid-template-columns: 1fr; }
+  .pkrbar.bjbetbar > * { grid-column: 1 / -1 !important; grid-row: auto !important; }
+  .pkrbar.bjbetbar .pkrpresets { grid-template-columns: repeat(5, 1fr); }
+  .pkrbar.bjbetbar .pkrpresets .small { padding: 0 2px; }
+  .pkrbar.bjbetbar .pkrraise, .pkrbar.bjbetbar button.main { min-height: 48px; width: 100%; }
+  /* Dawn Jack: the seats spread over the table (the dealer up top) */
+  .bjlogo { top: 26% !important; } .bjrules { top: 31%; }
+  .bjbanner { top: 41%; }
+  .pkrseat.bjseat.b0 { left: 20%; top: 56%; } .pkrseat.bjseat.b4 { left: 80%; top: 56%; }
+  .pkrseat.bjseat.b2 { left: 50%; top: 68%; }
+  .pkrseat.bjseat.b1 { left: 22%; top: 84%; } .pkrseat.bjseat.b3 { left: 78%; top: 84%; }
+  .pkrtag, .pkrplate small { white-space: nowrap; }
+  .pkrseat .pkrtag { font-size: 9px; padding: 1px 6px; }
+  .pkrseat.bjseat.away .pkrplate { transform: scale(.88); }
+}
+@media (max-width: 760px) {
+  /* Dawn Jack seats, compact: the total beside the cards, the bet beside the name plate (so seats above each other don't overlap) */
+  .pkrseat.bjseat { gap: 3px; }
+  .pkrseat.bjseat .bjhand { flex-direction: row; align-items: center; gap: 4px; }
+  .pkrseat.bjseat .pkrbet.bjbet, .pkrseat.bjseat .bjcircle { position: absolute !important; bottom: 8px; top: auto !important; transform: none; }
+  .pkrseat.bjseat.b0 .pkrbet.bjbet, .pkrseat.bjseat.b1 .pkrbet.bjbet, .pkrseat.bjseat.b2 .pkrbet.bjbet,
+  .pkrseat.bjseat.b0 .bjcircle, .pkrseat.bjseat.b1 .bjcircle, .pkrseat.bjseat.b2 .bjcircle { left: calc(100% + 3px); right: auto; }
+  .pkrseat.bjseat.b3 .pkrbet.bjbet, .pkrseat.bjseat.b4 .pkrbet.bjbet,
+  .pkrseat.bjseat.b3 .bjcircle, .pkrseat.bjseat.b4 .bjcircle { right: calc(100% + 3px); left: auto; }
+  .pkrseat.bjseat .pkrbet.bjbet { flex-direction: column; gap: 1px; padding: 3px 5px; border-radius: 10px; }
+  .pkrseat.bjseat .pkrbet.bjbet span { font-size: 10px; }
+  .pkrseat.bjseat .pkrplate { width: 82px; }
+  .pkrseat.bjseat.b0, .pkrseat.bjseat.b1 { left: 17%; } .pkrseat.bjseat.b3, .pkrseat.bjseat.b4 { left: 83%; }
+  .pkrseat.bjseat.b0, .pkrseat.bjseat.b4 { top: 55%; } .pkrseat.bjseat.b1, .pkrseat.bjseat.b3 { top: 83%; } .pkrseat.bjseat.b2 { left: 50%; top: 70%; }
+}
+@media (max-width: 760px) {
+  .bjdealertag, .bjdealertag b { white-space: nowrap; }
+  .pkrseat.bjseat.b2 .pkrbet.bjbet, .pkrseat.bjseat.b2 .bjcircle { right: calc(100% + 3px); left: auto; }
+  .bjlogo { display: none !important; } .bjrules { top: 29%; }
+  /* phones get the normal tables only: no AR-only table, no AR extras (props, voice chat, Play in AR) */
+  .pkrtable.pkrtablear:not(.pkrtablemix), .pkrtable .pkrar, .pkrprops, .pkrvoice, .pkrarbtn { display: none !important; }
+  #pkrGuide > *, .pkrguide { max-width: 100%; }
+}
+@media (max-width: 760px) {
+  /* How to Play on phones: one column, full screen */
+  .pkrguide { padding: 0; place-items: stretch; }
+  .pgbox { width: 100%; max-height: 100%; height: 100%; border-radius: 0; }
+  .pghead { gap: 10px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); }
+  .pghead h2 { font-size: 17px; } .pghead .pkrclose { white-space: nowrap; }
+  .pgbody { grid-template-columns: 1fr; padding: 4px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .pgtable { grid-template-columns: 1fr; gap: 2px; }
+  .pghands { grid-template-columns: 1fr; }
+  .pgmoves div { grid-template-columns: 84px 1fr; }
+}

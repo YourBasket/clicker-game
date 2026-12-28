@@ -14,8 +14,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preload" href="fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=372">
-  <link rel="stylesheet" href="redesign.css?v=372">
+  <link rel="stylesheet" href="style.css?v=373">
+  <link rel="stylesheet" href="redesign.css?v=373">
 </head>
 <body>
   <!-- the side rail: the Hub around the big GAME button -->
@@ -28,7 +28,7 @@
       <button class="sat chatbtn" id="chatBtn" type="button" aria-controls="chat" aria-expanded="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Chat</span><i class="cbadge" hidden></i></button>
       <button class="gamebtn" id="gameBtn" type="button" aria-label="Game"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11V5a2 2 0 0 1 4 0v6m0-2a2 2 0 0 1 4 0v3m-8-1.5a2 2 0 0 0-4 0V14a7 7 0 0 0 14 0v-2"/></svg><span>GAME</span></button>
       <button class="sat arcadebtn" id="arcadeBtn" type="button" aria-label="Arcade" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8 11v3M6.5 12.5h3M15 12h.01M17.5 13.5h.01"/></svg><span>Arcade</span><i class="abadge" hidden></i></button>
-      <!-- Dawn Poker (computer browsers only) -->
+      <!-- Dawn Poker and Dawn Jack (every device: phones get their own table layout) -->
       <button class="sat pokerbtn" id="pokerBtn" type="button" aria-label="Dawn Poker" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4c1.8 0 3 1.4 3 3 0 .6-.2 1.2-.5 1.7 2-.6 4.5.6 4.5 3.1 0 2-1.6 3.2-3.3 3.2-1 0-1.9-.4-2.5-1L14 19h-4l.8-5c-.6.6-1.5 1-2.5 1C6.6 15 5 13.8 5 11.8c0-2.5 2.5-3.7 4.5-3.1C9.2 8.2 9 7.6 9 7c0-1.6 1.2-3 3-3z"/></svg><span>Poker</span></button>
       <button class="sat stocksbtn" id="stocksBtn" type="button" aria-label="Stocks" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Stocks</span></button>
       <button class="sat" id="boardBtn" type="button" aria-haspopup="dialog" aria-label="Leaderboard" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM5 5H3v1a4 4 0 0 0 4 4M19 5h2v1a4 4 0 0 1-4 4M12 13v4M8 21h8"/></svg><span>Ranks</span></button>
@@ -131,27 +131,27 @@
   <dialog class="settings" id="settings" aria-label="Settings"></dialog>
   <dialog id="fight" aria-label="Fight"></dialog>
 
-  <script src="config.js?v=372"></script>
-  <script src="songs.js?v=372"></script>
-  <script src="cosmetics.js?v=372"></script>
-  <script src="core.js?v=372"></script>
-  <script src="icons.js?v=372"></script>
-  <script src="fight.js?v=372"></script>
-  <script src="music.js?v=372"></script>
-  <script src="dust.js?v=372"></script>
-  <script src="verse.js?v=372"></script>
-  <script src="dawncraft.js?v=372"></script>
-  <script src="soldier.js?v=372"></script>
-  <script src="dragon.js?v=372"></script>
-  <script src="egg.js?v=372"></script>
-  <script src="dawnlander.js?v=372"></script>
-  <script src="poker-voice.js?v=372"></script>
-  <script src="poker.js?v=372"></script>
-  <script src="stocks.js?v=372"></script>
-  <script src="arcade-games.js?v=372"></script>
-  <script src="arcade.js?v=372"></script>
-  <script src="event.js?v=372"></script>
-  <script src="ui.js?v=372"></script>
-  <script src="chat.js?v=372"></script>
+  <script src="config.js?v=373"></script>
+  <script src="songs.js?v=373"></script>
+  <script src="cosmetics.js?v=373"></script>
+  <script src="core.js?v=373"></script>
+  <script src="icons.js?v=373"></script>
+  <script src="fight.js?v=373"></script>
+  <script src="music.js?v=373"></script>
+  <script src="dust.js?v=373"></script>
+  <script src="verse.js?v=373"></script>
+  <script src="dawncraft.js?v=373"></script>
+  <script src="soldier.js?v=373"></script>
+  <script src="dragon.js?v=373"></script>
+  <script src="egg.js?v=373"></script>
+  <script src="dawnlander.js?v=373"></script>
+  <script src="poker-voice.js?v=373"></script>
+  <script src="poker.js?v=373"></script>
+  <script src="stocks.js?v=373"></script>
+  <script src="arcade-games.js?v=373"></script>
+  <script src="arcade.js?v=373"></script>
+  <script src="event.js?v=373"></script>
+  <script src="ui.js?v=373"></script>
+  <script src="chat.js?v=373"></script>
 </body>
 </html>
