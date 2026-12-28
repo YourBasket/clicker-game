@@ -444,9 +444,9 @@ function startDawnClicker() {
     const dav = (name === "click" || name === "helpers") && C.s.dawnos.won ? G.davidUps.filter(u => u.type === name && C.unlocked(u)) : [];
     if (name === "boosts") return boostsView();
     const davRows = dav.map(u => {
-      const w = h("span", { class: "what" }), price = h("span", { class: "buy" }), info = h("small", { class: "lvchip" });
-      const el = h("button", { class: "item david", onclick: () => { if (C.davidMaxed(u)) return C.say(`${u.name} is at its highest level`); if (C.buyDavid(u)) { Music.sfx("slot", 3); save(); draw(); } else C.say(`You need ${fmt(C.davidCost(u))} ${G.currency}`); } },
-        h("span", { class: "pic" }, icon(u.icon)), h("span", null, h("b", null, u.name), w), h("span", { class: "price" }, info, price));
+      const w = h("span", { class: "up-what" }), price = h("b"), info = h("span", { class: "up-lv" });
+      const el = h("div", { class: "up-row david" }, h("span", { class: "up-pic" }, icon(u.icon)), h("div", { class: "up-mid" }, h("div", { class: "up-title" }, h("b", { class: "up-name" }, u.name), info), w),
+        h("button", { type: "button", class: "up-buy", onclick: () => { if (C.davidMaxed(u)) return C.say(`${u.name} is at its highest level`); if (C.buyDavid(u)) { Music.sfx("slot", 3); save(); draw(); } else C.say(`You need ${fmt(C.davidCost(u))} ${G.currency}`); } }, h("small", null, "Level Up"), price));
       return { u, el, w, price, info };
     });
     return upgradeRows(name, dav, davRows);
@@ -466,62 +466,66 @@ function startDawnClicker() {
     if (cost > C.s.points || !C.canBuy(u)) return C.say(`You need ${fmt(cost)} ${G.currency}`);
     careful(cost, () => { if (C.buyMany(u, n)) { draw(); save(); } });
   }
+  /* CLICK, HELPERS and BOOSTS: a row of numbers on top, then one clean row per upgrade: its picture, name and level, what it does,
+     a thin bar showing how close you are to affording it, and its buy button. Boosts are cards in a grid instead. */
   function upgradeRows(name, dav = [], davRows = []) {
-    const many = name === "click" || name === "helpers", grid = name !== "click";
+    const many = name === "click" || name === "helpers", grid = name === "boosts";
     const rows = G[name].map(u => {
-      const pic = h("span", { class: "pic" }), w = h("span", { class: "what" }), price = h("span", { class: "buy" }), info = h("small", { class: "lvchip" }), count = h("b", { class: "count" });
+      const pic = h("span", { class: "up-pic" }), w = h("span", { class: "up-what" }), price = h("b"), info = h("span", { class: "up-lv" }), count = info, near = h("i");
       putImage(pic, u.image, b => b.append(icon(u.icon)));
+      const btn = h("button", { type: "button", class: "up-buy", onclick: () => many ? buyRow(u) : purchase(u) }, h("small", null, name === "helpers" ? "Hire" : name === "boosts" ? "Buy" : "Upgrade"), price);
       const el = grid
-        ? h("div", { class: "item card " + name }, h("div", { class: "ctop" }, pic, h("span", { class: "cname" }, h("b", null, u.name), w), name === "helpers" ? count : ""),
-            h("button", { type: "button", class: "cbuy", onclick: () => name === "helpers" ? buyRow(u) : purchase(u) }, price))
-        : h("button", { class: "item", onclick: () => buyRow(u) }, pic, h("span", null, h("b", null, u.name), w), h("span", { class: "price" }, info, price));
-      return { u, el, w, price, info, count };
+        ? h("div", { class: "up-card " + name }, h("div", { class: "up-ctop" }, pic, h("span", { class: "up-check", "aria-hidden": "true" }, "✓")), h("b", { class: "up-name" }, u.name), w, h("span", { class: "up-near" }, near), btn)
+        : h("div", { class: "up-row " + name }, pic, h("div", { class: "up-mid" }, h("div", { class: "up-title" }, h("b", { class: "up-name" }, u.name), info), w, h("span", { class: "up-near" }, near)), btn);
+      return { u, el, w, price, info, count, near, btn };
     });
     let filter = "all";
     const redraw = () => drawRows();
-    const head = name === "click" ? tabHead(tabName("click"), null, amountPicker(redraw))
-      : name === "helpers" ? tabHead(tabName("helpers"), null, amountPicker(redraw)) : null;
-    // Helpers: what they earn, how many are hired, and how much the Dawn Force backs them up
-    const stats = name === "helpers" ? h("div", { class: "tabstats" }) : null;
-    // Boosts: how many you own, and All / Can Buy / Owned
-    const ownedTag = name === "boosts" ? h("span", { class: "owntag" }) : null;
     const filters = name === "boosts" ? h("div", { class: "seg", role: "group", "aria-label": "Show" }, ...[["all", "All"], ["can", "Can Buy"], ["owned", "Owned"]].map(([id, label]) =>
       h("button", { type: "button", "aria-pressed": String(id === "all"), onclick: e => { filter = id; [...e.currentTarget.parentNode.children].forEach(b => b.setAttribute("aria-pressed", String(b === e.currentTarget))); redraw(); } }, label))) : null;
-    const top = name === "boosts" ? tabHead(tabName("boosts"), ownedTag, filters) : head;
-    const body = h("div", { class: grid ? "cardgrid " + name : "rowlist" }, ...rows.map(r => r.el));
+    const top = tabHead(tabName(name), null, many ? amountPicker(redraw) : filters);
+    const stats = h("div", { class: "up-stats" });
+    const body = h("div", { class: grid ? "up-grid" : "up-list" }, ...rows.map(r => r.el));
+    const empty = h("p", { class: "up-empty", hidden: true });
     function drawRows() {
       for (const { u, el, w, price, info } of davRows) {
         const ok = C.canBuyDavid(u), lvl = C.lv(u.id);
         setPlain(w, `${name === "click" ? "Clicks" : "Helpers and their support"} +${+((u.times - 1) * 100).toFixed(1)}% per level · now +${+((u.times - 1) * lvl * 100).toFixed(1)}%`);
-        if (C.davidMaxed(u)) { set(price, "Max"); set(info, `Lv ${G.davidMax} of ${G.davidMax}`); }
-        else { set(price, fmt(C.davidCost(u))); set(info, `Lv ${lvl.toLocaleString("en-US")} of ${G.davidMax}`); }
-        el.classList.toggle("no", !ok); el.setAttribute("aria-disabled", !ok);
+        if (C.davidMaxed(u)) { set(price, "Max"); set(info, `Lv ${G.davidMax}/${G.davidMax}`); }
+        else { set(price, fmt(C.davidCost(u))); set(info, `Lv ${lvl.toLocaleString("en-US")}/${G.davidMax}`); }
+        el.classList.toggle("no", !ok); el.querySelector(".up-buy").setAttribute("aria-disabled", String(!ok));
       }
-      let have = 0, shownN = 0;
-      for (const { u, el, w, price, info, count } of rows) {
+      let have = 0, shownN = 0, levels = 0;
+      for (const { u, el, w, price, info, near, btn } of rows) {
         const done = C.owned(u), reached = C.reached(u);
         if (done) have++;
-        el.hidden = !reached || (filter === "can" && (done || !C.canBuy(u))) || (filter === "owned" && !done);   // Dawnverse helpers and clicks show up at their phase
+        levels += C.lv(u.id);
+        el.hidden = !reached || (filter === "can" && (done || !C.canBuy(u))) || (filter === "owned" && !done);   // Dawnverse and Verse 2 upgrades show up at their phase
         if (el.hidden) continue;
         shownN++;
         const n = many ? howMany(u) : 1, cost = many ? C.costFor(u, n) : C.costOf(u), ok = done ? false : C.canBuy(u) && cost <= C.s.points;
-        set(w, what[name](u));
-        const label = done ? "✓ Owned" : `${n > 1 ? `x${n} · ` : ""}${fmt(cost)}`;
-        set(price, name === "helpers" ? `Hire · ${label}` : label);
-        if (name === "click") set(info, `Lv ${C.lv(u.id).toLocaleString("en-US")}`);
-        if (name === "helpers") setPlain(count, C.lv(u.id).toLocaleString("en-US"));
-        el.classList.toggle("no", !ok && !done); el.classList.toggle("done", done);
-        el.setAttribute("aria-disabled", !ok);
-        el.querySelector(".cbuy")?.setAttribute("aria-disabled", String(!ok));
+        setPlain(w, what[name](u));
+        set(price, done ? "Owned" : `${n > 1 ? `x${n} · ` : ""}${fmt(cost)}`);
+        if (many) set(info, `Lv ${C.lv(u.id).toLocaleString("en-US")}`);
+        near.style.width = done ? "100%" : Math.min(100, C.s.points / Math.max(1, cost) * 100).toFixed(1) + "%";
+        el.classList.toggle("no", !ok && !done); el.classList.toggle("done", done); el.classList.toggle("ok", ok);
+        btn.setAttribute("aria-disabled", String(!ok));
       }
-      if (ownedTag) setPlain(ownedTag, `${have} of ${G.boosts.filter(C.reached).length} Owned`);
-      if (stats) stats.replaceChildren(
-        h("div", null, h("small", null, "Helpers Earn"), h("b", { class: "gold" }, `${fmt(Math.max(0, C.rate.sec - C.rate.army))} per Second`)),
-        h("div", null, h("small", null, "Helpers Hired"), h("b", null, fmt(G.helpers.reduce((t, x) => t + C.lv(x.id), 0)))),
-        h("div", null, h("small", null, C.s.dawnos.won ? `${D.armyName} Backing` : "Everything Earns"), h("b", null, `x${+(C.s.dawnos.won ? C.support() : C.rate.all).toFixed(2)}`)));
-      body.classList.toggle("empty", !shownN);
+      const tot = G[name].filter(C.reached).length;
+      stats.replaceChildren(...(name === "click" ? [
+          h("div", null, h("b", { class: "gold" }, fmt(C.rate.click)), h("small", null, "Per Click")),
+          h("div", null, h("b", null, fmt(levels)), h("small", null, "Upgrade Levels")),
+          h("div", null, h("b", null, `${tot}`), h("small", null, "Upgrades"))]
+        : name === "helpers" ? [
+          h("div", null, h("b", { class: "gold" }, fmt(Math.max(0, C.rate.sec - C.rate.army))), h("small", null, "Helpers Earn per Second")),
+          h("div", null, h("b", null, fmt(levels)), h("small", null, "Helpers Hired")),
+          h("div", null, h("b", null, `x${+(C.s.dawnos.won ? C.support() : C.rate.all).toFixed(2)}`), h("small", null, C.s.dawnos.won ? `${D.armyName} Backing` : "Everything Earns"))]
+        : [h("div", null, h("b", { class: "gold" }, `${have} / ${tot}`), h("small", null, "Boosts Owned")),
+          h("div", null, h("b", null, `${G.boosts.filter(u => C.reached(u) && !C.owned(u) && C.canBuy(u)).length}`), h("small", null, "Ready to Buy"))]));
+      empty.hidden = !!shownN;
+      setPlain(empty, filter === "owned" ? "No boosts owned yet." : filter === "can" ? "Nothing you can buy right now." : "Nothing here yet.");
     }
-    const els = [top, stats, body, ...(davRows.length ? [h("h3", { class: "dhead" }, "David's Power", h("small", null, plain(`From the David Store, leveled up with ${G.currency}`)))] : []), ...davRows.map(r => r.el)].filter(Boolean);
+    const els = [top, stats, body, empty, ...(davRows.length ? [h("h3", { class: "up-sec" }, "David's Power", h("small", null, plain(`From the David Store, leveled up with ${G.currency}`))), h("div", { class: "up-list" }, ...davRows.map(r => r.el))] : [])].filter(Boolean);
     return [els, drawRows];
   }
 
@@ -536,9 +540,11 @@ function startDawnClicker() {
       const got = C.s.dawnos.won ? G.davidBoosts.filter(u => C.unlocked(u)) : [], k = got.map(u => u.id).join() + "|" + C.s.dawnos.won;
       if (k === key) return;
       key = k;
-      extra.replaceChildren(...(!C.s.dawnos.won || !G.davidBoosts.length ? [] : [h("h3", { class: "dhead" }, "David's Boosts", h("small", null, plain(got.length ? `${got.length} of ${G.davidBoosts.length} from the David Store` : "Buy more boosts in the David Store with David Dust"))),
-        ...got.map(u => h("div", { class: "item david done" }, h("span", { class: "pic" }, icon(u.icon)), h("span", null, h("b", null, u.name), h("span", { class: "what" }, plain(dbText(u)))), h("span", { class: "price" }, h("span", null, "Owned")))),
-        got.length < G.davidBoosts.length ? h("button", { type: "button", class: "item dmore", onclick: () => open("store") }, h("span", { class: "pic" }, icon("star")), h("span", null, h("b", null, "Get More Boosts"), h("span", { class: "what" }, plain("Open the David Store"))), h("span", { class: "price" }, h("span", null, "›"))) : ""]));
+      extra.replaceChildren(...(!C.s.dawnos.won || !G.davidBoosts.length ? [] : [h("h3", { class: "up-sec" }, "David's Boosts", h("small", null, plain(got.length ? `${got.length} of ${G.davidBoosts.length} from the David Store` : "Buy more boosts in the David Store with David Dust"))),
+        h("div", { class: "up-grid" }, ...got.map(u => h("div", { class: "up-card david done" }, h("div", { class: "up-ctop" }, h("span", { class: "up-pic" }, icon(u.icon)), h("span", { class: "up-check", "aria-hidden": "true" }, "✓")),
+          h("b", { class: "up-name" }, u.name), h("span", { class: "up-what" }, plain(dbText(u))))),
+          ...(got.length < G.davidBoosts.length ? [h("button", { type: "button", class: "up-card more", onclick: () => open("store") }, h("div", { class: "up-ctop" }, h("span", { class: "up-pic" }, icon("star"))), h("b", { class: "up-name" }, "Get More Boosts"), h("span", { class: "up-what" }, plain("Open the David Store")))] : [])),
+      ]));
     }];
   }
 
@@ -665,7 +671,7 @@ function startDawnClicker() {
     const box = h("span", { class: "rart" });
     if (c.kind === "skin") box.append(photo({ image: c.image, name: c.name }));
     else if (c.kind === "style") box.append(h("span", { class: "clicker swatch " + c.id }, photo({ image: G.multiverse.image, name: "" })));
-    else if (c.kind === "border") { box.classList.add("borderart", c.id); box.append(photo({ image: G.multiverse.image, name: "" })); }
+    else if (c.kind === "border") { box.classList.add("borderart"); box.append(h("span", { class: "bdpic " + c.id }, photo({ image: G.multiverse.image, name: "" }))); }   // (the frame goes on the picture, so it shows around it)
     else if (c.kind === "fx") box.append(h("b", { class: "fxart", style: `color:${c.colors?.[0] || "#fff"}` }, c.glyphs ? c.glyphs.join("") : "+1"));
     else if (c.kind === "bg") { box.classList.add("bgart"); box.dataset.bg = c.id; }
     else if (c.kind === "banner") { box.classList.add("bnart"); box.append(banner(c.id)); }
@@ -688,7 +694,7 @@ function startDawnClicker() {
   }
   /* ---------- the Store (buy) and the Locker (equip), after Dawnos ---------- */
   const KINDS = Object.entries(COSMETICS.kinds);   // [kind, label] in order
-  const curName = p => p.cur === "dust" ? D.dust.name : G.currency;
+  const curName = p => p.cur === "coupon" ? "Shop Coupons" : p.cur === "dust" ? D.dust.name : G.currency;
   // after buying, equipping or taking something off: save, and a new banner goes to the leaderboard right away
   function lookChanged(c) { save(); draw(); if (c.kind === "banner") sendScore(me.name, true).then(() => boardEl.open && loadBoard()); }
   // soundtracks: tap the note to hear a bit
@@ -707,179 +713,283 @@ function startDawnClicker() {
   }
   const section = (label, items, card, extra) => items.length ? h("section", { class: "ssec" }, h("h3", { class: "shead" }, label, extra || ""), h("div", { class: "lgrid" }, ...items.map(card))) : null;
 
+  /* THE STORE: a side menu on the left (your money, the three stores and their categories with counts), and the shelf on the right:
+     today's pick as a big card, then product cards (the item's picture, then its kind, name and price under it). */
+  const WHAT = { border: "A frame for Dawn's picture", style: "A color effect for Dawn", fx: "Flies out when you click", bg: "A background for Dawn's pane", cursor: "A new mouse pointer",
+    banner: "Your row on the leaderboard", gif: "Drop it in Global Chat", music: "A new soundtrack for the game", hand: "Your hands in AR Poker", handacc: "Something to wear in AR Poker" };
+  const KIND1 = { border: "Border", style: "Color Style", fx: "Click Effect", bg: "Background", cursor: "Cursor", banner: "Banner", gif: "Chat GIF", music: "Soundtrack", hand: "Hand Model", handacc: "Hand Accessory" };
+  const coin = dust => h("i", { class: "coinicon" + (dust ? " dustc" : ""), "aria-hidden": "true" });
+  const playBtn = (c, cls) => h("button", { type: "button", class: cls, "aria-label": `Play ${c.name}`, title: "Hear it", onclick: e => { e.stopPropagation(); listen(c); } }, "▶");
   function storeView() {
-    const S = G.store, top = h("div", { class: "storetop" }), body = h("div", { class: "storebody" });
-    let side = "shop", kind = "featured", key = "";
-    const sides = [["shop", S.shop, "Buy with " + G.currency], ["david", S.david, "Buy with " + D.dust.name], ["seasonal", S.seasonal, "This time of year"]];
-    const WHAT = { border: "A Frame for Dawn's Picture", style: "A Color Effect for Dawn", fx: "Flies Out When You Click", bg: "A Background for Dawn's Pane", cursor: "A New Mouse Pointer",
-      banner: "Your Row on the Leaderboard", gif: "Drop It in Global Chat", music: "A New Soundtrack for the Game" };
-    const KIND1 = { border: "Border", style: "Color Style", fx: "Click Effect", bg: "Background", cursor: "Cursor", banner: "Banner", gif: "Chat GIF", music: "Soundtrack", hand: "Hand Model", handacc: "Hand Accessory" };
+    const S = G.store, side = h("aside", { class: "sx-side" }), main = h("div", { class: "sx-main" }), wrap = h("div", { class: "sx" }, side, main);
+    let shop = storeStart || "shop", kind = storeStart ? "all" : "featured", hide = false, key = ""; storeStart = "";
+    const SHOPS = [["shop", "Shop", () => "Buy with " + G.currency, "bag"], ["david", "David Store", () => "Buy with " + D.dust.name, "star"], ["seasonal", "Seasonal", () => "This time of year", "sun"]];
     function buy(c) {
-      const owned = C.owns(c.id) || c.free, p = C.priceOf(c), gone = !owned && !COSMETICS.inSeason(c);
+      const owned = C.owns(c.id) || c.free, p = C.priceOf(c);
       if (owned) return C.say(c.kind === "gif" ? "It's already in your chat GIFs" : "You own this. Put it on in your Locker");
-      if (gone) return;
+      if (!COSMETICS.inSeason(c)) return;
       if (!C.buyLook(c.id)) return C.say(`Not enough ${curName(p)}`);
       Music.sfx("slot", 3); C.say(c.kind === "gif" ? `You got ${c.name}! It's in your chat GIFs now` : `You got ${c.name}! Put it on in your Locker`); lookChanged(c);
     }
-    // each item is one big button: the whole picture, with a see-through strip at the bottom for the name and price
-    function card(c) {
-      const owned = C.owns(c.id) || c.free, p = C.priceOf(c), can = C.canBuyLook(c.id), gone = !owned && !COSMETICS.inSeason(c);
-      const tag = owned ? h("span", { class: "owned" }, c.kind === "gif" ? "In Your Chat" : "Owned")
-        : gone ? h("span", { class: "owned gone" }, "Out of Season")
-        : h("span", { class: "tprice" }, h("i", { class: "coinicon" + (p.cur === "dust" ? " dustc" : ""), "aria-hidden": "true" }), h("span", { class: "price" }, fmt(p.n)));
-      const tile = h("button", { type: "button", class: "tile" + (owned ? " has" : can ? " can" : " cant") + (p.cur === "dust" ? " dust" : "") + (c.david ? " david" : "") + (c.season ? " seasonal" : "") + (c.kind === "banner" ? " wide" : ""),
-        "aria-disabled": !owned && !can, "aria-label": owned ? `${c.name}, owned` : `${c.name}, ${fmt(p.n)} ${curName(p)}${can ? "" : ", not enough yet"}`,
-        title: owned ? "You own this" : gone ? "Out of season" : can ? `Buy for ${fmt(p.n)} ${curName(p)}` : `You need ${fmt(p.n)} ${curName(p)}`,
-        onclick: () => buy(c) }, itemArt(c), h("span", { class: "strip" }, h("small", { class: "tkind" }, KIND1[c.kind] || ""), h("b", null, c.name), tag));
-      if (c.kind !== "music") return tile;
-      // soundtracks: a little play button to hear it first
-      return h("div", { class: "tilewrap" }, tile, h("button", { type: "button", class: "tplay", "aria-label": `Play ${c.name}`, title: "Hear it", onclick: () => listen(c) }, "▶"));
+    const stateOf = c => { const owned = C.owns(c.id) || c.free; return owned ? "own" : !COSMETICS.inSeason(c) ? "gone" : C.canBuyLook(c.id) ? "can" : "cant"; };
+    function priceTag(c) {
+      const st = stateOf(c), p = C.priceOf(c);
+      return st === "own" ? h("span", { class: "sx-own" }, c.kind === "gif" ? "✓ In Your Chat" : "✓ Owned")
+        : st === "gone" ? h("span", { class: "sx-own gone" }, "Out of Season")
+        : p.cur === "coupon" ? h("span", { class: "sx-price coupon" }, ticket(), `${p.n} Coupon${p.n === 1 ? "" : "s"}`)
+        : h("span", { class: "sx-price" + (p.cur === "dust" ? " dust" : "") }, coin(p.cur === "dust"), fmt(p.n), C.evOff() ? h("i", { class: "sx-offtag" }, `-${Math.round(C.evOff() * 100)}%`) : "");
     }
-    // FEATURED: a few items picked for the day (the same for everyone), led by one big one
+    function card(c) {
+      const st = stateOf(c), p = C.priceOf(c);
+      return h("div", { class: `sx-card ${st}${c.kind === "banner" ? " wide" : ""}${p.cur === "dust" ? " dust" : ""}` },
+        h("button", { type: "button", class: "sx-hit", "aria-disabled": String(st === "cant" || st === "gone"),
+          "aria-label": st === "own" ? `${c.name}, owned` : `${c.name}, ${fmt(p.n)} ${curName(p)}${st === "can" ? "" : ", not enough yet"}`,
+          title: st === "own" ? "You own this" : st === "gone" ? "Out of season" : st === "can" ? `Buy for ${fmt(p.n)} ${curName(p)}` : `You need ${fmt(p.n)} ${curName(p)}`, onclick: () => buy(c) },
+          h("span", { class: "sx-art" }, itemArt(c)),
+          h("span", { class: "sx-info" }, h("small", null, KIND1[c.kind] || ""), h("b", null, c.name), priceTag(c))),
+        c.kind === "music" ? playBtn(c, "sx-play") : "");
+    }
     function picks(list) {
-      const day = new Date().toDateString() + side, fresh = list.filter(c => !C.owns(c.id) && COSMETICS.inSeason(c)), pool = fresh.length >= 4 ? fresh : list;
+      const day = new Date().toDateString() + shop, fresh = list.filter(c => !C.owns(c.id) && COSMETICS.inSeason(c)), pool = fresh.length >= 4 ? fresh : list;
       let x = 0; for (const ch of day) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
       const rnd = () => (x = (x * 1103515245 + 12345) >>> 0) / 4294967296;
-      return pool.map(c => [rnd(), c]).sort((a, b) => a[0] - b[0]).map(([, c]) => c).slice(0, 7);
+      return pool.map(c => [rnd(), c]).sort((a, b) => a[0] - b[0]).map(([, c]) => c).slice(0, 9);
     }
     function hero(c) {
-      const owned = C.owns(c.id), p = C.priceOf(c), can = C.canBuyLook(c.id);
-      return h("div", { class: "feat" + (side === "david" ? " david" : side === "seasonal" ? " seasonal" : "") },
-        h("div", { class: "featart" + (c.kind === "banner" ? " wide" : "") }, itemArt(c)),
-        h("div", { class: "feattext" }, h("small", null, "FEATURED"), h("b", null, c.name), h("span", null, WHAT[c.kind] || "")),
-        owned ? h("span", { class: "featbuy has" }, "✓ Owned")
-          : h("button", { type: "button", class: "featbuy" + (p.cur === "dust" ? " dust" : "") + (can ? "" : " cant"), "aria-disabled": String(!can), onclick: () => buy(c) },
-            h("i", { class: "coinicon" + (p.cur === "dust" ? " dustc" : ""), "aria-hidden": "true" }), `${fmt(p.n)} ${curName(p)}`),
-        c.kind === "music" ? h("button", { type: "button", class: "featplay", "aria-label": `Play ${c.name}`, onclick: () => listen(c) }, "▶") : "");
+      const st = stateOf(c), p = C.priceOf(c);
+      return h("div", { class: "sx-hero " + shop },
+        h("div", { class: "sx-hart" + (c.kind === "banner" ? " wide" : "") }, itemArt(c), c.kind === "music" ? playBtn(c, "sx-play big") : ""),
+        h("div", { class: "sx-htext" }, h("span", { class: "sx-tag" }, "Today's Pick"), h("b", null, c.name), h("p", null, plain(WHAT[c.kind] || "")),
+          st === "own" || st === "gone" ? priceTag(c)
+            : h("button", { type: "button", class: "sx-buy" + (p.cur === "dust" ? " dust" : "") + (st === "can" ? "" : " cant"), "aria-disabled": String(st !== "can"), onclick: () => buy(c) },
+              p.cur === "coupon" ? ticket() : coin(p.cur === "dust"), h("span", null, p.cur === "coupon" ? `Get for ${p.n} Coupon${p.n === 1 ? "" : "s"}` : `Buy for ${fmt(p.n)}`))));
     }
-    return [[top, body], () => {
-      const k = [side, kind, C.s.look.owned.length, C.s.verse.stage, C.s.verse.gate, C.s.verse.beaten, C.s.v2?.stage, C.s.v2?.craft?.won, C.s.stocks?.trades > 0, Math.floor(Math.log10(Math.max(1, C.s.points)) * 4), Math.floor(Math.log10(Math.max(1, C.s.product)) * 4), new Date().getDate()].join("|");
+    const shelf = (label, items, note) => items.length ? h("section", { class: "sx-sec" }, h("h3", null, label, note ? h("small", null, plain(note)) : ""), h("div", { class: "sx-grid" }, ...items.map(card))) : null;
+    return [[wrap], () => {
+      const k = [shop, kind, hide, C.s.look.owned.length, C.evOn() ? C.couponsOf(C.evOn().id) : 0, C.evOff(), C.s.verse.stage, C.s.verse.gate, C.s.verse.beaten, C.s.v2?.stage, C.s.v2?.craft?.won, C.s.stocks?.trades > 0, Math.floor(Math.log10(Math.max(1, C.s.points)) * 4), Math.floor(Math.log10(Math.max(1, C.s.product)) * 4), new Date().getDate()].join("|");
       if (k === key) return;
       key = k;
-      const seasonal = side === "seasonal", now = COSMETICS.seasonsNow();
-      const list = COSMETICS.list.filter(c => !c.free && !c.gift && c.kind !== "skin" && (C.lookOpen(c) || C.owns(c.id)) && (seasonal ? c.season && now.some(s => s.id === c.season) : !c.season && !!c.david === (side === "david")));   // (no skins: you equip Dawns in My Dawns)
-      if (kind !== "all" && kind !== "featured" && !list.some(c => c.kind === kind)) kind = "featured";
-      const wallet = side === "shop" ? h("span", { class: "spill" }, h("i", { class: "coinicon", "aria-hidden": "true" }), `${fmt(C.s.points)} ${G.currency}`)
-        : side === "david" ? h("span", { class: "spill dust" }, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), `${fmt(C.s.product)} ${D.dust.name}`)
-        : h("span", { class: "spills" }, h("span", { class: "spill" }, h("i", { class: "coinicon", "aria-hidden": "true" }), fmt(C.s.points)), h("span", { class: "spill dust" }, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), fmt(C.s.product)));
-      top.replaceChildren(
-        h("div", { class: "shophead shophead3" }, h("h2", null, "Store"), wallet, h("span", { class: "snote" }, side === "seasonal" ? "Only This Time of Year" : "New Featured Items Every Day")),
-        h("div", { class: "storepick three", role: "tablist" }, sides.map(([id, label]) => h("button", { role: "tab", "data-side": id, "aria-selected": String(side === id), onclick: () => { side = id; kind = "featured"; key = ""; draw(); } }, label))),
-        chips(new Set(list.map(c => c.kind)), kind, k2 => { kind = k2; key = ""; draw(); }, [["featured", "Featured"], ["all", "All"]]));
+      const seasonal = shop === "seasonal", now = COSMETICS.seasonsNow();
+      const inShop = id => COSMETICS.list.filter(c => !c.free && !c.gift && c.kind !== "skin" && (C.lookOpen(c) || C.owns(c.id)) && (id === "seasonal" ? c.season && now.some(s => s.id === c.season) : !c.season && !!c.david === (id === "david")));
+      const all = inShop(shop), list = hide ? all.filter(c => !C.owns(c.id)) : all;
+      if (kind !== "all" && kind !== "featured" && !all.some(c => c.kind === kind)) kind = "featured";
+      const pick = (k2, label, n) => h("button", { type: "button", class: "sx-cat" + (kind === k2 ? " on" : ""), "aria-pressed": String(kind === k2), onclick: () => { kind = k2; key = ""; draw(); } },
+        h("span", null, label), n != null ? h("small", null, String(n)) : "");
+      side.replaceChildren(
+        h("div", { class: "sx-wallet" },
+          h("div", { class: "sx-coin" }, coin(false), h("b", null, fmt(C.s.points)), h("small", null, G.currency)),
+          h("div", { class: "sx-coin dust" }, coin(true), h("b", null, fmt(C.s.product)), h("small", null, D.dust.name)),
+          C.evOn() ? h("button", { type: "button", class: "sx-coin coupon", onclick: () => open("event"), title: "Earn more on the event page" }, ticket(), h("b", null, String(C.couponsOf(C.evOn().id))), h("small", null, "Shop Coupons")) : "",
+          offBox(() => { key = ""; })),
+        h("div", { role: "group", class: "sx-shops", "aria-label": "Stores" }, SHOPS.map(([id, label, sub, ic]) => {
+          const n = inShop(id), left = n.filter(c => !C.owns(c.id)).length;
+          return h("button", { type: "button", class: `sx-shop ${id}${shop === id ? " on" : ""}`, "aria-pressed": String(shop === id), onclick: () => { shop = id; kind = "featured"; key = ""; draw(); } },
+            h("span", { class: "sx-sic" }, icon(ic)), h("span", { class: "sx-stext" }, h("b", null, label), h("small", null, plain(sub()))), left ? h("span", { class: "sx-left" }, String(left)) : "");
+        })),
+        h("div", { role: "group", class: "sx-cats", "aria-label": "Categories" }, pick("featured", "Today's Picks"), pick("all", "Everything", list.length),
+          ...KINDS.filter(([k2]) => all.some(c => c.kind === k2)).map(([k2, label]) => pick(k2, label, list.filter(c => c.kind === k2).length))));
+      const title = SHOPS.find(x => x[0] === shop)[1];
+      const head = h("div", { class: "sx-head" }, h("div", null, h("h2", null, title), h("small", null, plain(seasonal ? "Only sold this time of year, but you keep them forever" : "New picks every day"))),
+        h("label", { class: "sx-hide" }, h("input", { type: "checkbox", checked: hide, onchange: e => { hide = e.target.checked; key = ""; draw(); } }), h("span", null, "Hide Owned")));
+      let parts;
       if (kind === "featured") {
-        const f = picks(list);
-        body.replaceChildren(...(f.length ? [hero(f[0]), section("More Featured Today", f.slice(1), card)] : [h("p", { class: "storeintro" }, plain("Nothing here right now."))]).filter(Boolean));
+        const f = picks(all);
+        parts = f.length ? [hero(f[0]), shelf("More Picks Today", (hide ? f.slice(1).filter(c => !C.owns(c.id)) : f.slice(1)))] : [];
       } else {
         const shown = list.filter(c => kind === "all" || c.kind === kind);
-        if (seasonal) {
-          const until = s => new Date(2000, s.to[0] - 1, s.to[1]).toLocaleDateString("en-US", { month: "long", day: "numeric" });
-          body.replaceChildren(h("p", { class: "storeintro" }, plain("Only sold while it's that time of year, but you keep them forever.")),
-            ...now.map(s => section(s.name, shown.filter(c => c.season === s.id), card, h("small", null, plain(`Until ${until(s)}`)))).filter(Boolean));
-        } else body.replaceChildren(...(side === "david" && kind === "all" ? [davidUpgrades()] : []), ...KINDS.map(([k2, label]) => section(label, shown.filter(c => c.kind === k2), card)).filter(Boolean));
+        const until = s => new Date(2000, s.to[0] - 1, s.to[1]).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+        parts = seasonal ? now.map(s => shelf(s.name, shown.filter(c => c.season === s.id), `Until ${until(s)}`))
+          : [...(shop === "david" && kind === "all" ? [davidUpgrades()] : []), ...KINDS.map(([k2, label]) => shelf(label, shown.filter(c => c.kind === k2)))];
       }
-      for (const g of body.querySelectorAll(".lgrid")) g.classList.add("tiles");
-      if (!body.children.length) body.append(h("p", { class: "storeintro" }, plain("Nothing here right now.")));
+      parts = parts.filter(Boolean);
+      main.replaceChildren(head, ...(parts.length ? parts : [h("p", { class: "sx-empty" }, plain(hide && all.length ? "You own everything here!" : "Nothing here right now."))]));
     }];
   }
 
   // David Store upgrades: Click and Helper power, bought with David Dust again and again
   // David Store upgrades: unlock one here, then level it up in the Click or Helpers tab (with David Dust)
   function davidUpgrades() {
-    const rows = G.davidUps.map(u => {
-      const got = C.unlocked(u), can = C.canUnlock(u), where = u.type === "click" ? "Click" : "Helpers";
-      return h("button", { type: "button", class: "item dup" + (got ? " done" : can ? "" : " no"), "aria-disabled": !can && !got, onclick: () => {
-        if (got) return open(u.type);
+    // a card each: the icon and name, what it does, and one button (unlock / buy, or go to the tab it's in)
+    const up = (u, got, can, cost, what, go, act, done) => h("button", { type: "button", class: "sx-up" + (got ? " got" : can ? " can" : ""), "aria-disabled": String(!can && !got), onclick: () => got ? open(go) : act() },
+      h("span", { class: "sx-upic" }, icon(u.icon)), h("b", null, u.name), h("span", { class: "sx-upw" }, plain(what)),
+      got ? h("span", { class: "sx-upgo" }, `✓ ${done}`) : h("span", { class: "sx-upbuy" }, coin(true), fmt(cost)));
+    const ups = type => G.davidUps.filter(u => u.type === type).map(u => {
+      const got = C.unlocked(u), where = type === "click" ? "Click" : "Helpers";
+      return up(u, got, C.canUnlock(u), u.unlock, `${type === "click" ? "Clicks" : "Helpers and their support"} +${+((u.times - 1) * 100).toFixed(1)}% per level`, type, () => {
         if (!C.unlockDavid(u)) return C.say(`You need ${fmt(u.unlock)} ${D.dust.name}`);
         Music.sfx("slot", 3); save(); draw(); C.say(`${u.name} is in your ${where} tab now!`);
-      } }, h("span", { class: "pic" }, icon(u.icon)),
-        h("span", null, h("b", null, u.name), h("span", { class: "what" }, plain(`${u.type === "click" ? "Clicks" : "Helpers and their support"} +${+((u.times - 1) * 100).toFixed(1)}% per level, up to level ${G.davidMax}, in your ${where} tab`))),
-        h("span", { class: "price" }, got ? h("span", { class: "gotit" }, "✓ Unlocked") : h("span", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), fmt(u.unlock)), h("small", null, got ? `Go to ${where}` : "unlock")));
+      }, `In ${where}`);
     });
-    const boosts = G.davidBoosts.map(u => {
-      const got = C.unlocked(u), can = !got && C.s.product >= u.cost;
-      return h("button", { type: "button", class: "item dup" + (got ? " done" : can ? "" : " no"), "aria-disabled": !can && !got, onclick: () => {
-        if (got) return open("boosts");
-        if (!C.unlockDavid(u)) return C.say(`You need ${fmt(u.cost)} ${D.dust.name}`);
-        Music.sfx("slot", 3); save(); draw(); C.say(`${u.name} is on! It's in your Boosts tab.`);
-      } }, h("span", { class: "pic" }, icon(u.icon)),
-        h("span", null, h("b", null, u.name), h("span", { class: "what" }, plain(dbText(u)))),
-        h("span", { class: "price" }, got ? h("span", { class: "gotit" }, "✓ Owned") : h("span", null, h("i", { class: "coinicon dustc", "aria-hidden": "true" }), fmt(u.cost)), h("small", null, got ? "Go to Boosts" : "buy once")));
-    });
-    // three sections: David's Clicks, David's Helpers and David's Boosts
-    const part = type => rows.filter((r, i) => G.davidUps[i].type === type);
-    return h("div", null,
-      part("click").length ? h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "David's Clicks", h("small", null, plain(`Unlock here, level up to ${G.davidMax} in the Click tab`))), ...part("click")) : "",
-      part("helpers").length ? h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "David's Helpers", h("small", null, plain(`Unlock here, level up to ${G.davidMax} in the Helpers tab`))), ...part("helpers")) : "",
-      boosts.length ? h("section", { class: "ssec dups" }, h("h3", { class: "shead" }, "David's Boosts", h("small", null, plain("Buy once, they stay on in your Boosts tab"))), ...boosts) : "");
+    const boosts = G.davidBoosts.map(u => { const got = C.unlocked(u); return up(u, got, !got && C.s.product >= u.cost, u.cost, dbText(u), "boosts", () => {
+      if (!C.unlockDavid(u)) return C.say(`You need ${fmt(u.cost)} ${D.dust.name}`);
+      Music.sfx("slot", 3); save(); draw(); C.say(`${u.name} is on! It's in your Boosts tab.`);
+    }, "In Boosts"); });
+    const sec = (label, note, cards) => cards.length ? h("section", { class: "sx-sec" }, h("h3", null, label, h("small", null, plain(note))), h("div", { class: "sx-ups" }, ...cards)) : null;
+    return h("div", { class: "sx-david" }, sec("David's Clicks", `Unlock here, level up to ${G.davidMax} in the Click tab`, ups("click")),
+      sec("David's Helpers", `Unlock here, level up to ${G.davidMax} in the Helpers tab`, ups("helpers")), sec("David's Boosts", "Buy once, they stay on in your Boosts tab", boosts));
   }
+  /* ---------- NEW DAWNYEARS: the event page (from the button in the top bar, while the event is on) ----------
+     The countdown and the boost on top, your Shop Coupons, the challenges (only the ones you can do yet), and the Coupon Shop. */
+  const ticket = () => h("i", { class: "tkicon", "aria-hidden": "true" });
+  let storeStart = "";
+  // the Store discount: spend a coupon for more % off (shown in the Store and on the event page)
+  function offBox(after) {
+    const e = C.evOn(), q = e?.discount; if (!q) return "";
+    const pct = Math.round(C.evOff() * 100), max = pct >= q.most;
+    return h("div", { class: "ev-off" + (pct ? " on" : "") },
+      h("div", { class: "ev-offtext" }, h("b", null, plain(pct ? `${pct}% off the Store` : "Store discount")), h("small", null, plain(max ? "The biggest discount there is, until the event ends" : `${q.cost} coupon${q.cost > 1 ? "s" : ""} for ${q.step}% more off, up to ${q.most}%. Ends with the event`))),
+      h("span", { class: "lx-bar" }, h("i", { style: `width:${pct / q.most * 100}%` })),
+      max ? "" : h("button", { type: "button", class: "ev-offbuy", disabled: !C.canBuyOff(), onclick: () => {
+        if (!C.buyOff()) return C.say("You need a Shop Coupon");
+        Music.sfx("slot", 3); save(); C.say(`${Math.round(C.evOff() * 100)}% off everything in the Store!`); after?.(); draw();
+      } }, ticket(), `+${q.step}% Off`));
+  }   // (the event page can open the Store on its Seasonal shelf)
+  function eventView() {
+    const wrap = h("div", { class: "ev" });
+    let key = "", t = 0;
+    const left = e => { const ms = Math.max(0, Date.parse(e.to) - Date.now()), d = Math.floor(ms / 864e5), hr = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
+      return d ? `${d}d ${hr}h ${m}m` : hr ? `${hr}h ${m}m ${sec}s` : `${m}m ${sec}s`; };
+    const clock = h("b", { class: "ev-clock" });
+    function claim(c) {
+      const n = C.evClaim(c.id); if (!n) return;
+      const pd = c.dawn && G.mydawns.dawns.find(x => x.id === c.dawn);
+      Music.sfx("slot", 3); save(); C.say(pd ? `${pd.name} joined your Dawn Force! Click as her from My Dawns` : `${c.name}: +${n} Shop Coupon${n > 1 ? "s" : ""}!`); key = ""; draw();
+    }
+    function coupon(c) {
+      const owned = C.owns(c.id), can = C.canBuyLook(c.id);
+      return h("div", { class: `sx-card ev-item ${owned ? "own" : can ? "can" : "cant"}${c.kind === "banner" ? " wide" : ""}` },
+        h("button", { type: "button", class: "sx-hit", "aria-disabled": String(!can && !owned), "aria-label": owned ? `${c.name}, owned` : `${c.name}, ${c.coupons} Shop Coupons`, onclick: () => {
+          if (owned) return C.say(c.kind === "gif" ? "It's already in your chat GIFs" : C.s.dawnos.won ? "You own this. Put it on in your Locker" : "You own this. You can put it on once you unlock the Locker");
+          if (!C.buyLook(c.id)) return C.say(`You need ${c.coupons} Shop Coupons`);
+          Music.sfx("slot", 3); C.say(`You got ${c.name}!`); lookChanged(c); key = ""; draw();
+        } }, h("span", { class: "sx-art" }, itemArt(c)),
+          h("span", { class: "sx-info" }, h("small", null, KIND1[c.kind] || ""), h("b", null, c.name),
+            owned ? h("span", { class: "sx-own" }, "✓ Owned") : h("span", { class: "sx-price coupon" }, ticket(), String(c.coupons)))),
+        c.kind === "music" ? playBtn(c, "sx-play") : "");
+    }
+    return [[wrap], () => {
+      const e = C.evOn();
+      if (!e) return;
+      if ((t = (t + 1) % 4) === 0) clock.textContent = left(e);
+      const d = C.evData(e.id), seen = e.challenges.filter(C.evCanSee);
+      const k = [JSON.stringify(d.st), d.claimed.length, d.coupons, d.off, e.challenges.filter(c => C.evIsOpen(e, c)).length, C.s.look.owned.length, seen.length, C.s.dawnos.won].join("|");
+      if (k === key) return;
+      key = k; clock.textContent = left(e);
+      const done = seen.filter(c => C.evClaimed(e, c)).length, ready = C.evReady(e), hidden = e.challenges.length - seen.length;
+      const x = `${e.times}x`;
+      const boosts = [["Dawns", true], ["David Dust", C.s.evolved || C.s.dawnos.won], ["Compound D", C.v2() || C.s.verse?.cd > 0 || C.s.verse?.stage > 0], ["XP", true]].filter(b => b[1]).map(([n]) => h("span", { class: "ev-boost" }, h("b", null, x), n));
+      const hero = h("section", { class: "ev-hero" },
+        h("div", { class: "ev-sky", "aria-hidden": "true" }, ...[0, 1, 2, 3, 4].map(i => h("i", { class: "ev-fw f" + i }))),
+        h("div", { class: "ev-htext" }, h("span", { class: "ev-kicker" }, "Limited-Time Event"), h("h2", null, e.name), h("p", null, plain(e.blurb)),
+          h("div", { class: "ev-boosts" }, ...boosts)),
+        h("div", { class: "ev-ends" }, h("small", null, "Ends In"), clock, h("span", null, plain(new Date(e.to).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })))));
+      const wallet = h("section", { class: "ev-wallet" },
+        h("div", { class: "ev-coupons" }, h("span", { class: "ev-tk" }, ticket()), h("div", null, h("b", null, String(d.coupons)), h("small", null, `Shop Coupon${d.coupons === 1 ? "" : "s"}`))),
+        h("div", { class: "ev-wtext" }, h("b", null, plain(`${done} of ${seen.length} challenges claimed`)), h("span", { class: "lx-bar" }, h("i", { style: `width:${seen.length ? done / seen.length * 100 : 0}%` })),
+          h("small", null, plain("Earn coupons from challenges. Spend them in the Coupon Shop or on a Store discount before the event ends."))),
+        ready ? h("span", { class: "ev-ready" }, plain(`${ready} ready to claim`)) : "");
+      // the challenges, by part of the game
+      const areas = [...new Set(seen.map(c => c.area))];
+      const row = c => {
+        const goal = C.evGoal(e, c), p = C.evProg(e, c), got = C.evClaimed(e, c), ok = C.evDone(e, c), pd = c.dawn && G.mydawns.dawns.find(x => x.id === c.dawn);
+        if (!c.final && !C.evIsOpen(e, c)) {   // opens later in the event
+          const at = new Date(C.evOpensAt(e, c));
+          return h("div", { class: "ev-ch locked" }, h("div", { class: "ev-chtext" }, h("b", null, c.name), h("span", null, plain(c.desc))),
+            h("span", { class: "ev-rw" }, ticket(), `${c.coupons}`),
+            h("span", { class: "ev-opens" }, h("small", null, "Opens"), h("b", null, at.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }))));
+        }
+        return h("div", { class: "ev-ch" + (got ? " got" : ok ? " ready" : "") + (pd ? " final" : "") },
+          pd ? h("span", { class: "ev-prize" }, photo(pd)) : "",
+          h("div", { class: "ev-chtext" }, h("b", null, c.name), h("span", null, plain(c.desc)),
+            h("div", { class: "ev-prog" }, h("span", { class: "lx-bar" }, h("i", { style: `width:${goal ? p / goal * 100 : 0}%` })), h("small", null, c.daily ? plain(`${p} / ${goal} days`) : c.stat === "time" ? plain(`${Math.floor(p / 60)} / ${goal / 60} min`) : `${p.toLocaleString("en-US")} / ${goal.toLocaleString("en-US")}`))),
+          pd ? h("span", { class: "ev-rw dawn" }, pd.name) : h("span", { class: "ev-rw" }, ticket(), `${c.coupons}`),
+          got ? h("span", { class: "ev-claimed" }, "✓ Claimed") : h("button", { type: "button", class: "ev-claim", disabled: !ok, onclick: () => claim(c) }, ok ? "Claim" : "In Progress"));
+      };
+      const chal = h("section", { class: "ev-sec" }, h("h3", null, "Challenges", h("small", null, plain(hidden ? `${hidden} more show up as you unlock more of the game` : "Every challenge is open to you"))),
+        h("div", { class: "ev-areas" }, ...areas.map(a => h("div", { class: "ev-area" }, h("h4", null, a), ...seen.filter(c => c.area === a).map(row)))));
+      const items = COSMETICS.list.filter(c => c.season === e.id && c.coupons).sort((a, b) => a.coupons - b.coupons);
+      const shop = h("section", { class: "ev-sec" }, h("h3", null, "Coupon Shop", h("small", null, plain(C.s.dawnos.won ? "Only here, only during the event" : "Only during the event. You can wear them once you unlock the Locker"))),
+        h("div", { class: "sx-grid" }, ...items.map(coupon)),
+        C.s.dawnos.won ? h("button", { type: "button", class: "ev-more", onclick: () => { storeStart = "seasonal"; goTo("store"); } }, "More New Dawnyears Items in the Seasonal Store →") : "");
+      wrap.replaceChildren(hero, wallet, offBox(() => { key = ""; }), chal, shop);
+    }];
+  }
+  /* THE LOCKER: on the left, how you look right now (Dawn with your border, style and background, your leaderboard banner with your name,
+     and the rest of your gear), how much of the collection you have, and one row per slot; on the right, what you own for that slot. */
   function lockerView() {
-    const top = h("div", { class: "storetop" }), body = h("div", { class: "storebody" });
+    const side = h("aside", { class: "lx-side" }), main = h("div", { class: "lx-main" }), wrap = h("div", { class: "lx" }, side, main);
     let kind = "all", key = "";
     const slots = KINDS.filter(([k]) => k !== "gif" && k !== "skin");
-    // the same picture tiles as the Store: tap to put it on, tap again to take it off
+    const worn = k2 => COSMETICS.get(C.s.look.equip[k2]) || COSMETICS.get(C.plainLook(k2));
     function card(c) {
       const gif = c.kind === "gif", on = !gif && C.s.look.equip[c.kind] === c.id, plainOne = c.id === C.plainLook(c.kind);
-      const state = gif ? h("span", { class: "lstate" }, "In Your Chat")
-        : on ? h("span", { class: "lstate on" }, h("span", null, "✓ Equipped"), plainOne ? "" : h("b", null, "Unequip"))
-        : h("span", { class: "lstate off" }, "Equip");
-      const tile = h("button", { type: "button", class: "tile lk" + (on ? " on" : "") + (on && !plainOne ? " canoff" : "") + (c.kind === "banner" ? " wide" : "") + (gif ? " gifonly" : ""),
-        "aria-pressed": gif ? null : on, "aria-label": `${c.name}${gif ? ", in your chat" : on ? ", equipped" : ""}`,
-        title: gif ? "Send it from the chat" : on ? (plainOne ? "Equipped" : "Tap to take it off") : "Tap to put it on",
-        onclick: () => {
-          if (gif || (on && plainOne)) return;
-          if (on) C.unequip(c.kind); else C.equip(c.id);
-          lookChanged(c);
-        } }, itemArt(c), on ? h("i", { class: "lcheck", "aria-hidden": "true" }, "✓") : "", h("span", { class: "strip" }, h("b", null, c.name), state));
-      if (c.kind !== "music") return tile;
-      return h("div", { class: "tilewrap" }, tile, h("button", { type: "button", class: "tplay", "aria-label": `Play ${c.name}`, title: "Hear it", onclick: () => listen(c) }, "▶"));
+      return h("div", { class: `lx-card${on ? " on" : ""}${c.kind === "banner" ? " wide" : ""}${gif ? " gif" : ""}` },
+        h("button", { type: "button", class: "lx-hit", "aria-pressed": gif ? null : String(on), "aria-label": `${c.name}${gif ? ", in your chat" : on ? ", equipped" : ""}`,
+          title: gif ? "Send it from the chat" : on ? (plainOne ? "Equipped" : "Tap to take it off") : "Tap to put it on",
+          onclick: () => { if (gif || (on && plainOne)) return; if (on) C.unequip(c.kind); else C.equip(c.id); lookChanged(c); } },
+          h("span", { class: "lx-art" }, itemArt(c)),
+          h("span", { class: "lx-info" }, h("b", null, c.name),
+            gif ? h("span", { class: "lx-st chat" }, "In Your Chat")
+              : on ? h("span", { class: "lx-st on" }, h("span", { class: "lx-yes" }, "✓ Equipped"), plainOne ? "" : h("span", { class: "lx-off" }, "Take Off"))
+              : h("span", { class: "lx-st" }, "Equip"))),
+        c.kind === "music" ? playBtn(c, "sx-play") : "");
     }
-    return [[top, body], () => {
-      const k = [kind, C.s.look.owned.length, JSON.stringify(C.s.look.equip)].join("|");
+    return [[wrap], () => {
+      const k = [kind, C.s.look.owned.length, JSON.stringify(C.s.look.equip), C.displayDawn().id].join("|");
       if (k === key) return;
       key = k;
       const mine = COSMETICS.list.filter(c => (c.free || C.owns(c.id)) && c.kind !== "skin");
       if (kind !== "all" && !mine.some(c => c.kind === kind)) kind = "all";
-      // what you have on right now, one of each kind: tap one to see that kind
-      const wearing = h("div", { class: "wearing" }, slots.map(([k2, label]) => {
-        const c = COSMETICS.get(C.s.look.equip[k2]) || COSMETICS.get(C.plainLook(k2));
-        return h("button", { type: "button", class: "wslot" + (kind === k2 ? " on" : ""), title: `${label}: ${c?.name || "None"}`, onclick: () => { kind = kind === k2 ? "all" : k2; key = ""; draw(); } },
-          c ? itemArt(c) : h("span", { class: "rart" }), h("small", null, label.replace("Leaderboard ", "")), h("b", null, c?.name || "None"));
-      }));
-      const bought = C.s.look.owned.filter(id => !COSMETICS.get(id)?.free).length;
-      top.replaceChildren(
-        h("div", { class: "shophead" }, h("h2", null, "Locker"), h("small", { class: "lcount" }, plain(`${bought} item${bought === 1 ? "" : "s"} bought`))),
-        h("div", { class: "wearbox" }, h("h3", { class: "wtitle" }, "Wearing Now", h("small", null, plain("one of each kind"))), wearing),
-        chips(new Set(mine.map(c => c.kind)), kind, k2 => { kind = k2; key = ""; draw(); }));
+      const sellable = COSMETICS.list.filter(c => !c.free && !c.gift && c.kind !== "skin" && (C.lookOpen(c) || C.owns(c.id)));
+      const got = sellable.filter(c => C.owns(c.id)).length, pct = sellable.length ? got / sellable.length : 0;
+      const d = C.displayDawn(), bn = worn("banner"), cur = worn("cursor"), fx = worn("fx"), mus = worn("music");
+      // the preview: Dawn on your background, with your border and color style
+      const preview = h("div", { class: "lx-prev" },
+        h("span", { class: "rart bgart lx-bg", "data-bg": worn("bg")?.id || "bg-none" },
+          h("span", { class: `lx-pic clicker ${worn("style")?.id || ""} ${worn("border")?.id || ""}` }, photo({ image: d.image || G.multiverse.image, name: d.name }))),
+        h("div", { class: "lx-bnrow" }, banner(myBanner()), h("b", { class: "lx-bnname" }, raw(me.name || "You")), h("small", null, bn && bn.id !== "banner-none" ? bn.name : "No Banner")),
+        h("div", { class: "lx-gear" }, [[cur, "Cursor"], [fx, "Effect"], [mus, "Music"]].map(([c, label]) => h("span", null, h("small", null, label), h("b", null, c?.name || "None")))));
+      const slotBtn = (k2, label, c) => h("button", { type: "button", class: "lx-slot" + (kind === k2 ? " on" : ""), "aria-pressed": String(kind === k2), onclick: () => { kind = kind === k2 ? "all" : k2; key = ""; draw(); } },
+        c ? h("span", { class: "lx-sart" }, itemArt(c)) : h("span", { class: "lx-sart all" }, icon("grid")),
+        h("span", { class: "lx-stext" }, h("small", null, label.replace("Leaderboard ", "")), h("b", null, c ? c.name : `${mine.length} items`)),
+        h("i", { class: "lx-n" }, String(mine.filter(x => k2 === "all" || x.kind === k2).length)));
+      side.replaceChildren(h("h3", { class: "lx-title" }, "Your Look"), preview,
+        h("div", { class: "lx-coll" }, h("div", null, h("b", null, "Collection"), h("span", null, `${got} of ${sellable.length}`)), h("span", { class: "lx-bar" }, h("i", { style: `width:${(pct * 100).toFixed(1)}%` }))),
+        h("div", { role: "group", class: "lx-slots", "aria-label": "Slots" }, slotBtn("all", "Everything", null), ...slots.filter(([k2]) => mine.some(c => c.kind === k2)).map(([k2, label]) => slotBtn(k2, label, worn(k2))),
+          mine.some(c => c.kind === "gif") ? slotBtn("gif", "Chat GIFs", null) : ""));
       const shown = mine.filter(c => kind === "all" || c.kind === kind);
-      body.replaceChildren(...KINDS.map(([k2, label]) => section(label, shown.filter(c => c.kind === k2), card)).filter(Boolean),
-        bought ? "" : h("p", { class: "storeintro" }, plain("You haven't bought anything yet. Find things to wear in the Store.")));
-      for (const g of body.querySelectorAll(".lgrid")) g.classList.add("tiles");
+      const label = kind === "all" ? "Locker" : (KINDS.find(([k2]) => k2 === kind)?.[1] || "Locker");
+      main.replaceChildren(h("div", { class: "sx-head" }, h("div", null, h("h2", null, label), h("small", null, plain(kind === "gif" ? "Send these from Global Chat" : "Tap an item to put it on, tap again to take it off")))),
+        ...KINDS.map(([k2, l2]) => shown.some(c => c.kind === k2) ? h("section", { class: "sx-sec" }, kind === "all" ? h("h3", null, l2) : "", h("div", { class: "sx-grid lx-grid" }, ...shown.filter(c => c.kind === k2).map(card))) : null).filter(Boolean),
+        got ? "" : h("p", { class: "sx-empty" }, plain("You haven't bought anything yet. Find things to wear in the Store.")));
     }];
   }
 
   function farmView() {
-    /* Drag a Dawn from the tray into an aura to start Aura Farming. Dragging works
-       with a mouse or a finger. You can also tap a Dawn, then tap an aura. */
-    const F = D.farm, title = h("h2"), sub = h("p", { class: "farmsub" }), tray = h("div", { class: "tray" }), hint = h("p", { class: "trayhint" });
+    /* THE AURA FARM: at the top, how many auras are farming or ready; then "Your Dawns", a strip of round Dawn chips; then each aura
+       as a card: its aura GIF in a round portal (a ring around it shows the time left), its name, its boost and its state.
+       Drag a Dawn from the strip onto a ready aura (mouse or finger), or tap a Dawn, then tap an aura. */
+    const F = D.farm, title = h("h2"), sub = h("p", { class: "af-sub" }), stats = h("div", { class: "af-stats" }), tray = h("div", { class: "af-tray" }), hint = h("p", { class: "af-hint" });
     let picked = null, drag = null, trayKey = null;
     const zones = D.auras.map((au, i) => {
-      const glow = h("img", { class: "fglow", alt: "", src: au.aura, draggable: "false" });
-      const zap = au.sparks ? h("img", { class: "fglow fzap", alt: "", src: au.sparks, draggable: "false" }) : null;
-      const core = h("span", { class: "fcore" }), price = h("span", { class: "fprice" });
-      const zone = h("button", { class: "fzone", onclick: () => { if (picked) place(i, picked); } }, glow, core, zap, price);
+      const glow = h("img", { class: "af-glow", alt: "", src: au.aura, draggable: "false" });
+      const zap = au.sparks ? h("img", { class: "af-glow af-zap", alt: "", src: au.sparks, draggable: "false" }) : null;
+      const core = h("span", { class: "af-core" }), price = h("span", { class: "af-price" }), ring = h("span", { class: "af-ring" });
+      const zone = h("button", { class: "fzone af-portal", onclick: () => { if (picked) place(i, picked); } }, ring, glow, core, zap);
       zone.dataset.aura = i;
-      const name = h("b"), info = h("span"), state = h("span", { class: "fstate" }), bar = h("span", { class: "bar" }, h("i"));
-      bar.style.setProperty("--c", au.color); zone.style.setProperty("--c", au.color);
-      return { i, au, zone, core, price, name, info, state, bar, key: null, el: h("li", null, zone, name, info, state, bar) };
+      const name = h("b", { class: "af-name" }), boost = h("span", { class: "af-boost" }), state = h("span", { class: "af-state" }), lvl = h("small", { class: "af-lvl" });
+      const card = h("li", { class: "af-card" }, h("div", { class: "af-top" }, state), zone, price, name, boost);
+      card.style.setProperty("--c", au.color);
+      return { i, au, zone, core, price, name, boost, state, ring, lvl, key: null, el: card };
     });
     function place(i, a) {
       if (C.canFarm(i, a) && !warnedSpend && C.farmCost(i, a) >= C.s.points * 0.1) return careful(C.farmCost(i, a), () => { if (C.farm(i, a)) { picked = null; save(); draw(); } });
-      if (C.farm(i, a)) { picked = null; save(); draw(); return; }
+      if (C.farm(i, a)) { picked = null; save(); draw(); Music.sfx("chip"); return; }
       const st = C.farmState(i), busy = C.farmSlot(a);
       C.say(st === "locked" ? `${D.auras[i].name} hasn't opened yet` : st !== "ready" ? `${D.auras[i].name} isn't ready yet`
         : busy >= 0 ? `${a.form}s are already in ${D.auras[busy].name}` : `You need ${fmt(C.farmCost(i, a))} ${G.currency}`);
     }
-    // Dragging: a copy of the Dawn's picture follows the pointer; letting go over an aura places it.
+    // dragging: a copy of the Dawn's picture follows the pointer; letting go over an aura places it
     const zoneAt = (x, y) => document.elementFromPoint(x, y)?.closest(".fzone");
     function startDrag(e, a, chip) {
       if (e.button > 0) return;
@@ -893,6 +1003,7 @@ function startDawnClicker() {
         drag.moved = true; picked = drag.a;
         drag.ghost = h("span", { class: "fghost" }, photo(formOf(drag.a)));
         document.body.append(drag.ghost); document.body.classList.add("dragging");
+        draw();
       }
       drag.ghost.style.transform = `translate(${e.clientX - 32}px, ${e.clientY - 32}px)`;
       const z = zoneAt(e.clientX, e.clientY);
@@ -908,23 +1019,31 @@ function startDawnClicker() {
     }
     function cancelDrag() { if (drag) { drag.ghost?.remove(); drag.over?.classList.remove("over"); document.body.classList.remove("dragging"); drag = null; } }
 
-    return [[title, sub, hint, tray, h("ul", { class: "farm" }, zones.map(z => z.el))], () => {
+    return [[title, sub, stats, h("div", { class: "af-traybox" }, h("div", { class: "af-trayhead" }, h("h3", null, "Your Dawns"), hint), tray), h("ul", { class: "af-grid" }, zones.map(z => z.el))], () => {
       set(title, F.name);
-      setPlain(sub, `Drag a Dawn from your ${D.armyName} into an aura. Every Dawn of that kind is boosted for ${F.seconds / 60} minutes, then the aura regenerates for ${F.rest / 60} minute.`);
+      setPlain(sub, `Put a Dawn from your ${D.armyName} in an aura: every Dawn of that kind is boosted for ${F.seconds / 60} minutes, then the aura regenerates for ${F.rest / 60} minute.`);
       const owned = G.army.servants.filter(a => C.lv(a.id) > 0);
-      // every Dawn you've passed shows up; the ones not recruited yet are dimmed until you recruit them
-      const shown = G.army.servants.filter(a => C.lv(a.id) > 0 || C.canServe(a));
+      const shown = G.army.servants.filter(a => C.lv(a.id) > 0 || C.canServe(a)).sort((a, b) => (C.lv(b.id) > 0) - (C.lv(a.id) > 0));   // every Dawn you've passed, recruited ones first; the rest are dimmed
       if (picked && (!C.lv(picked.id) || C.farmSlot(picked) >= 0)) picked = null;
-      setPlain(hint, !owned.length ? `Recruit Dawns in the ${D.armyName} first.` : drag?.moved ? `Drop the ${drag.a.form}s on a ready aura.` : picked ? `Now tap an aura to put the ${picked.form}s in it, or tap ${picked.form} again to cancel.` : "Drag a Dawn into a ready aura (or tap a Dawn, then tap an aura).");
-      // the tray of Dawns
+      // the numbers
+      const states = D.auras.map((_, i) => C.farmState(i)), open = states.filter(x => x !== "locked").length;
+      const rests = C.s.farm.filter((f, i) => states[i] === "resting").map(f => f.rest);
+      stats.replaceChildren(
+        h("div", null, h("b", { class: "farming" }, `${states.filter(x => x === "farming").length}`), h("small", null, "Farming")),
+        h("div", null, h("b", { class: "ready" }, `${states.filter(x => x === "ready").length}`), h("small", null, "Ready")),
+        h("div", null, h("b", null, rests.length ? clock(Math.min(...rests)) : "—"), h("small", null, "Next Ready")),
+        h("div", null, h("b", null, `${open} / ${D.auras.length}`), h("small", null, "Auras Open")));
+      setPlain(hint, !owned.length ? `Recruit Dawns in the ${D.armyName} first.` : drag?.moved ? `Drop the ${drag.a.form}s on a ready aura.` : picked ? `Now tap a ready aura for the ${picked.form}s (or tap her again to cancel).` : "Drag a Dawn onto a ready aura, or tap a Dawn, then an aura.");
+      // the strip of Dawns
       const tk = shown.map(a => a.id + C.lv(a.id) + "/" + C.farmSlot(a)).join() + "|" + picked?.id;
       if (tk !== trayKey && !drag) {
         trayKey = tk;
         tray.replaceChildren(...shown.map(a => {
           const busy = C.farmSlot(a), none = !C.lv(a.id);
-          const chip = h("button", { class: `chip${busy >= 0 || none ? " busy" : ""}${picked === a ? " picked" : ""}`, "aria-pressed": picked === a, "aria-disabled": busy >= 0 || none },
-            h("span", { class: "shot" }, photo(formOf(a))),
-            h("span", { class: "ptext" }, h("b", null, a.form), h("small", null, none ? `Recruit in the ${D.armyName}` : busy >= 0 ? `In ${D.auras[busy].name}` : `${fmt(C.lv(a.id))} in the ${D.armyName}`)));
+          const chip = h("button", { type: "button", class: `af-chip${busy >= 0 ? " busy" : ""}${none ? " none" : ""}${picked === a ? " picked" : ""}`, "aria-pressed": String(picked === a), "aria-disabled": String(busy >= 0 || none),
+            title: none ? `Recruit ${a.form} in the ${D.armyName}` : busy >= 0 ? `In ${D.auras[busy].name}` : `${fmt(C.lv(a.id))} ${a.form}s` },
+            h("span", { class: "af-cpic" }, photo(formOf(a)), busy >= 0 ? h("img", { class: "af-cglow", alt: "", src: D.auras[busy].aura, draggable: "false" }) : ""),
+            h("b", null, a.form), h("small", null, plain(none ? "Recruit first" : busy >= 0 ? D.auras[busy].name : `x${fmt(C.lv(a.id))}`)));
           if (none) chip.onclick = () => { C.say(`Recruit ${a.form} in the ${D.armyName} first`); open("army"); };
           else if (busy >= 0) chip.onclick = () => C.say(`${a.form}s are already in ${D.auras[busy].name}`);
           else {
@@ -938,25 +1057,24 @@ function startDawnClicker() {
       // the auras
       const holding = picked;
       for (const z of zones) {
-        const { i, au } = z, st = C.farmState(i), f = C.s.farm[i], known = C.s.best >= au.level;
+        const { i, au } = z, st = states[i], f = C.s.farm[i], known = C.s.best >= au.level;
         const key = st + "|" + (st === "farming" ? f.who : "");
         if (z.key !== key) {
-          z.key = key; z.el.className = st;
-          z.core.replaceChildren(st === "locked" ? icon("lock") : st === "farming" ? photo(formOf(servant(f.who))) : h("span", { class: "plus" }, st === "ready" ? "+" : ""));
+          z.key = key; z.el.className = "af-card " + st;
+          z.core.replaceChildren(st === "locked" ? icon("lock") : st === "farming" ? photo(formOf(servant(f.who))) : h("span", { class: "af-plus" }, st === "ready" ? "+" : ""));
           z.zone.setAttribute("aria-label", st === "ready" ? `Put the picked Dawn in ${au.name}` : au.name);
         }
         const can = holding && C.canFarm(i, holding);
-        z.zone.classList.toggle("can", !!can);
-        z.zone.classList.toggle("cant", !!holding && !can);
-        set(z.price, st !== "ready" ? (st === "resting" ? clock(f.rest) : "") : holding ? (C.farmSlot(holding) >= 0 ? "In use" : fmt(C.farmCost(i, holding))) : "Drop here");
+        z.el.classList.toggle("can", !!can);
+        z.el.classList.toggle("cant", !!holding && !can);
+        const fill = st === "farming" ? f.left / F.seconds : st === "resting" ? 1 - f.rest / F.rest : st === "ready" ? 1 : 0;
+        z.ring.style.setProperty("--p", (fill * 100).toFixed(2));
+        setPlain(z.state, { locked: "Locked", farming: `${clock(f.left)} left`, resting: `Ready in ${clock(f.rest)}`, ready: "Ready" }[st]);
         set(z.name, st === "locked" && !known ? "???" : au.name);
-        set(z.info, `x${fmt(au.boost * C.ab("farm"))} ${G.currency} and ${C.s.dawnos.won ? G.compound.name : D.dust.name}`);
-        const fill = st === "farming" ? f.left / F.seconds : st === "resting" ? 1 - f.rest / F.rest : 0;
-        z.bar.hidden = !(st === "farming" || st === "resting");
-        z.bar.firstChild.style.width = fill * 100 + "%";
-        set(z.state, st === "locked" ? `Opens after Dawn goes beyond ${known ? au.name : "???"}`
-          : st === "farming" ? `${servant(f.who).form}s are Aura Farming · ${clock(f.left)} left`
-          : st === "resting" ? `Regenerating · ready in ${clock(f.rest)}` : "Ready");
+        setPlain(z.boost, st === "farming" ? `${servant(f.who).form}s · x${fmt(au.boost * C.ab("farm"))} ${G.currency} and ${C.s.dawnos.won ? G.compound.name : D.dust.name}`
+          : st === "locked" ? `Opens after Dawn goes beyond ${known ? au.name : "???"}` : `x${fmt(au.boost * C.ab("farm"))} ${G.currency} and ${C.s.dawnos.won ? G.compound.name : D.dust.name}`);
+        set(z.price, st === "ready" ? (holding ? (C.farmSlot(holding) >= 0 ? "In use" : `Costs ${fmt(C.farmCost(i, holding))}`) : "Drop a Dawn here") : "");
+        z.price.hidden = st !== "ready";
       }
     }];
   }
@@ -2254,10 +2372,11 @@ function startDawnClicker() {
     $("nav").append(nav[id]);
   }
   // the Hub screens fill the whole page (Dawn's card steps aside); GAME brings back the last game tab
-  const HUB = ["news", "store", "locker", "arcade", "stocks", "dawnverse", "ranks"];
+  const HUB = ["event", "news", "store", "locker", "arcade", "stocks", "dawnverse", "ranks"];
   let lastGame = "click";
   $("gameBtn").onclick = () => open(HUB.includes(tab) ? lastGame : tab);
   $("dvBtn").onclick = () => open("dawnverse");
+  $("evBtn").onclick = () => open("event");
   $("rankBtn").onclick = () => openMyProfile();
   $("newsBtn").onclick = () => goTo("news");
   const openTab = id => open(id), lastGameTab = () => lastGame;   // (for the leaderboard, further down)
@@ -2267,7 +2386,7 @@ function startDawnClicker() {
     if (!HUB.includes(id)) lastGame = id;
     const verse = C.s.dawnos.won;
     let [els, fn] = id === "army" ? (verse ? forceView() : army()) : id === "farm" ? farmView() : id === "road" ? roadView() : id === "balls" ? (C.v2() ? chamberView() : verse ? compoundView() : roadView(true))
-      : id === "news" ? newsView() : id === "store" ? storeView() : id === "locker" ? lockerView() : id === "arcade" ? Arcade.view() : id === "stocks" ? Stocks.view() : id === "dawnverse" ? dawnverseView() : id === "ranks" ? [[boardEl], () => {}] : id === "mine" ? mineView() : upgrades(id);
+      : id === "event" ? eventView() : id === "news" ? newsView() : id === "store" ? storeView() : id === "locker" ? lockerView() : id === "arcade" ? Arcade.view() : id === "stocks" ? Stocks.view() : id === "dawnverse" ? dawnverseView() : id === "ranks" ? [[boardEl], () => {}] : id === "mine" ? mineView() : upgrades(id);
     viewVerse = verse + ":" + C.s.vn;
     // the plain upgrade tabs get their name on top, like every other tab
     $("view").replaceChildren(...els); $("view").scrollTop = 0; drawView = fn;
@@ -2319,6 +2438,8 @@ function startDawnClicker() {
     $("gameBtn").classList.toggle("on", !HUB.includes(tab)); $("gameBtn").setAttribute("aria-pressed", !HUB.includes(tab));
     $("dvBtn").setAttribute("aria-pressed", tab === "dawnverse"); $("boardBtn").setAttribute("aria-pressed", tab === "ranks"); $("newsBtn").setAttribute("aria-pressed", tab === "news");
     if ((tab === "store" || tab === "locker" || tab === "arcade" || tab === "stocks") && !C.s.dawnos.won) return open("click");
+    { const ev = C.evOn(), n = ev ? C.evReady(ev) : 0; $("evBtn").hidden = !ev; $("evBtn").setAttribute("aria-pressed", tab === "event"); $("evDot").hidden = !n; $("evDot").textContent = n || "";
+      if (tab === "event" && !ev) return open("click"); }
     $("roadBtn").hidden = !roadOpen(); $("roadBtn").setAttribute("aria-pressed", tab === "road");
     if (tab === "road" && !roadOpen()) return open("click");
     const count = Object.values(nav).filter(b => !b.hidden).length;
@@ -2378,7 +2499,7 @@ function startDawnClicker() {
     C, save, draw: () => draw(), say: t => C.say(t), sfx: n => Music.sfx(n), itemArt, lookChanged, openTab: () => goTo("arcade"),
     busy: () => document.hidden || !!document.querySelector("dialog[open]") || !$("cine").hidden || !$("arena").hidden || C.fighting || document.body.classList.contains("pokeropen") || Dust.active || !!$("gauntletfx"),
   });
-  let board = { players: [], total: 0 }, lbState = "loading", myRank = null, lastSent = "", editing = false, problem = "", lbTimer = 0;
+  let board = { players: [], total: 0 }, lvBoard = { players: [], total: 0 }, lbBy = "dawns", myLRank = null, lbState = "loading", myRank = null, lastSent = "", editing = false, problem = "", lbTimer = 0;
 
   async function sendScore(name = me.name, force = false) {
     if (stopped) return;   // this tab stepped aside
@@ -2390,16 +2511,21 @@ function startDawnClicker() {
       const r = await fetch(LB.url + "/score", { method: "POST", headers: { "Content-Type": "text/plain" }, body: key, keepalive: true });
       const d = await r.json();
       if (d.namedAt) { me.namedAt = d.namedAt; saveMe(); }   // names are locked for 7 days after they're picked
-      if (r.ok) { lastSent = key; myRank = d.rank; drawBoardBtn(); }
+      if (r.ok) { lastSent = key; myRank = d.rank; myLRank = d.lrank || myLRank; drawBoardBtn(); }
       if (r.status === 429 && force) { clearTimeout(sendScore.again); sendScore.again = setTimeout(() => sendScore(name, true), 6000); }   // (too soon: a forced send tries again shortly)
       return r.status === 429 ? {} : d;
     } catch { lbState = "offline"; return { error: "The leaderboard is offline right now" }; }
   }
   async function loadBoard() {
     try {
-      const r = await fetch(LB.url + "/top", { cache: "no-store" });
+      const [r, r2] = await Promise.all([fetch(LB.url + "/top", { cache: "no-store" }), fetch(LB.url + "/top?by=level", { cache: "no-store" }).catch(() => null)]);
       if (!r.ok) throw 0;
       board = await r.json(); lbState = "ok";
+      // the Level board: verse first, then level, then Dawns (sorted here too, in case the server only knows the Dawns board)
+      const lv = r2?.ok ? await r2.json() : board, vOf = p => Math.floor(p.profile?.verse || 1);
+      lvBoard = { total: lv.total, players: [...(lv.players || [])].sort((a, b) => vOf(b) - vOf(a) || b.level - a.level || b.dawns - a.dawns).map((p, i) => ({ ...p, rank: i + 1 })) };
+      const at2 = me.name ? lvBoard.players.findIndex(p => p.name && p.name.toLowerCase() === me.name.toLowerCase()) : -1;
+      if (at2 >= 0) myLRank = at2 + 1;
       // your rank, from the list (so the button shows it right away, not only after your next score goes up)
       const at = me.name ? (board.players || []).findIndex(p => p.name && p.name.toLowerCase() === me.name.toLowerCase()) : -1;
       if (at >= 0 && (!myRank || myRank <= board.players.length)) myRank = at + 1;
@@ -2485,7 +2611,7 @@ function startDawnClicker() {
   function newsFlash(n) {
     if (document.querySelector(".newsflash")) return;
     const head = document.querySelector("header.top"), hr = head.getBoundingClientRect();
-    const leftEl = [$("dvBtn"), $("verseChip"), head.querySelector("h1")].find(e => e && !e.hidden && e.offsetParent);
+    const leftEl = [$("evBtn"), $("dvBtn"), $("verseChip"), head.querySelector("h1")].find(e => e && !e.hidden && e.offsetParent);
     const rights = [...head.querySelectorAll("button, .chip, [id$='Chip']")].filter(e => e.offsetParent && !e.hidden && e.getBoundingClientRect().left > (leftEl ? leftEl.getBoundingClientRect().right : 0) + 4);
     const from = (leftEl ? leftEl.getBoundingClientRect().right : hr.left) - hr.left + 14;
     const to = (rights.length ? Math.min(...rights.map(e => e.getBoundingClientRect().left)) : hr.right) - hr.left - 14;
@@ -2708,64 +2834,76 @@ function startDawnClicker() {
     close.onclick = shut;
     el.append(wrap); if (!quiet) { close.focus(); Music.sfx("notice"); }
   }
+  C.named = () => !!me.name;
+  C.onEvDone = (e, c) => { C.say(`${e.name} challenge done: ${c.name}! Claim it on the event page`); Music.sfx("notice"); };
   const myBanner = () => (C.s.dawnos.won || C.s.look.equip.banner === "banner-dev") && COSMETICS.get(C.s.look.equip.banner) ? C.s.look.equip.banner : "banner-none";
   // Each row: the player's banner behind it, with their level big and faded on the left
+  /* THE RANKS: your standing on top (your rank, and how far it is to the player above you), the top three as big cards with their
+     banners, then everyone else as clean rows (rank, Dawn picture, name, verse and level, Dawns). Any player opens their profile. */
+  const isMe = p => !!me.name && p.name.toLowerCase() === me.name.toLowerCase();
+  const picOf = p => { const n = isMe(p) ? (myProfile().shows || myProfile().clicking) : (p.profile?.shows || p.profile?.clicking); return photo({ image: dawnPic(n), name: n || "Dawn" }); };
+  const meta = p => { if (lbBy === "level") return `${fmt(p.dawns)} ${G.currency}`; const vn = Math.floor((isMe(p) ? myProfile().verse : p.profile?.verse) || 0); return `${vn ? `Verse ${vn} · ` : ""}Level ${Number(p.level).toLocaleString("en-US")}`; };
+  const bannerOf = p => { const pick = isMe(p) ? myBanner() : p.banner; return COSMETICS.get(pick)?.kind === "banner" ? pick : "banner-none"; };
+  const openP = p => showProfile(p, isMe(p));
+  const keyOpen = p => e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openP(p); } };
   function row(p, mine) {
-    // your own row always shows the banner you have on right now
-    const vn = Math.floor((mine ? myProfile().verse : p.profile?.verse) || 0);   // their verse (after Dawnos)
-    const pick = mine ? myBanner() : p.banner, lvl = Number(p.level).toLocaleString("en-US"), bn = COSMETICS.get(pick)?.kind === "banner" ? pick : "banner-none";
-    return h("li", { class: `rank${mine ? " me" : ""}${p.rank <= 3 ? " top" + p.rank : ""}${bn !== "banner-none" ? " has-bn" : ""}`, tabindex: "0", role: "button", "aria-label": `${p.name}'s profile`,
-      onclick: () => showProfile(p, mine), onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showProfile(p, mine); } } },
-      banner(bn),
-      h("span", { class: "place" }, `#${p.rank}`),
-      h("span", { class: "who" }, h("b", null, raw(p.name)),
-        h("span", { class: "vlvl" }, vn ? h("b", { class: "vlabel" }, h("small", null, "VERSE"), String(vn)) : "",
-          h("b", { class: "lvl", "aria-label": `Level ${lvl}` }, h("small", null, "LVL"), lvl))),
-      h("span", { class: "amt" }, h("b", null, fmt(p.dawns)), h("small", null, G.currency)));
+    const bn = bannerOf(p);
+    return h("li", { class: `rk-row${mine ? " me" : ""}${bn !== "banner-none" ? " has-bn" : ""}`, tabindex: "0", role: "button", "aria-label": `${p.name}'s profile`, onclick: () => openP(p), onkeydown: keyOpen(p) },
+      bn !== "banner-none" ? h("span", { class: "rk-bn", "aria-hidden": "true" }, banner(bn)) : "",
+      h("span", { class: "rk-no" }, String(p.rank)),
+      h("span", { class: "rk-av" }, picOf(p)),
+      h("span", { class: "rk-who" }, h("b", null, raw(p.name), mine ? h("span", { class: "rk-you" }, "You") : "", COSMETICS.get(bn)?.text ? h("span", { class: "rk-bntag" }, COSMETICS.get(bn).text) : ""), h("small", null, meta(p))),
+      amt(p, "rk-amt"));
   }
-
-  // the top three on steps, with the Dawn each one is clicking as
+  // what a row ranks by: Dawns, or the level (with the verse under it)
+  const amt = (p, cls) => lbBy === "level" ? h("span", { class: cls }, h("b", null, `Level ${Number(p.level).toLocaleString("en-US")}`), h("small", null, `Verse ${Math.floor((isMe(p) ? myProfile().verse : p.profile?.verse) || 1)}`))
+    : h("span", { class: cls }, h("b", null, fmt(p.dawns)), h("small", null, G.currency));
+  // the top three: big cards with their banners
+  const cur = () => lbBy === "level" ? lvBoard : board, curRank = () => lbBy === "level" ? myLRank : myRank;
   function podium() {
-    const top = board.players.slice(0, 3);
+    const top = cur().players.slice(0, 3);
     if (!top.length) return "";
-    const step = (p, place) => {
-      if (!p) return h("div", { class: `step s${place} empty` });
-      const vn = Math.floor(p.profile?.verse || 0);
-      return h("button", { type: "button", class: `step s${place}`, onclick: () => showProfile(p, me.name && p.name.toLowerCase() === me.name.toLowerCase()) },
-        h("span", { class: "spic" }, photo({ image: dawnPic(p.profile?.shows || p.profile?.clicking), name: p.profile?.shows || p.profile?.clicking || "Dawn" })),
-        h("b", { class: "sname" }, raw(p.name)), h("small", null, `${vn ? `Verse ${vn} · ` : ""}Lvl ${Number(p.level).toLocaleString("en-US")}`),
-        h("span", { class: "sblock" }, h("b", null, `#${place}`), h("small", null, `${fmt(p.dawns)} ${G.currency}`)));
-    };
-    return h("div", { class: "podium", "aria-label": "Top three" }, step(top[1], 2), step(top[0], 1), step(top[2], 3));
+    const card = (p, place) => h("button", { type: "button", class: `rk-top p${place}${isMe(p) ? " me" : ""}`, onclick: () => openP(p) },
+      h("span", { class: "rk-tbn", "aria-hidden": "true" }, banner(bannerOf(p))),
+      h("span", { class: "rk-medal" }, `#${place}`),
+      h("span", { class: "rk-tav" }, picOf(p)),
+      h("b", { class: "rk-tname" }, raw(p.name)), h("small", { class: "rk-tmeta" }, meta(p)),
+      amt(p, "rk-tamt"));
+    return h("div", { class: "rk-podium", "aria-label": "Top three" }, ...top.map((p, k) => card(p, k + 1)));
+  }
+  // your standing: your rank, and what it takes to pass the player above you
+  function standing() {
+    if (!me.name) return h("div", { class: "rk-mine join" }, h("div", null, h("b", null, "Join the Ranks"), h("small", null, plain("Pick a name in Settings to show up here. Your name is public, so use a nickname."))),
+      h("button", { type: "button", class: "small main", onclick: () => { showBoard(false); openSettings(); } }, "Pick a Name"));
+    const rk = curRank(), B = cur();
+    const mineRow = B.players.find(isMe) || { rank: rk || "–", name: me.name, level: C.s.level, dawns: Math.floor(C.s.points), banner: myBanner() };
+    const above = rk > 1 ? B.players.find(p => p.rank === rk - 1) : null;
+    const lvGap = above && Math.floor(above.profile?.verse || 1) === Math.floor(myProfile().verse || 1) ? Math.max(1, above.level - mineRow.level) : 0;
+    const gapText = !above ? meta(mineRow) : lbBy === "level" ? (lvGap ? `${lvGap.toLocaleString("en-US")} level${lvGap === 1 ? "" : "s"} to pass ${above.name}` : `Next up: ${above.name}`) : `${fmt(Math.max(0, above.dawns - mineRow.dawns))} ${G.currency} to pass ${above.name}`;
+    return h("div", { class: "rk-mine" },
+      h("span", { class: "rk-mav" }, picOf(mineRow)),
+      h("div", { class: "rk-mwho" }, h("small", null, "Your Rank"), h("b", null, rk ? `#${fmt(rk)}` : "Not ranked yet"),
+        h("span", null, plain(rk === 1 ? "You're at the top!" : gapText))),
+      h("button", { type: "button", class: "small", onclick: () => openP(mineRow) }, "My Profile"));
   }
   function drawBoard() {
     const el = boardEl;
     if (!el.open) return;
-    let you;
-    if (!me.name) {   // names are only picked and changed in Settings
-      you = h("div", { class: "you join" },
-        h("b", null, "Join the Leaderboard"),
-        h("div", { class: "row" }, h("button", { class: "small main", type: "button", onclick: () => { showBoard(false); openSettings(); } }, "Pick a Name in Settings")),
-        h("small", null, plain("Your name is public, so use a nickname.")));
-    } else {
-      you = h("div", { class: "you" },
-        h("span", null, "Playing as ", h("b", null, raw(me.name)), myRank ? ` · #${myRank}` : ""));   // (names are changed in Settings only)
-    }
-    const list = board.players.map(p => row(p, me.name && p.name.toLowerCase() === me.name.toLowerCase()));
-    if (me.name && myRank > board.players.length && board.players.length)
-      list.push(h("li", { class: "gap", "aria-hidden": "true" }, "⋯"), row({ rank: myRank, name: me.name, level: C.s.level, dawns: Math.floor(C.s.points), banner: myBanner() }, true));
+    const B = cur(), rk = curRank();
+    const rest = B.players.slice(3).map(p => row(p, isMe(p)));
+    if (me.name && rk > B.players.length && B.players.length)
+      rest.push(h("li", { class: "rk-gap", "aria-hidden": "true" }, "⋯"), row({ rank: rk, name: me.name, level: C.s.level, dawns: Math.floor(C.s.points), banner: myBanner() }, true));
     const note = lbState === "offline" ? "The leaderboard is offline right now. Your game still saves."
-      : lbState === "loading" ? "Loading…" : !board.players.length ? "No one is on the leaderboard yet. Be the first!"
-      : `${board.total} player${board.total === 1 ? "" : "s"}`;
+      : lbState === "loading" ? "Loading…" : !board.players.length ? "No one is on the leaderboard yet. Be the first!" : "";
     const keepProfile = el.querySelector(".profile");   // a profile that's open stays open when the board refreshes
     queueMicrotask(() => keepProfile && !el.querySelector(".profile") && el.append(keepProfile));
-    el.replaceChildren(h("div", { class: "binner" },   // padding lives in here, so a click on the dialog itself means outside
-      h("div", { class: "bhead tabhead" }, h("h2", null, "Leaderboard"),
-        myRank && me.name ? h("span", { class: "ranktag" }, `You Are #${myRank} · ${fmt(board.total || board.players.length)} Players`) : h("span"),
-        h("span")),
-      me.name && !editing ? "" : you,
-      h("div", { class: "bbody" }, podium(), h("ol", { class: "ranks" }, ...list)),
-      h("p", { class: `bnote${lbState === "offline" ? " off" : ""}` }, plain(note))));
+    el.replaceChildren(h("div", { class: "binner rk" },   // padding lives in here, so a click on the dialog itself means outside
+      h("div", { class: "rk-head" }, h("h2", null, "Ranks"), h("span", { class: "rk-count" }, plain(board.total || board.players.length ? `${fmt(board.total || board.players.length)} players` : "")),
+        h("div", { class: "rk-by", role: "tablist", "aria-label": "Leaderboard" }, [["dawns", "Dawns"], ["level", "Level"]].map(([id, label]) =>
+          h("button", { type: "button", role: "tab", "aria-selected": String(lbBy === id), onclick: () => { if (lbBy !== id) { lbBy = id; drawBoard(); } } }, label)))),
+      standing(),
+      h("div", { class: "bbody" }, podium(), rest.length ? h("ol", { class: "rk-list", start: 4 }, ...rest) : ""),
+      note ? h("p", { class: `bnote${lbState === "offline" ? " off" : ""}` }, plain(note)) : ""));
   }
   // The leaderboard is a pop-up window. Esc, the × or clicking outside it closes it.
   function showBoard(open) {
@@ -3125,6 +3263,38 @@ function startDawnClicker() {
   /* ---------- start ---------- */
   titlePage();
   // On phones the tabs stick just under the top bar, whose height changes with what it shows.
+  /* PHONES: the Hub is one round button at the bottom. Tap it and the menu fans out above it in a half circle (two rings);
+     tap a choice, the button again, or anywhere else to close it. The choices are the same buttons as the side rail on a computer. */
+  {
+    const rail = $("rail"), orb = rail.querySelector(".orb"), phone = matchMedia("(max-width: 760px)");
+    const menuBtn = h("button", { type: "button", class: "radbtn", id: "radBtn", "aria-label": "Menu", "aria-expanded": "false" },
+      h("span", { class: "radicon", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("i", { class: "raddot", hidden: true }));
+    const shade = h("div", { class: "radshade", "aria-hidden": "true" });
+    rail.append(shade, menuBtn);
+    const items = () => [...orb.children].filter(b => b.tagName === "BUTTON" && !b.hidden);
+    function layout() {
+      // GAME sits at the top of the outer ring; the rest fill the inner ring first, then the outer one around it
+      const all = items(), game = all.find(b => b.id === "gameBtn"), rest = all.filter(b => b !== game), n = all.length;
+      const inner = n > 5 ? Math.min(4, Math.floor(rest.length / 2)) : rest.length;
+      const out2 = rest.slice(inner); if (game) out2.splice(Math.floor(out2.length / 2), 0, game);
+      const list = [...rest.slice(0, inner), ...out2], outer = list.length - inner;
+      const W = innerWidth, R2 = Math.min(178, W / 2 - 34), R1 = Math.min(98, R2 * .55);
+      list.forEach((b, i) => {
+        const ring = i < inner ? 0 : 1, k = ring ? i - inner : i, m = ring ? outer : inner, r = ring ? R2 : R1;
+        const span = ring ? [158, 22] : [150, 30], a = (m === 1 ? 90 : span[0] - (span[0] - span[1]) * k / (m - 1)) * Math.PI / 180;
+        b.style.setProperty("--x", (Math.cos(a) * r).toFixed(1) + "px"); b.style.setProperty("--y", (-Math.sin(a) * r).toFixed(1) + "px");
+        b.style.setProperty("--d", (i * 22) + "ms");
+      });
+    }
+    const setOpen = on => { rail.classList.toggle("radopen", on); menuBtn.setAttribute("aria-expanded", on); if (on) layout(); };
+    menuBtn.onclick = () => setOpen(!rail.classList.contains("radopen"));
+    shade.onclick = () => setOpen(false);
+    orb.addEventListener("click", e => { if (phone.matches && e.target.closest("button")) setTimeout(() => setOpen(false), 60); });
+    addEventListener("keydown", e => { if (e.key === "Escape") setOpen(false); });
+    addEventListener("resize", () => rail.classList.contains("radopen") && layout());
+    // a dot on the button when something inside has news
+    setInterval(() => { menuBtn.querySelector(".raddot").hidden = !items().some(b => b.querySelector(".newsdot:not([hidden]), .evdot:not([hidden]), .chatdot:not([hidden])")); }, 1000);
+  }
   new ResizeObserver(() => document.documentElement.style.setProperty("--topH", document.querySelector(".top").offsetHeight + "px")).observe(document.querySelector(".top"));
   document.title = G.title; set($("title"), G.title); set($("currency"), G.currency);
   $("clicker").setAttribute("aria-label", "Click Dawn to earn " + G.currency);

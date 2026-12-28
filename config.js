@@ -613,6 +613,8 @@ const GAME = {
       { id: "front", name: "Dawnfront", image: "images/dawnfront.jpg", ability: "helpers", per: 0.15, stage: 10 },
       { id: "noir", name: "Dawn Noir", image: "images/dawn-noir.jpg", ability: "lucky", per: 0.08, stage: 11 },
       { id: "lander", name: "Dawnlander", image: "images/dawnlander.jpg", ability: "all", per: 0.10, stage: 12 },
+      // event Dawns: the prize for an event's final challenge (yours for good once you claim it)
+      { id: "grape", name: "Grape Dawn", image: "images/grape-dawn.jpg", ability: "click", per: 0.15, event: "newdawn", prize: "nd-final" },
       // gift Dawns: never earned, only given (see "gifts" below)
       { id: "pearl", name: "Dawn Pearl", image: "images/dawn-pearl.jpg", ability: "none", per: 0, gift: true },   // just a look: no ability
       { id: "hat", name: "Dawn in the Hat", image: "images/dawn-in-the-hat.jpg", ability: "none", per: 0, gift: true },   // just a look: no ability
@@ -656,9 +658,9 @@ const GAME = {
     { t: "2026-12-25T12:00:00Z", tag: "Update", title: "Further Into the Dawnverse",
       text: "Dawn Poker comes into your room: play at the new AR table on a Meta Quest 3 with your hands, and dress them up with new hand models and accessories. You can also link your computer and your Quest to play the same game on both, and there are new upgrades, shop items and Phase Up changes.",
       link: "notes/further-into-the-dawnverse.html", linkText: "Read the Update Notes" },
-    { t: "2026-12-27T20:00:00Z", tag: "Update", title: "The Dawnhogs Update (Verse 2, Stage 2)",
-      text: "Stage 2 of Verse 2 is here, after the Ender Dragdawn! There are new upgrades and shop items, redesigned player profiles where you choose what others see and add a GIF, a big Dawn Mine update, a new Power Chamber and more for AR Poker.",
-      link: "notes/the-dawnhogs-update.html", linkText: "Read the Update Notes" },
+    { t: "2026-12-27T20:00:00Z", tag: "Update", title: "New Dawnyears Update (Verse 2, Stage 2)",
+      text: "Stage 2 of Verse 2 is here, after the Ender Dragdawn, and the New Dawnyears event is on! There are new upgrades and shop items, redesigned player profiles where you choose what others see and add a GIF, a big Dawn Mine update, a new Power Chamber and more for AR Poker.",
+      link: "notes/new-dawnyears-update.html", linkText: "Read the Update Notes" },
   ],
   badges: [
     { id: "temu",          name: "Temu Takedown",     image: "images/badges/temu.png",          how: "Beat Temu Dawn" },
@@ -666,6 +668,7 @@ const GAME = {
     { id: "dawnos",        name: "Dawnos Slayer",     image: "images/badges/dawnos.png",        how: "Beat Dawnos" },
     { id: "dawnlander",    name: "Lander Down",       image: "images/badges/dawnlander.png",    how: "Beat Dawnlander" },
     { id: "injected",      name: "Serum Shot",        image: "images/badges/injected.png",      how: "Inject a Dawn with Compound D" },
+    { id: "fully-boosted", name: "Fully Boosted",     image: "images/badges/fully-boosted.png", how: "Boost every Dawnverse phase's Dawn with Compound D" },
     { id: "soldier",       name: "Soldier Down",      image: "images/badges/soldier.png",       how: "Beat Soldier Dawn" },
     { id: "dragon",        name: "The End",           image: "images/badges/dragon.png",        how: "Beat the Ender Dragdawn" },
     { id: "egg",           name: "Dawnverse Saved",   image: "images/badges/egg.png",           how: "Beat Dr. Egg Dawn" },
@@ -722,6 +725,49 @@ const GAME = {
      Click ones make every click stronger (the Dawnverse clicks' share too); helper ones make helpers and the Dawnverse helpers' support stronger.
      They're a bonus: the game is balanced without them, and they make it a bit faster. */
   // Each one only goes up to level davidMax, and they're very expensive (in David Dust to unlock, in Dawns to level up).
+  /* EVENTS: limited-time events. While one is on, everything you earn is multiplied by "times" (Dawns from clicks and every second,
+     David Dust, Compound D and XP). Challenges give Shop Coupons, spent on the event's coupon items in the Store or on the event page.
+     Times are UTC: New Dawnyears runs from Dec 28 at 11:00 AM to Jan 2 at 11:59 PM, Indiana time.
+     A challenge only shows once you can do it ("need"); everything here works on a computer, a phone or a tablet. */
+  events: [
+    { id: "newdawn", name: "New Dawnyears", from: "2026-12-28T16:00:00Z", to: "2027-01-03T04:59:59Z", times: 1.5,
+      blurb: "Ring in the new year with Dawn: everything you earn is boosted, the Seasonal Store has new items, and challenges give Shop Coupons.",
+      // Shop Coupons can also buy a Store discount: each "cost" coupons takes "step"% off everything in the Store that costs Dawns or
+      // David Dust, up to "most"%. Coupon items keep their coupon price. The discount ends with the event.
+      discount: { step: 5, most: 50, cost: 1 },
+      /* challenges open over the event ("day": days after it starts, 0 = right away), and progress only counts from when one opens,
+         so they can't all be done on the first day. "daily": count the days you did it at least that many times.
+         Upgrades count each purchase (buying x10 or Max is one), not each level bought. */
+      challenges: [
+        // everyone
+        { id: "nd-clicks1", area: "Clicking", name: "First Taps of the Year", desc: "Click Dawn 2,500 times.", stat: "clicks", goal: 2500, coupons: 1, day: 0 },
+        { id: "nd-clicks2", area: "Clicking", name: "Countdown Clicker", desc: "Click Dawn 25,000 times.", stat: "clicks", goal: 25000, coupons: 3, day: 1 },
+        { id: "nd-levels1", area: "Levels", name: "Level Up the Year", desc: "Gain 50 levels.", stat: "levels", goal: 50, coupons: 1, day: 0 },
+        { id: "nd-levels2", area: "Levels", name: "Climbing Into 2027", desc: "Gain 300 levels.", stat: "levels", goal: 300, coupons: 3, day: 2 },
+        { id: "nd-buys1", area: "Upgrades", name: "Shopping Spree", desc: "Buy Click, Helper or Boost upgrades 75 times.", stat: "buys", goal: 75, coupons: 1, day: 0 },
+        { id: "nd-buys2", area: "Upgrades", name: "Resolution: More Upgrades", desc: "Buy Click, Helper or Boost upgrades 400 times.", stat: "buys", goal: 400, coupons: 2, day: 2 },
+        { id: "nd-time", area: "Playing", name: "Stay Up Till Midnight", desc: "Play for 3 hours.", stat: "time", goal: 10800, coupons: 2, day: 1 },
+        { id: "nd-days", area: "Playing", name: "Every Day of the New Year", desc: "Play on 5 different days during the event.", stat: "days", goal: 5, coupons: 3, day: 0 },
+        { id: "nd-chat", area: "Chat", name: "Happy New Dawn!", desc: "Send a message in Global Chat on 3 different days.", stat: "chat", daily: 1, goal: 3, coupons: 1, need: "name", day: 0 },
+        // after Dawnos
+        { id: "nd-look", area: "Store", name: "New Year, New Look", desc: "Buy 3 items in the Store.", stat: "looks", goal: 3, coupons: 1, need: "dawnos", day: 1 },
+        { id: "nd-arcade1", area: "Arcade", name: "Arcade Night", desc: "Play 5 arcade games.", stat: "arcade", goal: 5, coupons: 1, need: "dawnos", day: 0 },
+        { id: "nd-arcade2", area: "Arcade", name: "Arcade Regulars", desc: "Play 2 or more arcade games on 4 different days.", stat: "arcade", daily: 2, goal: 4, coupons: 2, need: "dawnos", day: 1 },
+        { id: "nd-stocks", area: "Stocks", name: "New Year's Portfolio", desc: "Make 3 or more stock trades on 3 different days.", stat: "trades", daily: 3, goal: 3, coupons: 2, need: "dawnos", day: 0 },
+        { id: "nd-poker", area: "Poker", name: "Card Nights", desc: "Play 5 or more hands of poker on 3 different days.", stat: "poker", daily: 5, goal: 3, coupons: 2, need: "poker", day: 1 },
+        // Dawnku and the Dawnverse
+        { id: "nd-farm", area: "Aura Farm", name: "Fresh Auras", desc: "Start 12 farms in the Aura Farm.", stat: "farms", goal: 12, coupons: 2, need: "ku", day: 0 },
+        { id: "nd-recruit", area: "Dawn Force", name: "Recruiting Season", desc: "Recruit 250 Dawns into the Dawn Force.", stat: "recruits", goal: 250, coupons: 2, need: "verse", day: 1 },
+        { id: "nd-inject", area: "Compound D", name: "A Fresh Dose", desc: "Boost a Dawn with Compound D.", stat: "injects", goal: 1, coupons: 2, need: "inject", day: 2 },
+        { id: "nd-phase", area: "My Dawnverse", name: "Into the Next Phase", desc: "Phase Up once.", stat: "phases", goal: 1, coupons: 3, need: "phase", day: 2 },
+        // Verse 2
+        { id: "nd-charge", area: "Power Chamber", name: "Fully Charged for 2027", desc: "Put Dawns in Power Chamber stations 20 times.", stat: "charges", goal: 20, coupons: 2, need: "v2", day: 1 },
+        { id: "nd-dig", area: "Dawn Mine", name: "Mining the New Year", desc: "Dig up 300 ores in the Dawn Mine.", stat: "dug", goal: 300, coupons: 2, need: "v2", day: 0 },
+        // the final challenge: claim all the others you can see, and Grape Dawn joins your Dawn Force
+        { id: "nd-final", area: "Grand Finale", name: "Grape Expectations", desc: "Claim every other New Dawnyears challenge open to you.", final: true, dawn: "grape", coupons: 0, need: "verse" },
+        { id: "nd-craft", area: "Dawn Mine", name: "Crafted Resolutions", desc: "Craft 6 things at a Crafting Table.", stat: "crafts", goal: 6, coupons: 2, need: "v2", day: 1 },
+      ] },
+  ],
   davidMax: 5,
   davidUps: [
     { id: "d1",  name: "David's Fist",          icon: "hand",     type: "click",   times: 1.02,  unlock: 1e10, cost: 1e25, growth: 12 },

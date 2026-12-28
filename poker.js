@@ -28,6 +28,7 @@ const DawnPoker = (() => {
     return e;
   };
   const fmt = n => host.fmt(n);
+  Core.pokerHere = () => desktop();   // (the New Dawnyears Poker challenge only shows where you can play)
   const desktop = () => matchMedia("(pointer: fine)").matches && !/Mobi|Android|iPhone|iPad|iPod|Silk|Kindle/i.test(navigator.userAgent) && innerWidth >= 1000 && innerHeight >= 600;
   async function call(path, body) {
     const url = host.url + path + (body ? "" : (path.includes("?") ? "&" : "?") + "token=" + host.token());
@@ -347,6 +348,7 @@ const DawnPoker = (() => {
     if (potEl && swept && v.pot > o.pot) potEl.animate([{ scale: .85, opacity: .3 }, { scale: 1.08, offset: .7 }, { scale: 1, opacity: 1 }], { duration: 700, easing: ease, fill: "backwards" });
     // the hand is over: the pot flies to whoever won, and everyone sees what they won or lost
     if (v.results.length && JSON.stringify(v.results) !== JSON.stringify(o.results || [])) {
+      if (v.me != null) Core.evStat("poker");   // (a hand you played: New Dawnyears challenge)
       const wait = swept ? 450 : 0, src = before.pot || (potEl && [potEl.cloneNode(true), potAt]);
       if (potEl) potEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: wait, fill: "forwards" });
       const won = {};

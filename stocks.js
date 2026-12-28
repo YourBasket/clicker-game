@@ -78,7 +78,7 @@ const Stocks = (() => {
     dust = Math.floor(dust);
     if (!bySym[sym] || !(dust > 0) || dust > C.s.product) return false;
     const p = price(sym), shares = dust * (1 - FEE) / p, s = S();
-    C.s.product -= dust; s.hold[sym] = held(sym) + shares; s.cost[sym] = (s.cost[sym] || 0) + dust; s.trades++;
+    C.s.product -= dust; s.hold[sym] = held(sym) + shares; s.cost[sym] = (s.cost[sym] || 0) + dust; s.trades++; C.evStat("trades");
     log({ t: Date.now(), sym, side: "buy", shares, price: p, dust });
     host.save(); host.draw(); host.sfx("chips");
     host.say(`Bought ${fmt(shares)} ${sym} for ${fmt(dust)} David Dust`);
@@ -89,7 +89,7 @@ const Stocks = (() => {
     if (!(have > 0) || !(part > 0)) return false;
     part = Math.min(1, part);
     const p = price(sym), shares = have * part, got = Math.floor(shares * p * (1 - FEE)), cost = (s.cost[sym] || 0) * part;
-    C.s.product += got; s.made += got - cost; s.trades++; if (got > cost) s.wins++;
+    C.s.product += got; s.made += got - cost; s.trades++; C.evStat("trades"); if (got > cost) s.wins++;
     if (part >= 1) { delete s.hold[sym]; delete s.cost[sym]; } else { s.hold[sym] = have - shares; s.cost[sym] -= cost; }
     log({ t: Date.now(), sym, side: "sell", shares, price: p, dust: got });
     host.save(); host.draw(); host.sfx("slot");

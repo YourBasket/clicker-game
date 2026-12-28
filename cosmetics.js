@@ -323,6 +323,23 @@ const COSMETICS = (() => {
     // Fall
     { id: "banner-autumn", kind: "banner", name: "Autumn Leaves", dawns: 1.5e16, season: "fall", bg: "linear-gradient(90deg, #2a1200, #c2410c 60%, #f59e0b)", emoji: "🍂" },
     { id: "fx-leaves", kind: "fx", name: "Falling Leaves", dawns: 1e16, season: "fall", glyphs: ["🍂", "🍁", "🍃"], colors: ["#fff"] },
+    // ---- NEW DAWNYEARS (the event: only while it's on). The first eight cost Dawns, the rest cost Shop Coupons from the event's challenges ----
+    { id: "banner-ndy-countdown", kind: "banner", name: "Countdown", dawns: 2e16, season: "newdawn", bg: "radial-gradient(circle at 85% 50%, #ffd76a44, transparent 35%), linear-gradient(90deg, #07051a, #1a1240 60%, #3a2a00)", emoji: "⏳" },
+    { id: "banner-ndy-confetti", kind: "banner", name: "Confetti Drop", dawns: 2.5e16, season: "newdawn", bg: "radial-gradient(circle at 70% 30%, #ff4fd855 0 3px, transparent 4px) 0 0 / 22px 18px, radial-gradient(circle at 30% 70%, #3ad1ff55 0 3px, transparent 4px) 0 0 / 26px 20px, linear-gradient(90deg, #120a2a, #4c1d95 60%, #f0abfc)", emoji: "🎊" },
+    { id: "fx-ndy-confetti", kind: "fx", name: "New Year Confetti", dawns: 1.2e16, season: "newdawn", glyphs: ["🎊", "🎉", "✨"], colors: ["#fff"] },
+    { id: "fx-ndy-midnight", kind: "fx", name: "Midnight", dawns: 1.5e16, season: "newdawn", glyphs: ["🕛", "⭐", "🌙"], colors: ["#fff"] },
+    { id: "cursor-ndy-sparkler", kind: "cursor", name: "Sparkler", dawns: 1.2e16, season: "newdawn", hot: [5, 5], svg: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="M9 9 L28 28" stroke="#6b6b6b" stroke-width="3" stroke-linecap="round"/><path d="M9 9 L16 16" stroke="#3a3a3a" stroke-width="3.4" stroke-linecap="round"/><g stroke="#ffd76a" stroke-width="1.6" stroke-linecap="round"><path d="M7 7 L2 2M7 7 L7 1M7 7 L1 7M7 7 L11 3M7 7 L3 11"/></g><circle cx="7" cy="7" r="2.6" fill="#fff6c8"/></svg>' },
+    { id: "bg-ndy-skyline", kind: "bg", name: "Midnight Skyline", dawns: 3e16, season: "newdawn" },
+    { id: "border-ndy-gold", kind: "border", name: "Golden Midnight", dawns: 2e16, season: "newdawn" },
+    { id: "style-ndy-glitter", kind: "style", name: "Glitter", dawns: 2.5e16, season: "newdawn" },
+    { id: "banner-ndy-2027", kind: "banner", name: "Hello 2027", coupons: 4, season: "newdawn", text: "2027", bg: "radial-gradient(circle at 90% 50%, #ffd76a66, transparent 30%), linear-gradient(90deg, #0a0620, #2a1a60 55%, #c79a1e)", emoji: "🥳" },
+    { id: "border-ndy-fireworks", kind: "border", name: "Fireworks Frame", coupons: 6, season: "newdawn" },
+    { id: "bg-ndy-fireworks", kind: "bg", name: "Fireworks Show", coupons: 8, season: "newdawn" },
+    { id: "fx-ndy-poppers", kind: "fx", name: "Party Poppers", coupons: 3, season: "newdawn", glyphs: ["🎉", "🎆", "🎇"], colors: ["#fff"] },
+    { id: "gif-ndy-happy", kind: "gif", name: "Happy New Dawn", gif: "happy-new-dawn", coupons: 4, season: "newdawn" },
+    { id: "music-ndy", kind: "music", name: "Auld Lang Dawn", song: "Auld Lang Dawn", coupons: 5, season: "newdawn" },
+    { id: "cursor-ndy-star", kind: "cursor", name: "Shooting Star", coupons: 2, season: "newdawn", hot: [26, 6], svg: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><defs><linearGradient id="t" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9b6bff" stop-opacity="0"/><stop offset="1" stop-color="#ffd76a"/></linearGradient></defs><path d="M2 30 L24 8" stroke="url(#t)" stroke-width="5" stroke-linecap="round"/><path d="M26 1.5l1.6 3.4 3.7.5-2.7 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.6 3.7-.5z" fill="#ffd76a" stroke="#7a4a00" stroke-width=".8"/></svg>' },
+    { id: "style-ndy-midnight", kind: "style", name: "Midnight Glow", coupons: 3, season: "newdawn" },
     // Thanksgiving
     { id: "banner-harvest", kind: "banner", name: "Harvest", dawns: 2e16, season: "thanksgiving", bg: "linear-gradient(90deg, #2a1200, #92400e 55%, #fbbf24)", emoji: "🦃" },
     { id: "fx-feast", kind: "fx", name: "Feast", dawns: 1e16, season: "thanksgiving", glyphs: ["🦃", "🥧", "🌽"], colors: ["#fff"] },
@@ -330,6 +347,8 @@ const COSMETICS = (() => {
   /* SEASONS and holidays in the United States, by date: from / to = [month, day] (both days included).
      Holidays are listed first. Several can be on at once (like Christmas and Winter). */
   const SEASONS = [
+    // events run at exact times (see GAME.events), not by the date
+    ...(typeof GAME !== "undefined" ? GAME.events || [] : []).map(e => ({ id: e.id, name: e.name, at: [Date.parse(e.from), Date.parse(e.to)], to: [new Date(e.to).getMonth() + 1, new Date(e.to).getDate()] })),
     { id: "newyear", name: "New Year", from: [12, 27], to: [1, 7] },
     { id: "valentine", name: "Valentine's Day", from: [2, 1], to: [2, 15] },
     { id: "stpatrick", name: "St. Patrick's Day", from: [3, 10], to: [3, 18] },
@@ -345,7 +364,7 @@ const COSMETICS = (() => {
   const md = d => (d.getMonth() + 1) * 100 + d.getDate();
   function seasonsNow(date = new Date()) {
     const t = md(date);
-    return SEASONS.filter(s => { const a = s.from[0] * 100 + s.from[1], b = s.to[0] * 100 + s.to[1]; return a <= b ? t >= a && t <= b : t >= a || t <= b; });
+    return SEASONS.filter(s => { if (s.at) return +date >= s.at[0] && +date <= s.at[1]; const a = s.from[0] * 100 + s.from[1], b = s.to[0] * 100 + s.to[1]; return a <= b ? t >= a && t <= b : t >= a || t <= b; });
   }
   const by = Object.fromEntries(L.map(c => [c.id, c]));
   return { list: L, get: id => by[id], seasons: SEASONS, seasonsNow, inSeason: c => !c.season || seasonsNow().some(s => s.id === c.season),

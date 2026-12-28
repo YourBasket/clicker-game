@@ -41,7 +41,7 @@ const Arcade = (() => {
   const unit = () => Math.max(1e5, Math.round(C.productRate()));
   // in the games, each speck is worth a fifth of a second of it (at least 20K), and less again in some games
   const GAME_SHARE = { dawnman: 1, invaders: 1, dawnout: 1, dawntris: 1, snake: .3 };
-  const playUnit = id => Math.max(2.5e4, Math.round(C.productRate() * .25)) * (GAME_SHARE[id] ?? 1);   // (a bit more since The Dawnhogs Update: was .2)
+  const playUnit = id => Math.max(2.5e4, Math.round(C.productRate() * .25)) * (GAME_SHARE[id] ?? 1);   // (a bit more since the New Dawnyears Update: was .2)
   function give(r) {
     const a = A();
     if (r.tokens) a.tokens = Math.min(9999, a.tokens + r.tokens);
@@ -188,7 +188,7 @@ const Arcade = (() => {
     if (!g || !C.s.dawnos.won) return;
     if (A().tokens < 1) return host.say("You need a Dawn Token to play. You get more each day, and from challenges.");
     if (!dlg) build();
-    A().tokens--;
+    A().tokens--; C.evStat("arcade");
     stat("played", 1, true); stat("g_" + id, 1, true);
     host.save(); host.draw();
     start(g);
@@ -344,7 +344,7 @@ const Arcade = (() => {
     if (!run) return;
     if (A().tokens < 1) return host.say("You're out of Dawn Tokens. You get more tomorrow, and from challenges.");
     const g = run.g;
-    A().tokens--; stat("played", 1, true); stat("g_" + g.id, 1, true); host.save(); host.draw();
+    A().tokens--; C.evStat("arcade"); stat("played", 1, true); stat("g_" + g.id, 1, true); host.save(); host.draw();
     start(g);
   }
   function quit() {

@@ -176,6 +176,7 @@
       const r = await fetch(URL_ + "/chat", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ token: me.token, ...body }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "That didn't send. Try again.");
+      Core.evStat?.("chat");   // (New Dawnyears challenge)
       if (body.text) input.value = "";
       say(""); await poll(); list.scrollTop = list.scrollHeight;
     } catch (e) { say(e.message === "Failed to fetch" ? "The chat is offline right now." : e.message); }
