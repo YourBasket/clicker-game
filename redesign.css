@@ -2152,3 +2152,33 @@ html.bg-ndy-fireworks .scene::before { content: ""; position: absolute; inset: 0
   .pghands { grid-template-columns: 1fr; }
   .pgmoves div { grid-template-columns: 84px 1fr; }
 }
+
+/* ===== DAWNVERSE: My Stats / Global Stats tabs, and the Global Stats page ===== */
+.dvtabs { margin-left: auto; }
+.dvmine[hidden], .gs[hidden] { display: none !important; }
+.dvmine { display: contents; }
+.gs { display: flex; flex-direction: column; gap: 14px; }
+.gs-hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.gs-big.dvcum { flex: none; padding: 18px 20px; gap: 4px; }
+.gs-big b { font-size: 34px; line-height: 1.05; }
+.gs-big span { font-size: 12.5px; color: var(--muted); }
+.gs-big.lv { background: linear-gradient(135deg, #4ade8018, #4ade8006); border-color: #4ade8040; } .gs-big.lv b { color: #86efac; }
+.gs-big.ppl { background: linear-gradient(135deg, #8b5cf622, #8b5cf608); border-color: #8b5cf650; } .gs-big.ppl b { color: #c4b5fd; }
+.gs-grid { flex: none; }
+.gs-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gs-card { padding: 16px 18px; border-radius: 16px; background: #ffffff07; border: 1px solid #ffffff12; display: grid; gap: 10px; align-content: start; }
+.gs-card h3 { margin: 0 0 2px; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.gs-bar { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 13.5px; }
+.gs-bar > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-bar > i { height: 10px; border-radius: 999px; background: #ffffff10; overflow: hidden; }
+.gs-bar > i > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8b5cf6, #f0abfc); }
+.gs-bar.d > i > i { background: linear-gradient(90deg, #f5c542, #ff9a2e); }
+.gs-bar > b { font-variant-numeric: tabular-nums; }
+.gs-note { margin: 0; color: var(--muted); font-size: 12.5px; }
+@media (max-width: 760px) {
+  .dvtabs { margin-left: 0; width: 100%; } .dvtabs button { flex: 1; }
+  .gs-hero { grid-template-columns: 1fr 1fr; } .gs-big.ppl { grid-column: 1 / -1; }
+  .gs-big b { font-size: 26px; }
+  .gs-cols { grid-template-columns: 1fr; }
+  .gs-bar { grid-template-columns: 90px minmax(0, 1fr) auto; }
+}

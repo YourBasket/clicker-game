@@ -2328,7 +2328,50 @@ function startDawnClicker() {
     const tagText = () => vn > 1 ? `Verse 2 · Phase ${C.s.v2.stage + 1} of ${v2len}` : `Verse 1 · ${progress}%`;
     const tag = h("span", { class: "dvtagpill" }, tagText());
     let t = 0;
-    return [[h("div", { class: "dvtop" }, h("h2", null, "My Dawnverse"), tag), stats, ...blocks], () => { if ((t = (t + 1) % 10) === 0) drawStats(); }];
+    // two tabs: your own Dawnverse, and Global Stats (everyone added up, from the leaderboard server)
+    let tab = "mine", gsAt = 0, gsData = null, gsErr = false;
+    const mine = h("div", { class: "dvmine" }, stats, ...blocks), global = h("div", { class: "gs", hidden: true });
+    const tabs = h("div", { class: "rk-by dvtabs", role: "tablist", "aria-label": "Dawnverse" });
+    const drawTabs = () => tabs.replaceChildren(...[["mine", "My Stats"], ["global", "Global Stats"]].map(([id, label]) =>
+      h("button", { type: "button", role: "tab", "aria-selected": String(tab === id), onclick: () => { tab = id; mine.hidden = id !== "mine"; global.hidden = id !== "global"; drawTabs(); if (id === "global") loadGlobal(); } }, label)));
+    drawTabs();
+    async function loadGlobal(force) {
+      if (!force && gsData && Date.now() - gsAt < 60e3) return drawGlobal();
+      if (!gsData) global.replaceChildren(h("p", { class: "gs-note" }, plain("Adding up every player…")));
+      try { const r = await fetch(LB.url + "/stats", { cache: "no-store" }); if (!r.ok) throw 0; gsData = await r.json(); gsAt = Date.now(); gsErr = false; }
+      catch { gsErr = true; }
+      drawGlobal();
+    }
+    function drawGlobal() {
+      const g = gsData;
+      if (!g) return global.replaceChildren(h("p", { class: "gs-note" }, plain(gsErr ? "Couldn't reach the leaderboard server. Try again in a bit." : "Adding up every player…")));
+      const n = x => Number(x || 0).toLocaleString("en-US"), days = t => { const hh = Math.floor(t / 3600); return hh >= 48 ? `${n(Math.floor(hh / 24))} days` : `${n(hh)} hours`; };
+      const gstat = (label, value, cls = "") => stat(label, value, cls);
+      const most = Math.max(1, ...g.verses.map(v => v.players)), mostD = Math.max(1, ...g.dawnsClicked.map(v => v.players));
+      global.replaceChildren(
+        h("div", { class: "gs-hero" },
+          h("div", { class: "dvcum gs-big" }, h("small", null, "Global Dawns"), h("b", null, fmt(g.dawns)), h("span", null, plain(`What every player has right now`))),
+          h("div", { class: "dvcum gs-big lv" }, h("small", null, "Global Level"), h("b", null, n(g.levels)), h("span", null, plain(`Every player's level added up`))),
+          h("div", { class: "dvcum gs-big ppl" }, h("small", null, "Players"), h("b", null, n(g.players)), h("span", null, plain(`${n(g.online)} playing now`)))),
+        h("div", { class: "dvgrid gs-grid" },
+          gstat("Global Dawns per Second", fmt(g.sec), "gold"), gstat("Dawns Earned All Time", fmt(g.earned), "gold"),
+          gstat("Total Clicks", fmt(g.clicks)), gstat("Time Played", plain(days(g.time))),
+          gstat("Average Level", n(Math.round(g.avgLevel)), "green"), gstat("Highest Level", n(g.topLevel), "green"),
+          gstat("Most Dawns (One Player)", fmt(g.topDawns), "gold"), gstat("Played Today", n(g.today), "green"),
+          gstat("Global Dawn Force", fmt(g.force), "purple"), gstat("Recruited Dawn Force", fmt(g.collectors), "purple"),
+          gstat("Badges Earned", n(g.badges), "purple"), gstat("New This Week", n(g.newWeek), "green"),
+          gstat("Store Items Owned", n(g.items)), gstat("Chat GIFs Owned", n(g.gifs))),
+        h("div", { class: "gs-cols" },
+          h("section", { class: "gs-card" }, h("h3", null, "Players by Verse"),
+            ...g.verses.map(v => h("div", { class: "gs-bar" }, h("span", null, `Verse ${v.verse}`), h("i", null, h("i", { style: `width:${v.players / most * 100}%` })), h("b", null, n(v.players))))),
+          h("section", { class: "gs-card" }, h("h3", null, "Most Clicked Dawns"),
+            ...(g.dawnsClicked.length ? g.dawnsClicked.map((v, i) => h("div", { class: "gs-bar d" }, h("span", null, raw(v.name)), h("i", null, h("i", { style: `width:${v.players / mostD * 100}%` })), h("b", null, n(v.players)))) : [h("p", { class: "gs-note" }, plain("Nobody yet"))]))),
+        h("p", { class: "gs-note" }, plain("Every player added up, updated every minute.")));
+    }
+    return [[h("div", { class: "dvtop" }, h("h2", null, "Dawnverse"), tag, tabs), mine, global], () => {
+      if ((t = (t + 1) % 10) === 0) { if (tab === "mine") drawStats(); }
+      if (tab === "global" && Date.now() - gsAt > 60e3 && gsData) loadGlobal(true);
+    }];
   }
 
   /* ---------- tabs ---------- */
@@ -2473,6 +2516,16 @@ function startDawnClicker() {
       Music.sfx("slot", 3);
       return setTimeout(checkGifts, 1500);
     }
+    // badges from the developer (like OG Dawn Designer): given once, shown on their profile
+    const bg = (G.gifts || []).find(g => g.badge && me.name && me.name.toLowerCase() === g.to.toLowerCase() && !C.s.badges.includes(g.badge));
+    if (bg) {
+      if ($("ask").open || boardEl.open) return setTimeout(checkGifts, 800);
+      const b = G.badges.find(x => x.id === bg.badge); if (!b) return;
+      C.s.badges.push(b.id); save(); profileSoon();
+      popup(plain(bg.title), bg.text, [["Awesome!", null, true]], b.image);
+      Music.sfx("slot", 3);
+      return setTimeout(checkGifts, 1500);
+    }
     const g = (G.gifts || []).find(g => g.dawn && me.name && me.name.toLowerCase() === g.to.toLowerCase() && !C.s.gifts.includes(g.dawn));
     if (!g) return;
     if ($("ask").open || boardEl.open) return setTimeout(checkGifts, 800);
@@ -2607,7 +2660,7 @@ function startDawnClicker() {
       return setTimeout(() => newsWhenSeen(n, tries + 1), 1000);
     newsFlash(n);
   }
-  // the message travels only through the empty part of the top bar: right of the My Dawnverse button, left of the chips and buttons
+  // the message travels only through the empty part of the top bar: right of the Dawnverse button, left of the chips and buttons
   function newsFlash(n) {
     if (document.querySelector(".newsflash")) return;
     const head = document.querySelector("header.top"), hr = head.getBoundingClientRect();
@@ -2719,6 +2772,7 @@ function startDawnClicker() {
     const won = C.s.dawnos.won, who = won ? C.shownDawn() : C.form().now;
     const gifs = C.s.look.owned.filter(id => COSMETICS.get(id)?.kind === "gif").length;
     return { ...(won ? { verse: C.s.vn } : {}), ...(verseLevels().length ? { vlevels: verseLevels(), legacy: verseLevels()[0] } : {}), stage: won ? stg().name : C.form().now.name, clicking: who?.name || "Dawn", ...(won && C.displayDawn().id !== who?.id ? { shows: C.displayDawn().name } : {}), sec: Math.floor(C.rate.sec), force: C.armySize(),
+      clicks: C.s.stats.clicks, time: Math.floor(C.s.stats.time), earned: Math.floor(C.s.stats.earned),   // (only for the Global Stats totals: never on a profile)
       collectors: G.army.servants.reduce((t, a) => t + C.dist(a), 0), items: C.s.look.owned.filter(id => !COSMETICS.get(id)?.free).length - gifs, gifs,
       ...(C.s.look.equip.border && C.s.look.equip.border !== "border-none" ? { border: C.s.look.equip.border } : {}),
       ...(C.s.badges.length ? { badges: [...C.s.badges] } : {}),

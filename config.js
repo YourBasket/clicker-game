@@ -567,7 +567,7 @@ const GAME = {
       arrow: 2, fist: 1, levelPerDamage: 1600, levelPerSword: 3000,
       loseDawns: 0.05, rest: 180, winTimes: 2,
       winTitle: "The End!", winText: "You beat the Ender Dragdawn and cleared Dawncraft! Here's what you get:",
-      winRewards: ["Everything earns x2 for good", "The Ender Dragdawn badge", "Dawncraft is cleared on My Dawnverse"],
+      winRewards: ["Everything earns x2 for good", "The Ender Dragdawn badge", "Dawncraft is cleared on Dawnverse"],
       loseTitle: "You Died!", loseText: "The Ender Dragdawn won this time, and you lost every item you crafted in the Dawn Mine. Craft them all again, then fight her again.",
     },
   },
@@ -626,6 +626,8 @@ const GAME = {
   gifts: [
     { dawn: "pearl", to: "Tom Pearl", title: "A Gift From the Developer",
       text: "The developer sent you a gift: Dawn Pearl, a one-of-a-kind Dawn that only you have! She's yours to keep, and you can equip her in Dawn Force." },
+    { badge: "og-designer", to: "Rimuru Tempest", title: "A Badge From the Developer",
+      text: "The developer gave you a special badge: OG Dawn Designer, for the original Dawn designer. Only you have it, and it shows on your profile." },
     { dawn: "hat", to: "Rimuru Tempest", title: "A Gift From the Developer",
       text: "The developer sent you a gift: Dawn in the Hat, a one-of-a-kind Dawn that only you have! She's yours to keep, and you can equip her in Dawn Force." },
     { look: "banner-dev", to: "Cade", title: "Developer Banner",
@@ -703,6 +705,7 @@ const GAME = {
     { id: "arcade-snake",     name: "Longest Dawn",      image: "images/badges/arcade-snake.png",     how: "Grow Dawn Snake to 40 long" },
     { id: "arcade-champion",  name: "Arcade Champion",   image: "images/badges/arcade-champion.png",  how: "Finish every Arcade challenge" },
     { id: "dawnpocalypse", name: "Dawnpocalypse",     image: "images/badges/dawnpocalypse.png", how: "Was there when the Dawns went infinite", gift: true },
+    { id: "og-designer", name: "OG Dawn Designer",     image: "images/badges/og-dawn-designer.png", how: "The original Dawn designer", gift: true },
   ],
   // THE REFUND ALERT: everyone else who got David Dust back sees this once, then what they got
   refundAlert: {
@@ -759,7 +762,7 @@ const GAME = {
         { id: "nd-farm", area: "Aura Farm", name: "Fresh Auras", desc: "Start 12 farms in the Aura Farm.", stat: "farms", goal: 12, coupons: 2, need: "ku", day: 0 },
         { id: "nd-recruit", area: "Dawn Force", name: "Recruiting Season", desc: "Recruit 250 Dawns into the Dawn Force.", stat: "recruits", goal: 250, coupons: 2, need: "verse", day: 1 },
         { id: "nd-inject", area: "Compound D", name: "A Fresh Dose", desc: "Boost a Dawn with Compound D.", stat: "injects", goal: 1, coupons: 2, need: "inject", day: 2 },
-        { id: "nd-phase", area: "My Dawnverse", name: "Into the Next Phase", desc: "Phase Up once.", stat: "phases", goal: 1, coupons: 3, need: "phase", day: 2 },
+        { id: "nd-phase", area: "Dawnverse", name: "Into the Next Phase", desc: "Phase Up once.", stat: "phases", goal: 1, coupons: 3, need: "phase", day: 2 },
         // Verse 2
         { id: "nd-charge", area: "Power Chamber", name: "Fully Charged for 2027", desc: "Put Dawns in Power Chamber stations 20 times.", stat: "charges", goal: 20, coupons: 2, need: "v2", day: 1 },
         { id: "nd-dig", area: "Dawn Mine", name: "Mining the New Year", desc: "Dig up 300 ores in the Dawn Mine.", stat: "dug", goal: 300, coupons: 2, need: "v2", day: 0 },
