@@ -3283,9 +3283,10 @@ function startDawnClicker() {
         const ring = i < inner ? 0 : 1, k = ring ? i - inner : i, m = ring ? outer : inner, r = ring ? R2 : R1;
         const span = ring ? [158, 22] : [150, 30], a = (m === 1 ? 90 : span[0] - (span[0] - span[1]) * k / (m - 1)) * Math.PI / 180;
         b.style.setProperty("--x", (Math.cos(a) * r).toFixed(1) + "px"); b.style.setProperty("--y", (-Math.sin(a) * r).toFixed(1) + "px");
-        b.style.setProperty("--d", (i * 22) + "ms");
+        b.style.setProperty("--d", (i * 28) + "ms"); b.style.setProperty("--dc", ((list.length - 1 - i) * 18) + "ms");   // (opening: in order; closing: in reverse)
       });
     }
+    if (phone.matches) layout();
     const setOpen = on => { rail.classList.toggle("radopen", on); menuBtn.setAttribute("aria-expanded", on); if (on) layout(); };
     menuBtn.onclick = () => setOpen(!rail.classList.contains("radopen"));
     shade.onclick = () => setOpen(false);

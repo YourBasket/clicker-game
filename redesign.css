@@ -1978,3 +1978,32 @@ html.bg-ndy-fireworks .scene::before { content: ""; position: absolute; inset: 0
   .toast, #toast { bottom: 96px !important; }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) { .rail .orb > button, .radshade, .radicon i { transition: none; } }
+/* banners on the profile card and in the Locker preview sit above the band's own background (they were hidden behind it) */
+.pv-band > .banner, .lx-bnrow > .banner { z-index: 0; }
+.pv-band { isolation: isolate; }
+/* the half-circle menu, smoothed: choices spring out one after another with their labels fading in after;
+   closing, they fold back in reverse order and fade into the button */
+@media (max-width: 760px) {
+  .rail .orb > button { will-change: transform, opacity;
+    transition: transform .24s cubic-bezier(.5, 0, .75, 0), opacity .18s ease-in .05s !important; transition-delay: var(--dc, 0ms), calc(var(--dc, 0ms) + 50ms) !important; }
+  .rail.radopen .orb > button {
+    transition: transform .46s cubic-bezier(.2, 1.25, .35, 1), opacity .22s ease-out !important; transition-delay: var(--d, 0ms), var(--d, 0ms) !important; }
+  .rail .orb > .sat > span { opacity: 0; transform: translateY(-4px); transition: opacity .12s, transform .12s; }
+  .rail.radopen .orb > .sat > span { opacity: 1; transform: none; transition: opacity .25s ease-out calc(var(--d, 0ms) + 160ms), transform .25s ease-out calc(var(--d, 0ms) + 160ms); }
+  .radshade { transition: opacity .28s ease-out, -webkit-backdrop-filter .28s, backdrop-filter .28s; }
+  .rail:not(.radopen) .radshade { transition: opacity .3s ease-in .1s; }
+  .radbtn { transition: transform .3s cubic-bezier(.2, 1.3, .4, 1), box-shadow .3s, background .3s; }
+  .rail.radopen .radbtn { transform: translateX(-50%) rotate(90deg); box-shadow: 0 10px 28px #6d28d9aa, 0 0 0 8px #6d28d933; }
+  .rail.radopen .radbtn:active { transform: translateX(-50%) rotate(90deg) scale(.93); }
+  .rail.radopen .radicon { transform: rotate(-90deg); }
+  .radicon { transition: transform .3s cubic-bezier(.2, 1.3, .4, 1); }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .rail .orb > button, .rail.radopen .orb > button, .rail .orb > .sat > span, .radbtn, .radicon { transition: opacity .15s !important; } }
+@media (max-width: 760px) {
+  .rail.radopen .radbtn { transform: translateX(-50%); }
+  .rail.radopen .radbtn:active { transform: translateX(-50%) scale(.93); }
+  .rail.radopen .radicon { transform: none; }
+  .radicon i { transition: transform .28s cubic-bezier(.4, 0, .2, 1), opacity .16s, top .28s cubic-bezier(.4, 0, .2, 1); }
+  .toasts { transition: opacity .2s; }
+  body:has(.rail.radopen) .toasts { opacity: 0; }
+}
