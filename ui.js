@@ -3325,7 +3325,8 @@ function startDawnClicker() {
       h("span", { class: "radicon", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("i", { class: "raddot", hidden: true }));
     const shade = h("div", { class: "radshade", "aria-hidden": "true" });
     rail.append(shade, menuBtn);
-    const items = () => [...orb.children].filter(b => b.tagName === "BUTTON" && !b.hidden);
+    const tools = rail.querySelector(".railtools");   // (Sound and Settings join the menu on phones)
+    const items = () => [...orb.children, ...(tools ? tools.children : [])].filter(b => b.tagName === "BUTTON" && !b.hidden);
     function layout() {
       // GAME sits at the top of the outer ring; the rest fill the inner ring first, then the outer one around it
       const all = items(), game = all.find(b => b.id === "gameBtn"), rest = all.filter(b => b !== game), n = all.length;
@@ -3345,6 +3346,7 @@ function startDawnClicker() {
     menuBtn.onclick = () => setOpen(!rail.classList.contains("radopen"));
     shade.onclick = () => setOpen(false);
     orb.addEventListener("click", e => { if (phone.matches && e.target.closest("button")) setTimeout(() => setOpen(false), 60); });
+    tools?.addEventListener("click", e => { if (phone.matches && e.target.closest("button")) setTimeout(() => setOpen(false), 60); });
     addEventListener("keydown", e => { if (e.key === "Escape") setOpen(false); });
     addEventListener("resize", () => rail.classList.contains("radopen") && layout());
     // a dot on the button when something inside has news
