@@ -72,6 +72,36 @@ const DawnPoker = (() => {
     }
     return h("div", { class: "pcard face" + red + " " + cls, title: `${RANK(r)} of ${{ s: "Spades", h: "Hearts", d: "Diamonds", c: "Clubs" }[s]}` }, corner(false), middle, corner(true));
   }
+  // ---------- Casino challenges (arcade.js): hands you played and won, blackjacks, hosting with your felt ----------
+  const counted = new Set(); let hostedFelt = false;
+  function countHand(v) {
+    if (v.me == null) return;
+    const mine = v.seats[v.me];
+    if (!hostedFelt && v.host === v.me && mine && mine.felt !== "felt-classic" && v.felt === mine.felt && v.seats.filter(Boolean).length > 1) { hostedFelt = true; host.stat?.("host_felt"); }
+    if (!v.results?.length) return;
+    const k = `${v.id}:${v.hand}`; if (counted.has(k)) return;
+    const r = v.results.find(x => x.seat === v.me);
+    if (v.game === "blackjack") { if (!r) return; counted.add(k); host.stat?.("bj_rounds"); if (r.amount > 0) host.stat?.("bj_wins"); if (/^Blackjack/.test(mine?.result || "")) host.stat?.("bj_blackjacks"); Core.evStat("poker"); return; }
+    if (!(mine?.cards?.length) && !r) return;
+    counted.add(k); host.stat?.("pk_hands"); if (r) host.stat?.("pk_wins"); Core.evStat("poker");   // (a hand you played: the New Dawnyears challenge too)
+  }
+  // ---------- table looks (tablelooks.js): your card deck, and the host's table felt ----------
+  const TL = TableLooks;
+  const myLook = () => host.tableLook?.() || { deck: "deck-classic", felt: "felt-classic" };
+  const hostDeck = v => v.host != null && v.seats[v.host] ? v.seats[v.host].deck : myLook().deck;
+  function dressTable(felt, v) {
+    const id = v.felt || "felt-classic";
+    felt.classList.add("dressed"); TL.dressFelt(felt, id);
+    const rail = TL.dressFelt(h("div", { class: "pkrrail dressed" }, felt), id);
+    return h("div", { class: "pkrtablewrap" }, rail);
+  }
+  // when you change your deck or felt in the Locker while you're sitting down, the table hears about it
+  let lookSent = "";
+  function sendLook() {
+    const L = myLook(), k = L.deck + "|" + L.felt;
+    if (!view || view.me == null || k === lookSent) return;
+    lookSent = k; call("/poker/look", { look: L }).catch(() => { lookSent = ""; });
+  }
   // cards slide in the first time they show up (not every time the table redraws)
   function dealt(e, key) {
     const cut = key.lastIndexOf(":"), spot = key.slice(0, cut), code = key.slice(cut + 1), was = seenCards.get(spot);
@@ -112,7 +142,7 @@ const DawnPoker = (() => {
   }
 
   // ---------- a mixed table, on a computer: a 3D view of the table, to watch the AR players move ----------
-  let arMod = null, watcher = null, watchFor = null, stillAt = 0;
+  let arMod = null, watcher = null, watchFor = null, watchMode = "", stillAt = 0;
   const watchEl = h("div", { class: "pkrwatch3d", "aria-label": "3D view of the table" });
   // the cigar and the Dawn Brew at your seat: AR players pick them up; on a computer you press a button, and your
   // avatar smokes or drinks for the AR players (and in the 3D view)
@@ -134,31 +164,53 @@ const DawnPoker = (() => {
     const v = (document.querySelector('script[src*="poker.js"]')?.src.split("?")[1]) || "";
     return arMod || (arMod = import("./ar-poker.js" + (v ? "?" + v : "")).catch(e => { arMod = null; throw e; }));
   };
-  function watchPanel() {
-    return h("div", { class: "pkrwatch" + (watchOn ? "" : " off") },
-      h("div", { class: "pkrwatchbar" }, h("b", null, "3D Table"),
-        h("button", { class: "small", type: "button", onclick: () => { watchOn = !watchOn; try { localStorage.setItem("dawn-pkr-watch", watchOn ? "on" : "off"); } catch { /* private */ } if (!watchOn) stopWatch(); draw(); } }, watchOn ? "Hide" : "Show 3D View")),
-      watchOn ? [watchEl, h("small", { class: "pkrwatchtip" }, "Watch the AR players live. Drag to look around, scroll to zoom, double-click for your seat.")] : "");
+  // the live 3D table, or the flat table (for slower computers): your choice is kept
+  function watchPanel() {   // the flat table: the 3D table in a pane beside it, to watch the AR players (like before)
+    return h("div", { class: "pkrwatch" }, h("div", { class: "pkrwatchbar" }, h("b", null, "3D Table")), watchEl,
+      h("small", { class: "pkrwatchtip" }, "Watch the AR players live. Drag to look around, scroll to zoom, double-click for your seat."));
   }
-  function stopWatch() { const w = watcher; watcher = null; watchFor = null; try { w?.end(); } catch { /* already gone */ } watchEl.replaceChildren(); }
-  async function startWatch(id) {
-    if (watchFor === id || inAR || !watchOn) return;
-    stopWatch(); watchFor = id;
+  const viewSwitch = v => v.mixed && !inAR && !phone() && !watchBroken ? h("button", { class: "small", type: "button", onclick: () => { watchOn = !watchOn; try { localStorage.setItem("dawn-pkr-watch", watchOn ? "on" : "off"); } catch { /* private */ } draw(); } }, watchOn ? "Flat Table" : "3D Table") : "";
+  /* THE LIVE TABLE: at a table where people can play in AR, players on a computer play right at the 3D table, so they see the
+     AR players' heads, hands, cards and chips move live (no separate pane). The cards, pot and seats sit over it. */
+  let watchBroken = false;
+  const live3d = v => !!v && !!v.mixed && !inAR && !phone() && watchOn && !watchBroken;
+  const paneOn = v => !!v && !!v.mixed && !inAR && !phone() && !watchOn && !watchBroken;   // (the flat table, with the 3D pane beside it)
+  function stage(v) {
+    const me = v.me != null ? v.seats[v.me] : null, bj = v.game === "blackjack";
+    const top = bj
+      ? (v.phase === "betting" ? h("div", { class: "stgpill bet" }, "Place Your Bets", h("small", { id: "bjClock" }, "")) : v.phase === "dealer" ? h("div", { class: "stgpill" }, "David's Turn")
+        : v.phase === "waiting" ? h("div", { class: "stgpill" }, "Waiting for players") : v.dealer.length ? h("div", { class: "stgpill" }, `David ${v.dealer.includes("??") ? "shows" : "has"} ${v.dealerTotal}`) : "")
+      : h("div", { class: "stgpill" }, v.pot ? `Pot ${fmt(v.pot)}` : `Hand #${v.hand}`, v.toAct != null && v.seats[v.toAct] ? h("small", null, v.toAct === v.me ? "Your turn" : `${v.seats[v.toAct].name}'s turn`) : "");
+    const mine = me && me.cards?.length ? TL.dressCard(h("div", { class: "stghand" }, h("small", null, "Your Hand"),
+      h("div", { class: "stgcards" }, me.cards.map(c => card(c, "mid"))),
+      h("b", null, bj ? (me.total ? `${me.total}${me.total > 21 ? " · Bust" : ""}` : "") : myHand([...me.cards, ...v.board]))), me.deck) : "";
+    const open = v.me == null ? h("div", { class: "stgseats" }, h("small", null, "Take a Seat"),
+      ...v.seats.map((st, i) => !st && !(bj && i === 3) ? h("button", { class: "pkrsit", type: "button", onclick: () => { buyFor = i; draw(); } }, `Seat ${i + 1}`) : "")) : "";
+    const ar = v.seats.filter(Boolean).filter(x => x.ar).length;
+    return h("div", { class: "pkrstage" }, watchEl,
+      h("div", { class: "stgtop" }, top, ar ? h("span", { class: "stgar" }, h("i"), `${ar} playing in AR`) : ""),
+      bj ? "" : results(v), mine, open,
+      h("small", { class: "stgtip" }, "Drag to look around · scroll to zoom · double-click to look at the table"));
+  }
+  function stopWatch() { const w = watcher; watcher = null; watchFor = null; watchMode = ""; try { w?.end(); } catch { /* already gone */ } watchEl.replaceChildren(); }
+  async function startWatch(id, mode = "seat") {
+    if ((watchFor === id && watchMode === mode) || inAR) return;
+    stopWatch(); watchFor = id; watchMode = mode;
     try {
       const m = await loadAR();
       if (watchFor !== id) return;
       const w = await m.start({ view: watchEl, tableId: id, game: tableGame(id), call, fmt: n => host.fmt(n), say: t => host.say(t), sfx: (n, x) => { if (["bonk", "puff", "sip", "pssh"].includes(n)) host.sfx(n, x); }, dust: () => host.dust(), take: () => false, give: () => {},
-        myDawn: () => host.dawnPic?.(), myHand: () => host.handLook?.() || {}, act: () => propAct, voice: getVoice(), onEnd: () => { if (watcher === w) watcher = null; } });
+        myDawn: () => host.dawnPic?.(), myHand: () => host.handLook?.() || {}, tableLooks: TL, tableLook: myLook, orbit: mode === "orbit", act: () => propAct, voice: getVoice(), onEnd: () => { if (watcher === w) watcher = null; } });
       if (watchFor !== id) { w.end(); return; }
       watcher = w; window.__dawnWatch = w;
-    } catch (e) { console.warn("3D view unavailable", e); watchFor = null; watchEl.replaceChildren(h("p", { class: "pkrmsg" }, "The 3D view couldn't load on this browser.")); }
+    } catch (e) { console.warn("3D view unavailable", e); watchFor = null; watchBroken = true; if (view) draw(); }
   }
   function startAR(id) {
     if (!AR || inAR) return;
     stopWatch(); stop(); inAR = true; tableId = id;
     AR.start({
       tableId: id, game: tableGame(id), call, fmt: n => host.fmt(n), say: t => host.say(t), sfx: (n, a) => host.sfx(n, a),
-      dust: () => host.dust(), take: n => host.take(n), give: n => host.give(n), myDawn: () => host.dawnPic?.(), myHand: () => host.handLook?.() || {},
+      dust: () => host.dust(), take: n => host.take(n), give: n => host.give(n), myDawn: () => host.dawnPic?.(), myHand: () => host.handLook?.() || {}, tableLooks: TL, tableLook: myLook,
       voice: getVoice(),
       leave: async () => { await leave(); },
       onEnd: () => { inAR = false; if (el && !el.hidden) showTable(id); },
@@ -168,12 +220,13 @@ const DawnPoker = (() => {
     const b = document.getElementById("pokerBtn");
     if (b) b.hidden = !host.ready();
   }
-  function openRoom() {
-    if (!host.token() || !host.name()) return host.say("Pick a name in Settings first, then you can play Dawn Poker");
+  function openRoom(lobbyToo = true) {
+    if (!host.token() || !host.name()) { host.say("Pick a name in Settings first, then you can play Dawn Poker"); return false; }
     if (!el) build();
     el.hidden = false;
     document.body.classList.add("pokeropen");
-    showLobby();
+    if (lobbyToo) showLobby();
+    return true;
   }
   async function closeRoom() {
     if (view && view.me != null) {
@@ -348,7 +401,6 @@ const DawnPoker = (() => {
     if (potEl && swept && v.pot > o.pot) potEl.animate([{ scale: .85, opacity: .3 }, { scale: 1.08, offset: .7 }, { scale: 1, opacity: 1 }], { duration: 700, easing: ease, fill: "backwards" });
     // the hand is over: the pot flies to whoever won, and everyone sees what they won or lost
     if (v.results.length && JSON.stringify(v.results) !== JSON.stringify(o.results || [])) {
-      if (v.me != null) Core.evStat("poker");   // (a hand you played: New Dawnyears challenge)
       const wait = swept ? 450 : 0, src = before.pot || (potEl && [potEl.cloneNode(true), potAt]);
       if (potEl) potEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: wait, fill: "forwards" });
       const won = {};
@@ -430,7 +482,7 @@ const DawnPoker = (() => {
           section("Hand Rankings", h("p", { class: "pgnote" }, "Best at the top. If two players have the same kind of hand, the higher cards win. If they're exactly the same, the pot is split."),
             h("div", { class: "pghands" }, HANDS.map(([name, d, cs], k) => h("div", { class: "pghand" },
               h("span", { class: "pgrank" }, k + 1),
-              h("div", { class: "pgcards" }, cs.map(c => card(c, "small"))),
+              TL.dressCard(h("div", { class: "pgcards" }, cs.map(c => card(c, "small"))), myLook().deck),
               h("div", { class: "pgtext" }, h("b", null, name), h("span", null, d)))))),
           section("Your Moves", h("div", { class: "pgmoves" }, MOVES.map(([t, d]) => h("div", null, h("b", null, t), h("span", null, d))))),
           section("The Dawn Cards",
@@ -483,8 +535,9 @@ const DawnPoker = (() => {
     try {
       const v = await call(`/poker/state?table=${tableId}`);
       const changed = !view || v.version !== view.version, old = view;
-      view = v; fetchedAt = Date.now();
+      view = v; fetchedAt = Date.now(); try { countHand(v); } catch (e) { console.warn(e); }
       if (changed) draw(old); else clock();   // (only redraw when something happened, so the raise slider isn't reset under you)
+      sendLook();   // (you changed your deck or felt in the Locker)
       if (v.me == null) stopVoice();   // (you're not at the table any more)
       if (v.mixed && v.me != null && !watcher && Date.now() - stillAt > 1000) { stillAt = Date.now(); const mh = host.handLook?.() || {}; call("/poker/pose", { pose: { d: String(host.dawnPic?.() || "").slice(0, 80), hk: [mh.model || "hand-none", mh.acc || "handacc-none"], ...(propAct ? { a: propAct } : {}) } }).catch(() => {}); }
     } catch (e) { host.say(e.message); }
@@ -504,28 +557,28 @@ const DawnPoker = (() => {
     const felt = h("div", { class: "pkrfelt" },
       h("div", { class: "pkrlogo" }, h("i", { class: "pmark" }), v.name),
       h("div", { class: "pkrpot" }, v.pot ? [pile(v.pot, v.bb, 18), h("span", null, `Pot ${fmt(v.pot)}`)] : ""),
-      h("div", { class: "pkrboard" }, [0, 1, 2, 3, 4].map(k => v.board[k] ? dealt(card(v.board[k], "big"), `b${v.hand}:${k}:${v.board[k]}`) : h("div", { class: "pcard slot big" }))),
-      results(v));
+      TL.dressCard(h("div", { class: "pkrboard" }, [0, 1, 2, 3, 4].map(k => v.board[k] ? dealt(card(v.board[k], "big"), `b${v.hand}:${k}:${v.board[k]}`) : h("div", { class: "pcard slot big" }))), hostDeck(v)),
+      results(v),
+      h("div", { class: "pkrdavid", title: "David deals every hand" }, h("img", { class: "davidpic", src: "images/david.png", alt: "" }), h("span", null, h("b", null, "David"), h("small", null, "Dealer"))));
     v.seats.forEach((s, i) => felt.append(seat(s, i)));
-    const table = h("div", { class: "pkrtablewrap" }, h("div", { class: "pkrrail" }, felt));
+    const table = dressTable(felt, v);
     body.replaceChildren(
       h("div", { class: "pkrinfo" },
         h("button", { class: "small", type: "button", onclick: async () => { if (v.me != null) { if (!confirm("Stand up? You'll fold if you're in a hand, and the chips you have left go back to your David Dust.")) return; await leave(); } showLobby(); } }, v.me != null ? "Stand Up" : "Back to Tables"),
         h("span", null, `${v.name} · Blinds ${fmt(v.sb)} / ${fmt(v.bb)} · Hand #${v.hand}`),
         AR && v.ar ? h("button", { class: "small main pkrarbtn", type: "button", onclick: () => startAR(tableId) }, v.me != null ? "Enter AR" : "Play in AR") : "",
         v.ar && v.me != null && window.DawnVoice ? h("span", { id: "pkrVoice", class: "pkrvoice" }) : "",
-        propButtons(v),
+        propButtons(v), viewSwitch(v),
         v.me != null ? h("button", { class: "small", type: "button", onclick: () => send(v.seats[v.me].out ? "back" : "sitout") }, v.seats[v.me].out ? "I'm Back" : "Sit Out Next Hand") : ""),
-      h("div", { class: "pkrmain" + (v.mixed && !inAR && !phone() ? " withwatch" + (watchOn ? "" : " watchoff") : "") }, table, h("div", { class: "pkrside" },
-        // a mixed table, on a computer: the 3D table, to watch the AR players' heads, hands and cards move
-        v.mixed && !inAR && !phone() ? watchPanel() : "",
+      h("div", { class: "pkrmain" + (live3d(v) ? " live" : paneOn(v) ? " withwatch" : "") }, live3d(v) ? stage(v) : table, h("div", { class: "pkrside" },
+        paneOn(v) ? watchPanel() : "",
         h("div", { class: "pkrlog" }, h("b", null, "Table"), v.log.slice().reverse().map((l, k) => {
           const me = v.me != null && l.startsWith(v.seats[v.me].name + " ");
           return h("span", { class: [k ? "" : "new", / wins /.test(l) ? "win" : "", /^Hand #/.test(l) ? "hand" : "", me ? "mine" : ""].join(" ").trim() || null }, l);
         })))),
       controls(v),
       buyFor != null ? buyPanel(v) : "");
-    if (v.mixed && !inAR && watchOn && !phone()) startWatch(tableId); else if (watchFor) stopWatch();
+    if (live3d(v)) startWatch(tableId, "seat"); else if (paneOn(v)) startWatch(tableId, "orbit"); else if (watchFor) stopWatch();
     drawVoice();
     // your turn: a sound, once
     if (v.me != null && v.toAct === v.me && myTurnSeen !== v.version) { myTurnSeen = v.version; host.sfx("notice"); }
@@ -542,9 +595,9 @@ const DawnPoker = (() => {
     drawDust();
     const dealerShown = v.dealer.length && !v.dealer.includes("??");
     const dealer = h("div", { class: "bjdealer" },
-      h("div", { class: "bjdealertag" }, h("i", { class: "pmark" }), h("span", null, "Dealer"),
+      h("div", { class: "bjdealertag" }, h("img", { class: "davidpic", src: "images/david.png", alt: "" }), h("span", null, h("b", null, "David"), h("small", null, "Dealer")),
         v.dealer.length ? h("b", null, dealerShown ? `${v.dealerTotal}${v.dealerTotal > 21 ? " · Bust" : ""}` : `Shows ${v.dealerTotal}`) : ""),
-      h("div", { class: "bjcards" }, v.dealer.map((c, k) => dealt(card(c, "mid"), `d${v.hand}:${k}:${c}`))));
+      TL.dressCard(h("div", { class: "bjcards" }, v.dealer.map((c, k) => dealt(card(c, "mid"), `d${v.hand}:${k}:${c}`))), hostDeck(v)));
     const me = v.me != null ? v.seats[v.me] : null;
     const banner = v.phase === "done" && me?.result ? h("div", { class: "bjbanner " + bjKind(me.result) }, bjWords(v, me)) :
       v.phase === "betting" ? h("div", { class: "bjbanner bet" }, "Place Your Bets", h("small", { id: "bjClock" }, "")) :
@@ -553,24 +606,24 @@ const DawnPoker = (() => {
       h("div", { class: "pkrlogo bjlogo" }, h("i", { class: "pmark" }), "Dawn Jack"),
       h("div", { class: "bjrules" }, "Blackjack Pays 3 to 2 · Dealer Stands on 17"),
       dealer, banner, ...BJ_SEATS.map((i, k) => bjSeat(v.seats[i], i, k)));
-    const table = h("div", { class: "pkrtablewrap" }, h("div", { class: "pkrrail" }, felt));
+    const table = dressTable(felt, v);
     body.replaceChildren(
       h("div", { class: "pkrinfo" },
         h("button", { class: "small", type: "button", onclick: async () => { if (v.me != null) { if (!confirm("Stand up? A bet that's been dealt on is played out first, and the chips you have left go back to your David Dust.")) return; await leave(); } showLobby(); } }, v.me != null ? "Stand Up" : "Back to Tables"),
         h("span", null, `Dawn Jack · Blackjack · Bets from ${fmt(v.minBet)} · Round #${v.hand}`),
         AR ? h("button", { class: "small main pkrarbtn", type: "button", onclick: () => startAR(tableId) }, v.me != null ? "Enter AR" : "Play in AR") : "",
         v.me != null && window.DawnVoice ? h("span", { id: "pkrVoice", class: "pkrvoice" }) : "",
-        propButtons(v),
+        propButtons(v), viewSwitch(v),
         v.me != null ? h("button", { class: "small", type: "button", onclick: () => send(v.seats[v.me].out ? "back" : "sitout") }, v.seats[v.me].out ? "I'm Back" : "Sit Out") : ""),
-      h("div", { class: "pkrmain" + (!inAR && !phone() ? " withwatch" + (watchOn ? "" : " watchoff") : "") }, table, h("div", { class: "pkrside" },
-        !inAR && !phone() ? watchPanel() : "",
+      h("div", { class: "pkrmain" + (live3d(v) ? " live" : paneOn(v) ? " withwatch" : "") }, live3d(v) ? stage(v) : table, h("div", { class: "pkrside" },
+        paneOn(v) ? watchPanel() : "",
         h("div", { class: "pkrlog" }, h("b", null, "Table"), v.log.slice().reverse().map((l, k) => h("span", { class: [k ? "" : "new", /: (Win|Blackjack)/.test(l) ? "win" : "", /^Round #/.test(l) ? "hand" : ""].join(" ").trim() || null }, l))))),
       controlsBJ(v),
       buyFor != null ? buyPanel(v) : "");
     if (v.me != null && v.toAct === v.me && myTurnSeen !== v.version) { myTurnSeen = v.version; host.sfx("notice"); }
     const res = JSON.stringify(v.results);
     if (v.results.length && res !== bjResultSeen) { bjResultSeen = res; const r = v.results.find(x => x.seat === v.me); if (r && r.amount > 0) host.sfx("slot"); else if (r && r.amount < 0) host.sfx("chip"); }
-    if (!inAR && watchOn && !phone()) startWatch(tableId); else if (watchFor) stopWatch();
+    if (live3d(v)) startWatch(tableId, "seat"); else if (paneOn(v)) startWatch(tableId, "orbit"); else if (watchFor) stopWatch();
     drawVoice(); clock();
   }
   const bjKind = r => /Blackjack!|Win/.test(r) ? "win" : /Push/.test(r) ? "push" : "lose";
@@ -581,7 +634,7 @@ const DawnPoker = (() => {
     const turn = v.toAct === i, mine = i === v.me, res = v.phase === "done" && s.result;
     const tag = s.out && !s.inHand ? "Sitting Out" : s.leaving ? "Leaving" : res ? s.result : s.last || "";
     return h("div", { "data-i": i, class: `pkrseat bjseat b${k}${turn ? " turn" : ""}${mine ? " me" : ""}${res && bjKind(s.result) === "win" ? " won" : ""}${s.out && !s.inHand ? " away" : ""}` },
-      s.cards.length ? h("div", { class: "bjhand" }, h("div", { class: "bjcards" }, s.cards.map((c, n) => dealt(card(c, mine ? "mid" : "small"), `p${v.hand}:${i}:${n}:${c}`))),
+      s.cards.length ? h("div", { class: "bjhand" }, TL.dressCard(h("div", { class: "bjcards" }, s.cards.map((c, n) => dealt(card(c, mine ? "mid" : "small"), `p${v.hand}:${i}:${n}:${c}`))), s.deck),
         h("span", { class: "bjtotal" + (s.total > 21 ? " bust" : s.total === 21 ? " bj" : "") }, s.total)) : "",
       s.bet ? h("div", { class: "pkrbet bjbet" }, pile(s.bet, v.minBet, 8), h("span", null, fmt(s.bet) + (s.doubled ? " ×2" : ""))) : h("div", { class: "bjcircle" }),
       h("div", { class: "pkrplate" },
@@ -629,7 +682,7 @@ const DawnPoker = (() => {
         ? h("button", { class: "pkrsit", type: "button", onclick: () => { buyFor = i; draw(); } }, "Sit Here") : h("span", null, "Empty"));
     }
     const turn = v.toAct === i, mine = i === v.me, won = v.results.some(r => r.seat === i);
-    const cards = h("div", { class: "pkrcards" + (mine ? " mine" : "") }, s.cards.map((c, k) => dealt(card(c, mine ? "mid" : "small"), `h${v.hand}:${i}:${k}:${c}`)));
+    const cards = TL.dressCard(h("div", { class: "pkrcards" + (mine ? " mine" : "") }, s.cards.map((c, k) => dealt(card(c, mine ? "mid" : "small"), `h${v.hand}:${i}:${k}:${c}`))), s.deck);
     const what = mine && s.inHand && !s.folded ? myHand([...s.cards, ...v.board]) : "";
     const tag = s.out && !s.inHand ? "Sitting Out" : s.leaving ? "Leaving" : s.last || "";
     return h("div", { "data-i": i, class: `pkrseat ${spot}${turn ? " turn" : ""}${s.folded ? " folded" : ""}${mine ? " me" : ""}${won ? " won" : ""}${s.out && !s.inHand ? " away" : ""}` },
@@ -741,7 +794,7 @@ const DawnPoker = (() => {
     pendingMove = true; drawDust();
     sending = true;
     try {
-      await call("/poker/join", { table: tableId, seat: seatNo, buyin: amount });
+      await call("/poker/join", { table: tableId, seat: seatNo, buyin: amount, look: myLook() }); lookSent = myLook().deck + "|" + myLook().felt;
       buyFor = null;
       host.say(`You sat down with ${fmt(amount)} David Dust`);
     } catch (e) {
@@ -779,12 +832,20 @@ const DawnPoker = (() => {
   function init(api) {
     host = api;
     const b = document.getElementById("pokerBtn");
-    if (b) b.onclick = openRoom;
+    if (b) b.onclick = () => openRoom();
     button();
     addEventListener("resize", button);
     setInterval(button, 3000);
     if (host.token() && host.name()) setTimeout(claim, 3000);   // anything left over from last time (or a server restart)
     setInterval(() => { if (waitUntil > Date.now()) claim(); }, 5000);
   }
-  return { init, card };
+  // ---------- the Casino tab's Card Tables (ui.js / casino.js) ----------
+  async function tables() { const L = await call("/poker/lobby"); return { tables: L.tables, seatedAt: L.seatedAt || null, ar: !!AR }; }
+  function openTable(id, ar) {
+    if (!openRoom(false)) return;
+    drawDust();
+    if (ar && AR) { stop(); return startAR(id); }
+    showTable(id);
+  }
+  return { init, card, tables, openTable, open: openRoom, ready: () => host?.ready?.() };
 })();

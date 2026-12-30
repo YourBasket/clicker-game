@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Adawngers · Dawn Clicker Update Notes</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<style>
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("../fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("../fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("../fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("../fonts/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 800; font-display: swap; src: url("../fonts/inter-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("../fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 600; font-display: swap; src: url("../fonts/space-grotesk-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; font-display: swap; src: url("../fonts/space-grotesk-latin-700-normal.woff2") format("woff2"); }
+:root {
+  color-scheme: dark;
+  --bg: #09061a; --card: #140f2a; --raise: #1a1336; --ink: #efeaff; --muted: #a89ec9; --line: #ffffff17; --soft: #ffffff0b;
+  --gold: #f4b13a; --pu: #a57bff; --pu2: #6a3df0; --green: #2ea86b; --cdblue: #49d3ff;
+  --head: "Space Grotesk", Inter, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; color: var(--ink); font: 400 16px/1.6 Inter, system-ui, sans-serif;
+  background: radial-gradient(900px 600px at 30% 0%, #2a1460 0%, transparent 60%), radial-gradient(700px 500px at 92% 100%, #0f3a52 0%, transparent 60%), var(--bg);
+  background-attachment: fixed; min-height: 100vh;
+}
+a { color: var(--pu); }
+b, strong { color: #fff; font-weight: 700; }
+
+/* the top bar, like the game's */
+.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 12px clamp(16px, 4vw, 40px);
+  background: #0b0820cc; backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.logo { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font: 800 22px var(--head); color: #2a1600;
+  background: linear-gradient(135deg, #ffd56a, #f4b13a 50%, #e8590c); box-shadow: 0 6px 18px #f4b13a44; }
+.brand { font: 700 19px var(--head); }
+.chip { font: 800 11px var(--head); letter-spacing: .08em; padding: 4px 10px; border-radius: 999px; background: linear-gradient(135deg, #8b5cff, #6a3df0); color: #fff; }
+.top .sp { flex: 1; }
+.back { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; text-decoration: none; color: #2a1600;
+  font: 700 14px var(--head); background: linear-gradient(135deg, #ffd56a, #f4b13a); box-shadow: 0 6px 18px #f4b13a33; }
+.back:hover { filter: brightness(1.08); }
+
+main { max-width: 980px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 80px; }
+
+.subhead { margin: 22px 0 6px; font: 700 20px var(--head); color: var(--gold); }
+/* the hero */
+.hero { position: relative; overflow: hidden; border-radius: 28px; padding: clamp(26px, 5vw, 48px); min-height: 330px;
+  background: radial-gradient(560px 380px at 82% 55%, #ff8a3d40, transparent 62%), radial-gradient(520px 420px at 0% 0%, #4a7bd633, transparent 60%), radial-gradient(420px 300px at 30% 110%, #c0262e30, transparent 65%),
+    linear-gradient(150deg, #1b2440, #151226 50%, #2a140e);   /* (the poster's stormy blues, ember oranges and hero reds) */
+  border: 1px solid #f4b13a33; box-shadow: 0 1px 2px #0009, 0 24px 60px #0008; }
+.hero::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, #ffffff06 0 2px, transparent 2px 16px); pointer-events: none; }
+.kick { font: 700 13px var(--head); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+.hero h1 { margin: 10px 0 12px; font: 700 clamp(38px, 6.4vw, 64px)/1.02 var(--head); letter-spacing: -.02em; max-width: 9.5em; text-shadow: 0 4px 24px #0008; position: relative; z-index: 1; }
+.hero p { max-width: 30em; margin: 0; color: #e6dccf; position: relative; z-index: 1; }
+.hero img { position: absolute; right: 3%; bottom: 2%; width: min(50%, 480px); filter: drop-shadow(0 24px 30px #000a); }
+.when { display: flex; gap: 10px; align-items: center; margin-top: 18px; position: relative; z-index: 1; flex-wrap: wrap; }
+.tag { font: 800 11px var(--head); letter-spacing: .08em; padding: 5px 11px; border-radius: 999px; text-transform: uppercase; }
+.tag.update { background: linear-gradient(135deg, #8ef0b4, #2fbf6f); color: #04210f; }
+.when small { color: var(--muted); font-size: 14px; }
+
+/* contents */
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 6px; }
+.toc a { text-decoration: none; color: var(--ink); font: 600 14px var(--head); padding: 8px 14px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
+.toc a:hover { background: #ffffff16; }
+
+/* sections: cards like the game's */
+section.card { margin-top: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: clamp(20px, 3.6vw, 32px); box-shadow: 0 1px 2px #0009, 0 14px 40px #0006; scroll-margin-top: 84px; }
+.sechead { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+.sechead h2 { margin: 0; font: 700 clamp(24px, 3.4vw, 30px)/1.15 var(--head); }
+.badge { font: 800 11px var(--head); letter-spacing: .08em; padding: 5px 11px; border-radius: 999px; text-transform: uppercase; }
+.badge.new { background: linear-gradient(135deg, #8ef0b4, #2fbf6f); color: #04210f; }
+.badge.changed { background: linear-gradient(135deg, #ffd56a, #f4b13a); color: #2a1600; }
+.badge.balance { background: linear-gradient(135deg, #9cf0ff, #2aa7e8); color: #04161f; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+h3 { font: 700 19px var(--head); margin: 26px 0 8px; color: #fff; }
+ul { margin: 8px 0; padding-left: 22px; }
+li { margin: 6px 0; color: #ddd6f5; }
+li::marker { color: var(--gold); }
+
+/* the gestures */
+.moves { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 12px 0 4px; }
+.move { background: var(--raise); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+.move b { display: block; font: 700 16px var(--head); margin-bottom: 4px; }
+.move span { color: #cfc6e6; font-size: 14.5px; }
+
+/* pictures */
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 18px 0 4px; }
+figure { margin: 0; }
+.pic { border-radius: 18px; padding: 14px; background: radial-gradient(ellipse at 50% 40%, #2a1d56, #120d28 70%); border: 1px solid var(--line); display: grid; place-items: center; min-height: 200px; }
+.pic img { max-width: 100%; max-height: 300px; display: block; filter: drop-shadow(0 14px 20px #0009); }
+.pic.ui { padding: 0; background: none; border: 0; min-height: 0; }
+.pic.ui img { border-radius: 16px; max-height: 340px; box-shadow: 0 14px 40px #0008; filter: none; }
+figcaption { color: var(--muted); font-size: 13.5px; margin-top: 8px; text-align: center; }
+.wide .pic img { max-height: 360px; }
+
+.list2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.box { background: var(--raise); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; }
+.box h4 { margin: 0 0 6px; font: 700 15px var(--head); color: var(--gold); letter-spacing: .02em; }
+.box p { margin: 0; color: #ddd6f5; font-size: 14.5px; }
+
+.end { text-align: center; margin: 40px 0 0; color: var(--muted); }
+.end .back { margin-top: 14px; }
+@media (max-width: 520px) { .top .chip { display: none; } .brand { white-space: nowrap; font-size: 17px; } .back { padding: 9px 14px; font-size: 13px; white-space: nowrap; } }
+@media (max-width: 720px) { .hero img { position: relative; width: 100%; right: auto; bottom: auto; margin-top: 18px; } .hero { min-height: 0; } }
+.hero img { width: min(36%, 340px); border-radius: 18px; bottom: 9%; }
+.hero p { max-width: 26em; }
+.hero img.fan { width: min(44%, 420px); border-radius: 0; bottom: 50%; transform: translateY(50%); filter: drop-shadow(0 20px 30px #000a); }
+@media (max-width: 720px) { .hero img.fan { transform: none; width: 100%; } }
+.hero img.poster { width: min(40%, 400px); aspect-ratio: 1; object-fit: cover; border-radius: 22px; bottom: 50%; transform: translateY(50%); box-shadow: 0 0 0 3px #ffd34a55, 0 24px 50px #000c; filter: none; }
+@media (max-width: 720px) { .hero img.poster { transform: none; width: 100%; } }
+.hero > :not(img) { position: relative; z-index: 1; } .hero p, .hero h1 { max-width: 56%; } @media (max-width: 720px) { .hero p, .hero h1 { max-width: none; } }
+.badge.event { background: linear-gradient(135deg, #ffe27a, #ff8ad8); color: #2a0a24; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo">D</div><div class="brand">Dawn Clicker</div><span class="chip">UPDATE NOTES</span>
+  <div class="sp"></div>
+  <a class="back" href="../index.html">Back to the Game</a>
+</div>
+
+<main>
+  <div class="hero">
+    <div class="kick">Verse 2 · Stage 3</div>
+    <h1>The Adawngers</h1>
+    <p>Beat Dr. Egg Dawn and the Dawnverse starts to fall even more apart! Stage 3 of Verse 2 brings seven new phases, new Dawns for your Dawn Force, a new Scour tab to explore and a big fight at the end. There's also the new Dawn Casino (a Daily Wheel, Dawn Slots, the Arcade and the card tables, with your own Casino Level), Dawn Wars and Super Dawn Bros in the new Battle tab, card decks and table felts, a live 3D card table, AFK Mode, the Into the New Dawnyear event, and more.</p>
+    <div class="when"><span class="tag update">Update</span><small>December 30, 2026</small></div>
+    <img class="poster" src="img/adawngers-hero.webp" alt="The Adawngers">
+  </div>
+
+  <nav class="toc">
+    <a href="#stage3">Verse 2, Stage 3</a><a href="#casino">Casino</a><a href="#battle">Battle</a><a href="#tables">Card Tables</a><a href="#shop">Shop and Badges</a><a href="#afk">AFK Mode</a><a href="#event">Into the New Dawnyear</a><a href="#other">Other Changes</a>
+  </nav>
+
+  <section class="card" id="stage3">
+    <div class="sechead"><span class="badge new">New</span><h2>Verse 2, Stage 3: The Adawngers</h2></div>
+    <p class="sub">Beat <b>Dr. Egg Dawn</b> and Phase Up to start the <b>third stage of Verse 2</b>. The Dawnverse is collapsing, and you'll need all the help you can get.</p>
+    <ul>
+      <li><b>Seven new phases</b>, each with a new Dawn. Keep an eye (and an ear) on each one as you get further through her phase.</li>
+      <li><b>New Dawns join your Dawn Force</b> as you go.</li>
+      <li><b>New Click, Helper and Boost upgrades</b> show up as you go through the stage.</li>
+      <li>A <b>boss</b> waits at the end of the stage. How well you've built up your Dawns, your Dawn Force and your Dawn Mine gear decides how long you'll last.</li>
+      <li>A new badge to earn. We'll let you find out the rest!</li>
+    </ul>
+    <h3 class="subhead" id="scour">Scour</h3>
+    <p class="sub">A new <b>Scour</b> tab opens during The Adawngers. Send any of your collectors out to explore the Dawnverse and search for what's hidden there.</p>
+    <ul>
+      <li><b>Twelve places to scour</b> from both Verse 1 and Verse 2, with more opening as you go through the stage's phases.</li>
+      <li>The more of your collectors' strength you send, the sooner they come back and the more <b>scans</b> they bring. Farther places take longer to reach.</li>
+      <li>Parties don't come back empty-handed: they bring back <b>ores toward your next Phase Up</b>, plus a little of every currency: Dawns, David Dust, Compound D and even Dawn Tokens.</li>
+      <li><b>Scour Gear:</b> spend Dawns on Better Scanners, Swift Boots and Bigger Hauls.</li>
+      <li>What you find out there will make you stronger.</li>
+      <li>Scan a place's map: each spot you scan shows how hot or cold the signal is, so every scan gets you closer.</li>
+      <li>Once per trip, use a <b>Wide Scan</b> to check a whole 3×3 area at once.</li>
+      <li>Not every place holds what you're looking for, but none of them are a waste of time.</li>
+      <li>The Dawn Mine might turn up something rare too, and a deeper mine makes it more likely.</li>
+    </ul>
+  </section>
+
+
+
+  <section class="card" id="casino">
+    <div class="sechead"><span class="badge new">New</span><h2>The Dawn Casino</h2></div>
+    <p class="sub">The Arcade and Dawn Poker are now together in one place: the <b>Casino</b> button on the left. It's there once you can spend David Dust.</p>
+    <ul>
+      <li><b>Daily Wheel:</b> one spin a day for a little David Dust, with a new spin and new prizes at midnight, your time. The wheel levels up as you get further through the game, with bigger prizes and a jackpot for items you can only win on the wheel.</li>
+      <li><b>Dawn Slots:</b> spin with a Dawn Token and bet your David Dust. Line up the right Dawns for big wins.</li>
+      <li><b>Casino Level:</b> everything you play in the Casino earns Casino XP. Each new level gives you Dawn Tokens, with David Dust every 5 levels.</li>
+      <li><b>Login Streak:</b> your streak now has its own spot at the top of the Casino, with your best streak.</li>
+      <li><b>Casino Challenges:</b> new challenges for the wheel, the slots, the card tables and your login streak, alongside the Arcade's.</li>
+      <li>The Arcade's games and the card tables are each one tap away inside the Casino.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="battle">
+    <div class="sechead"><span class="badge new">New</span><h2>Battle</h2></div>
+    <p class="sub">A new <b>Battle</b> button sits right under the Casino, with two ways to fight other players.</p>
+    <ul>
+      <li><b>Battle Level:</b> both modes earn Battle XP for the same Battle Level, with bonus David Dust for each new level.</li>
+      <li><b>Show off your levels:</b> your Battle Level and Casino Level can be cards on your profile. Turn them on or off in Edit Profile.</li>
+    </ul>
+    <h3 class="subhead" id="dawn-wars">Dawn Wars</h3>
+    <p class="sub">A 2D battle royale.</p>
+    <ul>
+      <li>Drop into a collapsing corner of the Dawnverse as your Dawn, with nothing but a Dawn Slap. Find Dawn weapons, Dawn Brew to heal and Compound D for a shield, and stay inside the ring as the Dawnverse closes in.</li>
+      <li><b>Be the last Dawn standing</b> to win the most David Dust. Placing in the top 3 and knocking Dawns out pay David Dust too.</li>
+      <li>Not enough players? Bot Dawns fill the match, so there's always a battle.</li>
+      <li>Six Dawn weapons to find, from the Dawn Blaster to the David Stone Launcher.</li>
+      <li>Play with the keyboard and mouse, or with two thumb sticks on your phone.</li>
+    </ul>
+    <h3 class="subhead" id="super-dawn-bros">Super Dawn Bros</h3>
+    <p class="sub">A 1v1 fighting game on a floating island in the Dawnverse.</p>
+    <ul>
+      <li>Every hit raises your opponent's damage %, and the higher it gets, the farther they fly. <b>Knock them off the screen</b> to take one of their 3 lives.</li>
+      <li>Jump twice, drop through platforms, and fight with the Dawn Slap, Rising Dawn, Dawn Stomp and a charged <b>Dawn Smash</b>. Fire a Dawn Beam, use Dawnrise to get back to the island, and guard with a Compound D shield.</li>
+      <li><b>Find an Opponent</b> to fight another player, or fight a bot Dawn right away.</li>
+      <li>Win to earn David Dust (more for beating a player). Knocking out players earns David Dust too.</li>
+      <li>Play with the keyboard and mouse, or with a stick and buttons on your phone.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="tables">
+    <div class="sechead"><span class="badge new">New</span><h2>The Card Tables</h2></div>
+    <ul>
+      <li><b>David deals at every table</b>, for every player.</li>
+      <li><b>Card Decks:</b> equip a deck and everyone at your table sees your cards in it.</li>
+      <li><b>Table Felts:</b> whoever's been sitting at a table the longest is its host, and the table wears the host's felt.</li>
+      <li><b>Play right at the table:</b> at tables where people play in AR, players on a computer now play at a live 3D table from their own seat, seeing the AR players move. Look around as much as you like. Prefer the old view? Switch to the <b>Flat Table</b>, with the 3D view beside it.</li>
+      <li><b>A bigger, more realistic table</b>, with a polished wooden edge and room at every seat. Your Dawn Brew sits in a holder there, and the guides stand in their own slot.</li>
+      <li><b>In AR:</b> your menu is now a little screen that slides up out of a slot in the table's edge by your seat. Buying in, Sit Out, voice chat and everything else is on it.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="shop">
+    <div class="sechead"><span class="badge new">New</span><h2>Shop, Badges and Items</h2></div>
+    <ul>
+      <li><b>New items in the Shop and the David Store</b> for The Adawngers: borders, color styles, click effects, backgrounds, cursors and banners. They show up as you get further through the stage.</li>
+      <li><b>Table Felts and Card Decks</b> in the Shop and the David Store, for the Casino's card tables.</li>
+      <li><b>10 new badges</b> to earn across The Adawngers, the Casino, the card tables and Dawn Wars.</li>
+      <li><b>14 items you can't buy</b>: banners, card decks, table felts, a cursor and click effects you earn by playing. See what's left to earn, and how, at the bottom of your Locker.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="afk">
+    <div class="sechead"><span class="badge new">New</span><h2>AFK Mode</h2></div>
+    <p class="sub">Step away without worrying. Once you've beaten Dawnos, press the <b>moon button</b> (on the left, or in the menu on phones) to turn on AFK Mode.</p>
+    <ul>
+      <li><b>Nothing can set you back</b> while you're away, and nothing interrupts you: anything that could go wrong waits until you return.</li>
+      <li>Your Dawns keep earning <b>like normal</b>.</li>
+      <li>It can keep buying the cheapest Click, Helper or Boost upgrade you can afford. Turn this off on the AFK screen.</li>
+      <li>The rest is up to you: Phase Ups, fights, the Mine and Scour wait for you, and anything you need for a boss fight is yours to collect.</li>
+      <li>See how long you've been away and what you've earned. Press <b>I'm Back</b> when you return.</li>
+      <li>Popups that come up while you're away wait until you're back.</li>
+      <li>It keeps working if you close the game while it's on.</li>
+      <li>It turns on by itself when your cursor hasn't moved for 10 minutes. Still clicking? Then it stays out of your way: no AFK screen, so you can keep clicking, and moving your cursor turns it off.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="event">
+    <div class="sechead"><span class="badge event">Event</span><h2>Into the New Dawnyear</h2></div>
+    <p class="sub">A limited-time event from <b>January 3 at 10:00 AM</b> to <b>January 17 at 11:59 PM</b> (Eastern), with the brand new <b>New Dawnyear Pass</b>. Open it from the event button in the top bar.</p>
+    <ul>
+      <li><b>40 tiers</b> of rewards you can't get anywhere else: borders, color styles, click effects, backgrounds, cursors and banners, plus Dawns, David Dust and Dawn Tokens along the way.</li>
+      <li>Finish the pass for a special banner and a new badge.</li>
+      <li><b>Everything you do earns pass XP:</b> playing, clicking, upgrades, levels, Phase Ups, the Arcade, crafting, the Aura Farm, Poker, stocks, chat, and a bonus for each day you play.</li>
+      <li><b>No daily limits.</b> Keep playing and keep climbing. Steady play gets you through the whole pass in about a week.</li>
+      <li>Claim tiers one at a time or all at once. Anything you reach but forget to claim is given to you when the event ends.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="other">
+    <div class="sechead"><span class="badge changed">Changed</span><h2>Other Changes</h2></div>
+    <ul>
+      <li>During The Adawngers, your ores don't show under your Dawns. You can still see them in the Dawn Mine.</li>
+      <li>When the Dawn you're clicking as is boosted by Compound D, Dawn's pane now shows it over your own background, so you can see both.</li>
+      <li>Dawn's pane glows with golden energy while one of your Dawns is in the Power Chamber, and your background still shows through.</li>
+      <li>In the Power Chamber, a station's energy now drains over a Dawn's 10 minutes in it, and how powered up she is goes down with it.</li>
+      <li><b>A brand new News tab:</b> scroll through posts on a wheel of cards, each with its own picture, and pick one to read it in full. The newest posts always come first, and the 10 newest are kept.</li>
+      <li>News also has a new <b>Update Notes</b> tab with the full notes for every update.</li>
+      <li>While You Were Away, Welcome Back and Daily Wheel prizes now show each amount next to its currency's icon.</li>
+      <li>The Boosts tab shows the boosts you can buy right now first.</li>
+      <li>The Dawn Force tab has more room, with bigger, easier to read cards for your Dawns.</li>
+      <li>The top bar now shows what matters for the tab you're on, like your Dawn Tokens and Casino Level in the Casino.</li>
+      <li>The bar with Click, Helpers and the rest now changes with where you are: in the Casino, Battle, Store and Locker it shows their own sections, with a quick way back to the game.</li>
+      <li><b>The Dawn Mine's Depth Meter:</b> every ore your miners dig out takes the mine deeper, through seven layers. The deeper you go, the more often rare things turn up, and the deepest layers hold things you can only find down there.</li>
+      <li>Keep digging in the Dawn Mine: you never know what else your miners might turn up.</li>
+      <li>Animated leaderboard banners now loop smoothly, and the new earned banners have their own art.</li>
+    </ul>
+  </section>
+
+  <div class="end">Thanks for playing Dawn Clicker!<br><a class="back" href="../index.html">Back to the Game</a></div>
+</main>
+</body>
+</html>

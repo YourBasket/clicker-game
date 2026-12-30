@@ -31,7 +31,7 @@ const Arcade = (() => {
     a.streak = streakGoesOn() ? a.streak + 1 : 1;
     a.day = dayStr(); a.days++;
     stat("max:streak", a.streak, true);
-    give(r);
+    give(r); C.casinoXp?.(GAME.casino.xp.for.daily);
     host.save(); host.draw();
     return r;
   }
@@ -53,6 +53,7 @@ const Arcade = (() => {
   const st = k => A().stats[k] || 0;
   function stat(key, n, quiet) {
     const s = A().stats;
+    const xp = GAME.casino?.xp?.for?.[key]; if (xp) C.casinoXp?.(xp * n);   // (Casino XP: core.js)
     if (key.startsWith("max:")) { if (n > (s[key] || 0)) s[key] = n; } else s[key] = (s[key] || 0) + n;
     if (!quiet) checkDone();
   }
@@ -73,7 +74,26 @@ const Arcade = (() => {
     { id: "arcade-regular", name: "Arcade Regular", desc: "Play 25 arcade games.", goal: 25, of: () => st("played"), reward: { look: "banner-arcade-neon" } },
     { id: "every-day", name: "Every Day Dawn", desc: "Claim your daily Dawn Tokens on 7 days.", goal: 7, of: () => A().days, reward: { look: "banner-token-gold" } },
     { id: "dust-tycoon", name: "Dust Tycoon", desc: "Pick up 5,000 David Dust in the arcade.", goal: 5000, of: () => st("dust"), reward: { dust: 1500, tokens: 5 } },
+    // ---- the rest of the Casino ----
+    { id: "lucky-spin", group: "wheel", name: "Lucky Spin", desc: "Spin the Daily Wheel.", goal: 1, of: () => st("wheel_spins"), reward: { tokens: 3 } },
+    { id: "wheel-week", group: "wheel", name: "Wheel of the Week", desc: "Spin the Daily Wheel on 7 days.", goal: 7, of: () => st("wheel_spins"), reward: { tokens: 10, dust: 900 } },
+    { id: "jackpot", group: "wheel", name: "Jackpot!", desc: "Land on the Daily Wheel's jackpot.", goal: 1, of: () => st("wheel_jackpots"), reward: { tokens: 8 } },
+    { id: "first-pull", group: "slots", name: "First Pull", desc: "Spin Dawn Slots.", goal: 1, of: () => st("sl_spins"), reward: { tokens: 2 } },
+    { id: "slot-regular", group: "slots", name: "Slot Regular", desc: "Spin Dawn Slots 50 times.", goal: 50, of: () => st("sl_spins"), reward: { tokens: 10 } },
+    { id: "three-alike", group: "slots", name: "Three Alike", desc: "Line up three of a kind in Dawn Slots.", goal: 1, of: () => st("sl_three"), reward: { dust: 600 } },
+    { id: "big-win", group: "slots", name: "Big Win", desc: "Win 36 times your bet or more on one spin of Dawn Slots.", goal: 36, of: () => st("max:sl_mult"), reward: { tokens: 6, dust: 1200 } },
+    { id: "all-davids", group: "slots", name: "All Davids", desc: "Line up three Davids in Dawn Slots.", goal: 1, of: () => st("sl_david3"), reward: { tokens: 25, dust: 3600 } },
+    { id: "card-sharp", group: "cards", name: "Card Sharp", desc: "Play 10 hands of Dawn Poker.", goal: 10, of: () => st("pk_hands"), reward: { tokens: 5 } },
+    { id: "winning-hand", group: "cards", name: "Winning Hand", desc: "Win a pot at Dawn Poker.", goal: 1, of: () => st("pk_wins"), reward: { tokens: 3 } },
+    { id: "twenty-one", group: "cards", name: "Twenty-One", desc: "Get a blackjack at Dawn Jack.", goal: 1, of: () => st("bj_blackjacks"), reward: { dust: 600 } },
+    { id: "table-regular", group: "cards", name: "Table Regular", desc: "Play 50 hands at the card tables (Dawn Poker or Dawn Jack).", goal: 50, of: () => st("pk_hands") + st("bj_rounds"), reward: { tokens: 12 } },
+    { id: "dressed-up", group: "cards", name: "Dressed Up", desc: "Equip a card deck of your own in the Locker.", goal: 1, of: () => (C.s.look.equip.deck || "deck-classic") !== "deck-classic" ? 1 : 0, reward: { tokens: 4 } },
+    { id: "the-house", group: "cards", name: "The House", desc: "Host a table with your own felt on it (whoever's been sitting there the longest is the host).", goal: 1, of: () => st("host_felt"), reward: { tokens: 4 } },
+    { id: "week-streak", group: "login", name: "Week Streak", desc: "Log in 7 days in a row.", goal: 7, of: () => st("max:streak"), reward: { tokens: 8 } },
+    { id: "two-weeks", group: "login", name: "Two Weeks Strong", desc: "Log in 14 days in a row.", goal: 14, of: () => st("max:streak"), reward: { tokens: 15, dust: 1800 } },
   ];
+  CHALLENGES.forEach(c => { c.group = c.group || "arcade"; });
+  const GROUPS = [["login", "Daily Login"], ["wheel", "Daily Wheel"], ["slots", "Dawn Slots"], ["arcade", "Arcade"], ["cards", "Card Tables"]];
   const done = c => c.of() >= c.goal, claimed = c => A().claimed.includes(c.id), ready = c => done(c) && !claimed(c);
   const readyCount = () => CHALLENGES.filter(ready).length;
   const told = new Set();
@@ -83,7 +103,7 @@ const Arcade = (() => {
   function claim(c) {
     if (!ready(c)) return;
     A().claimed.push(c.id);
-    give(c.reward);
+    give(c.reward); C.casinoXp?.(GAME.casino.xp.for.challenge);
     host.sfx("a-token");
     host.say(`Claimed ${c.name}: ${rewardWords(c.reward)}`);
     host.save(); host.draw(); drawChallenges();
@@ -153,6 +173,41 @@ const Arcade = (() => {
         c.btn.classList.toggle("off", a.tokens < 1);
       }
       body.querySelector(".arcvalue").replaceChildren(plain(`Right now each speck of David Dust you pick up is worth about ${fmt(playUnit("dawnman"))} David Dust (less in Dawn Snake). It goes up as your David Dust per second does.`));
+    }];
+  }
+  // THE CASINO's arcade: just the games (the Casino tab has the wallet, the login streak and the challenges)
+  function gamesPanel() {
+    const cards = GAMES.map(g => {
+      const cv = h("canvas", { class: "arccover", width: 320, height: 150, "aria-hidden": "true" });
+      const best = h("small", { class: "arcbest" }), btn = h("button", { class: "arcplaybtn", onclick: () => play(g.id) });
+      const card = h("div", { class: "arcgame", style: `--gc:${g.color}` }, cv,
+        h("div", { class: "arcinfo" },
+          h("div", { class: "arcname" }, h("b", null, g.name), h("small", null, `Inspired by ${g.inspired}`)),
+          h("p", null, plain(g.blurb)),
+          h("div", { class: "arcfoot" }, best, btn)));
+      return { g, cv, best, btn, card };
+    });
+    let last = 0;
+    const animate = now => {
+      if (!cards[0].cv.isConnected && last) return;
+      if (now - last > 70) { last = now; for (const c of cards) if (c.cv.isConnected) ArcadeGames.cover(c.g.id, c.cv.getContext("2d"), c.cv.width, c.cv.height, now / 1000); }
+      requestAnimationFrame(animate);
+    };
+    requestAnimationFrame(animate);
+    const value = h("p", { class: "arcvalue" });
+    const node = h("div", { class: "casarcade" }, h("p", { class: "storeintro" }, plain("Every game costs 1 Dawn Token. Everything you pick up while you play is real David Dust, added as you go.")),
+      h("div", { class: "arcgrid" }, cards.map(c => c.card)), value);
+    let key = "";
+    return [node, () => {
+      const a = A(), k = [a.tokens, Object.values(a.stats).join(","), fmt(unit())].join("|");
+      if (k === key) return; key = k;
+      for (const c of cards) {
+        const b = st("max:" + { dawnman: "pm_score", invaders: "si_score", dawnout: "bo_score", dawntris: "tt_score", snake: "sn_len" }[c.g.id]);
+        c.best.textContent = b ? (c.g.id === "snake" ? `Longest: ${fmt(b)}` : `Best: ${fmt(b)}`) : "Not played yet";
+        c.btn.replaceChildren(a.tokens > 0 ? h("span", null, "Play") : h("span", null, "Need a Token"), h("i", { class: "dtoken" }), h("b", null, "1"));
+        c.btn.classList.toggle("off", a.tokens < 1);
+      }
+      value.replaceChildren(plain(`Right now each speck of David Dust you pick up is worth about ${fmt(playUnit("dawnman"))} David Dust (less in Dawn Snake). It goes up as your David Dust per second does.`));
     }];
   }
   // the days on the 7-day track: claimed, today's, still to come
@@ -384,12 +439,12 @@ const Arcade = (() => {
       daily.replaceChildren(h("div", { class: "arcdhead" }, h("i", { class: "dtoken huge" }), h("h2", null, "Tokens Claimed!")),
         h("p", null, plain(`You got ${got.tokens} Dawn Tokens${got.dust ? ` and ${fmt(got.dust * unit())} David Dust` : ""}. You have ${A().tokens} Dawn Tokens now. Come back tomorrow for day ${(dayIndex() + 1) % 7 + 1}.`)),
         dayTiles(),
-        h("div", { class: "row" }, h("button", { onclick: () => daily.close() }, "Later"), h("button", { class: "main", onclick: () => { daily.close(); host.openTab(); } }, "Open the Arcade")));
+        h("div", { class: "row" }, h("button", { onclick: () => daily.close() }, "Later"), h("button", { class: "main", onclick: () => { daily.close(); host.openTab(); } }, "Open the Casino")));
     } }, h("span", null, "Claim"), h("i", { class: "dtoken" }), h("b", null, `×${r.tokens}`));
     daily.replaceChildren(
       h("div", { class: "arcdhead" }, h("i", { class: "dtoken huge spin" }), h("h2", null, "Daily Dawn Tokens"), h("small", null, `Day ${i + 1} of 7`)),
       h("p", null, plain(broke ? "Your streak started over, but here are today's Dawn Tokens. Come back every day for bigger rewards. Day 7 is the best one!"
-        : "Here are today's Dawn Tokens for the Arcade. Come back every day for bigger rewards. Day 7 is the best one!")),
+        : "Here are today's Dawn Tokens for the Casino. Come back every day for bigger rewards. Day 7 is the best one!")),
       dayTiles(),
       h("div", { class: "row" }, btn));
     if (!daily.open) daily.showModal();
@@ -430,7 +485,7 @@ const Arcade = (() => {
     const sorted = [...CHALLENGES].sort((a, b) => (ready(b) - ready(a)) || (claimed(a) - claimed(b)));
     const a = A();
     chal.replaceChildren(
-      h("div", { class: "arcchead" }, h("h2", null, h("i", { class: "arclogo" }), "Challenges"), h("button", { class: "arcsmall", onclick: () => chal.close() }, "Close")),
+      h("div", { class: "arcchead" }, h("h2", null, h("i", { class: "arclogo" }), "Casino Challenges"), h("button", { class: "arcsmall", onclick: () => chal.close() }, "Close")),
       h("div", { class: "arccbody" },
         h("section", { class: "arcsec" },
           h("h3", null, "Daily Login"),
@@ -439,9 +494,9 @@ const Arcade = (() => {
             : `Your streak is ${a.streak} day${a.streak > 1 ? "s" : ""}. Next Dawn Tokens in ${untilTomorrow()}. You've logged in ${a.days} day${a.days === 1 ? "" : "s"} in all.`)),
           dayTiles(),
           dailyDue() ? h("div", { class: "row" }, h("button", { class: "main", onclick: () => { chal.close(); showDaily(); } }, "Claim Today's Tokens")) : ""),
-        h("section", { class: "arcsec" },
-          h("h3", null, `Challenges · ${a.claimed.length} of ${CHALLENGES.length} done`),
-          h("div", { class: "arclist" }, sorted.map(c => {
+        ...GROUPS.map(([g, label]) => h("section", { class: "arcsec" },
+          h("h3", null, `${label} · ${sorted.filter(c => c.group === g && claimed(c)).length} of ${sorted.filter(c => c.group === g).length} done`),
+          h("div", { class: "arclist" }, sorted.filter(c => c.group === g).map(c => {
             const v = Math.min(c.goal, c.of()), state = claimed(c) ? "claimed" : ready(c) ? "ready" : "";
             return h("div", { class: "arcch " + state },
               h("div", { class: "arcchtext" }, h("b", null, c.name), h("span", null, plain(c.desc)),
@@ -450,13 +505,17 @@ const Arcade = (() => {
               state === "claimed" ? h("span", { class: "arcdone" }, "✓ Claimed")
                 : state === "ready" ? h("button", { class: "main arcclaimbtn", onclick: () => claim(c) }, "Claim")
                 : h("span", { class: "arclock" }, "In Progress"));
-          })))));
+          }))))));
   }
 
   // ---------- starting up ----------
   function init(api) {
     host = api; C = api.C;
+    C.onCasinoStat = () => checkDone();   // (the Daily Wheel and Dawn Slots count toward challenges too)
     watchDaily();
   }
-  return { init, view, play, openChallenges, showDaily, badge: () => (dailyDue() ? 1 : 0) + readyCount(), playing: () => !!run, CHALLENGES, DAILY };
+  // the login streak: today's (or what it'll be if you claim today), your best, and whether today's is claimed
+  const streakNow = () => { const a = A(); return dailyDue() ? (streakGoesOn() ? a.streak : 0) : a.streak; };
+  return { init, view, gamesPanel, play, openChallenges, showDaily, badge: () => (dailyDue() ? 1 : 0) + readyCount(), playing: () => !!run, CHALLENGES, DAILY,
+    stat: (k, n = 1) => { stat(k, n); host.save(); }, check: checkDone, readyCount, dailyDue, dayTiles, untilTomorrow, streakNow, bestStreak: () => Math.max(st("max:streak"), A().streak), dayIndex, rewardArt, unit };
 })();

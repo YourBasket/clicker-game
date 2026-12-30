@@ -1490,9 +1490,6 @@ nav button { flex: 1 0 auto; white-space: nowrap; padding: 4px 10px; }
 
 /* ---------- the Dawn who beat Soldier Dawn: bubbly blue Compound D fills Dawn's pane while she's being clicked ---------- */
 /* (the blue wins over any background equipped from the shop) */
-html .scene.serum, html[class*="bg-"] .scene.serum { background: linear-gradient(180deg, #062a4d 0%, #0a4f8f 45%, #1286d6 78%, #3ad1ff 100%) !important; }
-html[class*="bg-"] .scene.serum::before, html[class*="bg-"] .scene.serum::after { display: none !important; }
-.scene.serum .sun, .scene.serum .hills, html[class*="bg-"] .scene.serum::before { display: none; }
 .serumfx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .serumfx[hidden] { display: none; }
 /* soft light rippling through the liquid */

@@ -100,6 +100,14 @@ const GAME = {
       { id: "a21", form: "Tawn",        v2: 13, cost: 5e34,   growth: 1.09, perSecond: 8.5e29, distributor: false, resist: 4 },
       { id: "a22", form: "Dawnmy Rose", v2: 14, cost: 2.5e35, growth: 1.09, perSecond: 1.1e31, distributor: false, resist: 8 },
       { id: "a23", form: "Shadawn",     v2: 15, cost: 1.25e36, growth: 1.09, perSecond: 1.4e32, distributor: false, resist: 16 },
+      // THE ADAWNGERS (Verse 2, Stage 3): each joins once you reach her phase, like the Dawnhogs
+      { id: "a24", form: "Dawn Rogers", v2: 16, cost: 6e36, growth: 1.09, perSecond: 1.5e33, distributor: false },
+      { id: "a25", form: "Carol Dawnverse", v2: 17, cost: 2.7e37, growth: 1.09, perSecond: 1.05e34, distributor: false },
+      { id: "a26", form: "Natasha Romadawn", v2: 18, cost: 1.21e38, growth: 1.09, perSecond: 7.35e34, distributor: false },
+      { id: "a27", form: "Clint Dawnton", v2: 19, cost: 5.47e38, growth: 1.09, perSecond: 5.14e35, distributor: false },
+      { id: "a28", form: "Bruce Dawner", v2: 20, cost: 2.46e39, growth: 1.09, perSecond: 3.6e36, distributor: false },
+      { id: "a29", form: "Dowr Dawnson", v2: 21, cost: 1.11e40, growth: 1.09, perSecond: 2.52e37, distributor: false },
+      { id: "a30", form: "Dony Stawn", v2: 22, cost: 4.98e40, growth: 1.09, perSecond: 1.76e38, distributor: false },
     ],
   },
 
@@ -205,7 +213,7 @@ const GAME = {
     { id: "again",  name: "A second chance",        text: "Get one rematch if you lose." },
   ],
 
-  tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm", balls: "David Balls", mine: "Mine", store: "Store" },
+  tabs: { click: "Click", helpers: "Helpers", boosts: "Boosts", army: "Army", farm: "Aura Farm", balls: "David Balls", mine: "Mine", scour: "Scour", store: "Store" },
   // after Dawnos these tabs take the place of Boosts and David Balls
   dawnverseTabs: { balls: "Compound D" },
   verse2Tabs: { balls: "Power Chamber", mine: "Dawn Mine" },   // (Boosts goes away: each Dawn's level and ability are in the Dawn Force)
@@ -370,11 +378,14 @@ const GAME = {
     // PHASE UP in Verse 2 needs the Dawns you've earned in the phase, and ORES, which are spent: "ores" for each phase (from the
     // first; the last one keeps going if there are more phases). Compound D isn't needed here: it goes to the Power Chamber.
     // ("hogs": The Dawnhogs' own Dawn costs, from Dawnic on)
-    stageUp: { dawns: 1.26e22, dawnsGrowth: 13, cd: 3.6e9, cdGrowth: 4.6, hogs: { dawns: 2.5e38, dawnsGrowth: 1.25 },   // (with cumulative progress and mine levels: Dawncraft takes about 12–13 hours)
+    stageUp: { dawns: 1.26e22, dawnsGrowth: 13, cd: 3.6e9, cdGrowth: 4.6, hogs: { dawns: 2.5e38, dawnsGrowth: 1.25 }, heroes: { times: 3, growth: 2.2 },   // (with cumulative progress and mine levels: Dawncraft takes about 12–13 hours)
       ores: [{ iron: 4 }, { iron: 6 }, { iron: 8, gold: 2 }, { iron: 10, gold: 3 }, { iron: 12, gold: 5 }, { iron: 14, gold: 6, diamond: 1 },
         { iron: 16, gold: 8, diamond: 2 }, { iron: 18, gold: 10, diamond: 3 }, { iron: 20, gold: 12, diamond: 4 }, { iron: 24, gold: 14, diamond: 5 },
         // The Dawnhogs (the first one, into Dawnic, once the Ender Dragdawn is beaten)
-        { iron: 26, gold: 16, diamond: 6 }, { gold: 40, diamond: 16, dawnium: 4 }, { gold: 50, diamond: 22, dawnium: 12 }, { gold: 60, diamond: 28, dawnium: 16 }, { gold: 70, diamond: 34, dawnium: 20 }] },
+        { iron: 26, gold: 16, diamond: 6 }, { gold: 40, diamond: 16, dawnium: 4 }, { gold: 50, diamond: 22, dawnium: 12 }, { gold: 60, diamond: 28, dawnium: 16 }, { gold: 70, diamond: 34, dawnium: 20 },
+        // The Adawngers (the first one, into Dawn Rogers, once Dr. Egg Dawn is beaten)
+        { gold: 80, diamond: 40, dawnium: 24 }, { gold: 90, diamond: 46, dawnium: 28 }, { gold: 100, diamond: 52, dawnium: 32 }, { gold: 110, diamond: 58, dawnium: 36 },
+        { gold: 120, diamond: 64, dawnium: 40 }, { gold: 135, diamond: 72, dawnium: 45 }, { gold: 150, diamond: 80, dawnium: 50 }] },
     suppress: { start: 0.2 },
     // VERSE 2, STAGE 1: DAWNCRAFT. Its 11 Dawns, in order (the pictures are in images/v2/dawncraft).
     // After the last one, beat the Ender Dragdawn (see "dawncraft" below) to clear the stage.
@@ -396,16 +407,105 @@ const GAME = {
       { name: "Tawn",        image: "images/v2/dawnhogs/tawn.jpg",        accent: "#ffa22e", sky: ["#3a1a06", "#ffb24a"], land: "#4a7a22" },
       { name: "Dawnmy Rose", image: "images/v2/dawnhogs/dawnmy-rose.jpg", accent: "#ff6ac8", sky: ["#14082a", "#6a2a8a"], land: "#2a1a3a" },
       { name: "Shadawn",     image: "images/v2/dawnhogs/shadawn.jpg",     accent: "#ff2a3a", sky: ["#08060c", "#3a0a14"], land: "#14080c" },
+      // VERSE 2, STAGE 3: THE ADAWNGERS (pictures in images/v2/adawngers). Halfway through each phase, its Dawn transforms into
+      // her hero form ("hero"): her name, picture and colors change for good, with her own transformation ("fx").
+      { name: "Dawn Rogers", image: "images/v2/adawngers/deve-dawngers.jpg", accent: "#6f8fb8", sky: ["#1a2230", "#6b7f99"], land: "#3a2a20",
+        hero: { name: "Captain Adawnica", image: "images/v2/adawngers/captain-adawnica.jpg", accent: "#3a6bff", sky: ["#0a1a4a", "#c8452e"], land: "#1a2a4a", fx: "stars" } },
+      { name: "Carol Dawnverse", image: "images/v2/adawngers/darol-dawnvers.jpg", accent: "#c8a06b", sky: ["#2a241e", "#8a8070"], land: "#3a3632",
+        hero: { name: "Captain Dawnvel", image: "images/v2/adawngers/captain-dawnvel.jpg", accent: "#ffc23a", sky: ["#05061a", "#3a2a8a"], land: "#0a0a2a", fx: "cosmic" } },
+      { name: "Natasha Romadawn", image: "images/v2/adawngers/dawntasha-romandawn.jpg", accent: "#d0602e", sky: ["#2a1a14", "#6b4a3a"], land: "#2a2220",
+        hero: { name: "Black Dawndow", image: "images/v2/adawngers/black-dawndow.jpg", accent: "#ff2a3a", sky: ["#05060c", "#2a0a14"], land: "#0a0a12", fx: "sting" } },
+      { name: "Clint Dawnton", image: "images/v2/adawngers/dlint-dawnton.jpg", accent: "#a08a6a", sky: ["#3a3428", "#a8a088"], land: "#4a4030",
+        hero: { name: "Dawneye", image: "images/v2/adawngers/dawneye.jpg", accent: "#a24aff", sky: ["#14082a", "#e08a4a"], land: "#1a1424", fx: "arrows" } },
+      { name: "Bruce Dawner", image: "images/v2/adawngers/duce-dawner.jpg", accent: "#8a6ab8", sky: ["#1a1626", "#4a4060"], land: "#24202e",
+        hero: { name: "The Daulk", image: "images/v2/adawngers/the-daulk.jpg", accent: "#5fd23a", sky: ["#0c140a", "#4a3a2a"], land: "#2a2a22", fx: "smash" } },
+      { name: "Dowr Dawnson", image: "images/v2/adawngers/dawor-dawnson.jpg", accent: "#c84a3a", sky: ["#2a3038", "#8a96a8"], land: "#3a2a22",
+        hero: { name: "Dowr", image: "images/v2/adawngers/dawor.jpg", accent: "#6ac8ff", sky: ["#060c1a", "#3a4a6a"], land: "#141a24", fx: "thunder" } },
+      { name: "Dony Stawn", image: "images/v2/adawngers/dony-stawn.jpg", accent: "#d8a040", sky: ["#1a2a3a", "#7fa8c8"], land: "#3a3a40",
+        hero: { name: "Iron Dawn", image: "images/v2/adawngers/iron-dawn.jpg", accent: "#ff3a2a", sky: ["#2a0e06", "#ffb24a"], land: "#3a1a0e", fx: "armor" } },
     ],
     // Verse 2's stages (more come later): which phases each one has, and the boss that clears it
     parts: [
       { name: "Dawncraft", from: 0, to: 10, boss: "dragon" },
       { name: "The Dawnhogs", from: 11, to: 15, boss: "egg" },
+      { name: "The Adawngers", from: 16, to: 22, boss: "dawnos2",
+        // what you're told when you reach it (after beating Dr. Egg Dawn)
+        introTitle: "The Dawnverse Is Collapsing!",
+        introText: "Dr. Egg Dawn is beaten, but the damage is done: the Dawnverse is starting to collapse, and you can't hold it together alone. Extra help is needed. Gather all the Adawngers to have a chance of saving the Dawnverse! Each phase brings a new Dawn, and halfway through her phase she becomes a hero." },
     ],
     placeholder: "images/v2/dawncraft/dawnlager.jpg",
     title: "Welcome to Verse 2!",
     message: "You broke through into Verse 2! Its first stage is Dawncraft: your collectors become miners, so send them into the Dawn Mine, dig out the ores they find, and craft gear at the Crafting Table to get ready for the Ender Dragdawn at the end. Your level, Dawns and upgrades start over here, and your Dawns are held back until you get further. Power them up in the Power Chamber.",
   },
+  /* DAWNOS RETURNS (Verse 2, Stage 3: The Adawngers). This time YOU collect the David Stones (the same five as in Verse 1, "dawnos.stones").
+     SCOUR (its own tab, from the first Adawngers phase): send collectors out to a region of the Verse 2 universe. When they're back,
+     you get scans: tap the region's map to scan a spot, and it shows how close the stone's signal is. Find the spot to get the stone.
+     Each region keeps the spots you've scanned, so every trip gets you closer. Five regions hold a stone; every other one hides an energy cache (its signal shows in cyan), which powers your stones up a bit.
+     A trip takes longer for a small party: "tripMax" seconds for one collector's worth of "power", down to "tripMin". Scans: "scans"
+     plus one for each ten times more power ("scansMost" at most).
+     THE DAWN MINE: each ore you dig out has a "mineChance" of turning up a stone instead (very rare).
+     POWER THEM UP: a stone is found gray. Pour energy into it in the Power Chamber: "charge" full stations' worth gives it its color.
+     THE PEDESTAL: at the last phase (Dony Stawn), place all five powered stones on it to summon Dawnos, and fight her.
+     Win: everything earns "winTimes" more. Lose: she rests for "rest" seconds, then you can summon her again (nothing is lost). */
+  dawnos2: {
+    name: "Dawnos", image: "images/dawnos.jpg", face: "images/dawnos-face.jpg", stage: "The Adawngers",
+    tab: "Scour",
+    // A region opens at its Verse 2 phase ("opens"), so the search goes along with the stage. Each kind of Adawnger you've recruited
+    // brings "heroScans" more scans on every trip. A Wide Scan (once per trip) scans a 3 by 3 area for "wideCost" scans.
+    // The Dawn Mine's chance grows "mineLevelBoost" for each Dawn Mine level.
+    /* WITH YOUR PROGRESSION: a party is measured by its SHARE of all your collectors' strength ("f", 0 to 1), so sending more of your
+       force is faster and brings more scans. A trip takes "tripMax" x (1 - "shareCut" x f), plus "farther" seconds for each phase later
+       the region opens, down to "tripMin". Scans: "scans" + "shareScans" x f, up to "scansMost" (before Scour Gear and the Adawngers).
+       THE HAUL: a party brings back "haulOres" x f of each ore your next Phase Up needs, and "haulDawns" x f seconds of what you
+       make, so sending collectors never costs you.
+       SCOUR GEAR, bought with Dawns: each level costs "gearCost" x your next Phase Up's Dawns x "gearGrowth" per level.
+       Each POWERED David Stone boosts everything you earn "stoneTimes" more. */
+    scour: { tripMin: 90, tripMax: 1200, shareCut: 0.75, farther: 40, shareScans: 4, scans: 3, scansMost: 7, grid: 7, heroScans: 1, wideCost: 2, mineLevelBoost: 0.1,
+      haulOres: 0.35, haulDawns: 240, haulDust: 150, haulCd: 150, haulTokens: 2, gearCost: 0.04, gearGrowth: 2.4, stoneTimes: 1.08,
+      gear: [
+        { id: "scan",  name: "Better Scanners", max: 5, text: "+1 scan on every trip" },
+        { id: "boots", name: "Swift Boots",     max: 5, text: "Trips take 12% less time" },
+        { id: "haul",  name: "Bigger Hauls",    max: 5, text: "Parties bring back 25% more" },
+      ],
+      regions: [
+        // Verse 2
+        { id: "overworld", opens: 16, name: "The Overworld",        from: "Dawncraft",     bg: "bg-overworld",   text: "Grassy plains and blocky hills, where Verse 2 began." },
+        { id: "deep",      opens: 17, name: "The Deep Mines",       from: "Dawncraft",     bg: "bg-mineshaft",   text: "Old tunnels far below the Dawn Mine." },
+        { id: "end",       opens: 18, name: "The End",              from: "Dawncraft",     bg: "bg-theend",      text: "The dark islands where the Ender Dragdawn ruled." },
+        { id: "hills",     opens: 19, name: "Green Hills",          from: "The Dawnhogs",  bg: "bg-greenhill",   text: "Loops, rings and checkered dirt." },
+        { id: "eggbase",   opens: 20, name: "Egg Base Ruins",       from: "The Dawnhogs",  bg: "bg-eggbase",     text: "What's left of Dr. Egg Dawn's base." },
+        { id: "city",      opens: 21, name: "New Dawn City",        from: "The Adawngers", bg: "bg-ndy-skyline", text: "The city the Adawngers protect." },
+        // Verse 1
+        { id: "street",    opens: 16, name: "Dawn Street",          from: "Verse 1",       bg: "bg-sunset",      text: "Where Dawn clicked for the very first time." },
+        { id: "lab",       opens: 17, name: "Dawnsenberg's Lab",    from: "Verse 1",       bg: "bg-matrix",      text: "Beakers, burners and a lot of green." },
+        { id: "rift",      opens: 18, name: "The Dawnverse Rift",   from: "Verse 1",       bg: "bg-galaxy",      text: "The crack Dawn broke through into Verse 2." },
+        { id: "palace",    opens: 19, name: "Queen Mawn's Palace",  from: "Verse 1",       bg: "bg-realm",       text: "Golden halls, still shining." },
+        { id: "rails",     opens: 20, name: "The Dawn Train Line",  from: "Verse 1",       bg: "bg-synthwave",   text: "Tracks that run all the way across the Dawnverse." },
+        { id: "gate",      opens: 21, name: "Dawnlander's Gate",    from: "Verse 1",       bg: "bg-lava",        text: "Where Dawnlander once stood guard." },
+      ] },
+    mineChance: 0.0006,
+    cache: 1.5,   // an energy cache: this many full stations' worth of energy
+    charge: 4,
+    rest: 180, winTimes: 1.6,
+    introTitle: "Dawnos Is Coming Back!",
+    introText: "The Dawnverse is collapsing because Dawnos has returned, and she's out to destroy it. This time, YOU have to collect the David Stones. Send any of your collectors to scour the Dawnverse in the new Scour tab (the Dawn Mine might turn one up too, but rarely). Power each stone up with energy in the Power Chamber, then place them all on the pedestal at the end of this stage to summon Dawnos and stop her.",
+    summonTitle: "Summon Dawnos?",
+    summonText: "Your five David Stones are powered up. Place them on the pedestal to summon Dawnos and fight her. During the fight, your stones are your powers.",
+    winTitle: "Dawnos Is Beaten!",
+    winText: "The David Stones sealed Dawnos away, and the Dawnverse stopped collapsing... for now. Everything you earn is boosted from now on.",
+    winRewards: ["Everything you earn is boosted 1.6x for good", "The Stone Keeper badge"],
+    loseTitle: "Dawnos Was Too Strong",
+    loseText: "Dawnos knocked you back, but your stones are safe. She needs a few minutes to recover, then you can summon her again.",
+    // the fight (dawnos2.js): her health, your hearts (from the Dawn Mine gear, like the other Verse 2 fights) and how hard she hits
+    fight: { hp: 900, phases: [0.6, 0.3], blast: 6, beam: 2.4, finish: 5 },
+    // HOW LONG YOU LAST: your hearts and armor from the Dawn Mine (like the Ender Dragdawn's fight), and on top of that:
+    // DAWN GUARD shields (each blocks a whole hit): one for every "guardLevels" of your Dawns' levels, up to "mostGuard";
+    // +1 heart for each ten times bigger your Dawn Force is (from "forceFrom" Dawn Servants, up to "mostForce");
+    // +1 heart and "heroBlock" more blocking for each kind of Adawnger you've recruited (from this stage's phases);
+    // +1 heart for every "mineLevels" Dawn Mine levels (up to "mostMine").
+    survive: { guardLevels: 60, mostGuard: 5, forceFrom: 100, mostForce: 4, heroBlock: 0.02, mineLevels: 3, mostMine: 4 },
+  },
+
   /* DR. EGG DAWN (Verse 2, Stage 2: The Dawnhogs): once you reach Dawnic she takes over your Power Chamber and drains it, farming its
      power for an all-powerful aura that would end the Dawnverse. A full chamber drains in "drainSecs" with nobody resisting; the
      Resistance Force slows her: the drain is divided by (1 + √strength / "resistK"), where strength = each Dawnhog there x her "resist".
@@ -445,7 +545,7 @@ const GAME = {
      One station at first: one more at each stage in "slots" (Verse 2 stage numbers, from 0). */
   chamber: {
     name: "Power Chamber",
-    minutes: 10, cooldown: 30, power: 2.2, force: 2.2,   // (the boost holds the whole 10 minutes, so it tops out lower than when it drained)
+    minutes: 10, cooldown: 30, power: 2.2, force: 2.2,   // (the station drains over the 10 minutes, and her boost trickles down with it)
     cost: 2e10, costGrowth: 1.15,
     slots: [0, 3, 6],
     pour: 0.5,   // (no longer used: Compound D now flows into the silo by itself)
@@ -544,6 +644,21 @@ const GAME = {
     // comes back empty-handed after "tripMax"; more and stronger collectors (their Compound D a second) find one sooner, up to "luck"
     // odds a trip. All 7: make a wish for the Dr. Egg Dawn fight (see egg.wishes)
     balls: { count: 7, search: 1.5e10, tripMin: 120, tripMax: 3600, luck: 0.85 },
+    // a dug-out ore now and then turns up Dawn Tokens or David Dust (secs: that many seconds of your David Dust)
+    // THE DEPTH METER: every ore your miners dig out takes the mine deeper (meters for each ore, times your mine level's "deeper").
+    // Each layer you reach makes rare finds, Dawn Tokens and David Dust turn up more often ("luck"), and the deepest layers hold
+    // items you can only find down there (GAME.earnLooks)
+    depth: { per: { iron: 1, gold: 2, diamond: 4, dawnium: 3 }, deeper: 0.08,
+      layers: [
+        { at: 0,    name: "Topsoil",          color: "#8a6a4a", luck: 1 },
+        { at: 60,   name: "Stone Layer",      color: "#7a7a86", luck: 1.3 },
+        { at: 180,  name: "Deep Caves",       color: "#4a5a7a", luck: 1.7 },
+        { at: 420,  name: "Lava Lakes",       color: "#e0602a", luck: 2.2 },
+        { at: 800,  name: "Crystal Caverns",  color: "#7dd3fc", luck: 2.8 },
+        { at: 1400, name: "The Dawn Core",    color: "#ffd34a", luck: 3.5 },
+        { at: 2400, name: "Below the Dawnverse", color: "#c084fc", luck: 4.5 },
+      ] },
+    bonus: { tokens: { chance: 0.015, min: 1, max: 3 }, dust: { chance: 0.025, secs: [180, 900] } },
     rare: {
       chance: 0.0016, oreTimes: { iron: 1, gold: 1.5, diamond: 3, dawnium: 2 },
       finds: [
@@ -660,9 +775,15 @@ const GAME = {
     { t: "2026-12-25T12:00:00Z", tag: "Update", title: "Further Into the Dawnverse",
       text: "Dawn Poker comes into your room: play at the new AR table on a Meta Quest 3 with your hands, and dress them up with new hand models and accessories. You can also link your computer and your Quest to play the same game on both, and there are new upgrades, shop items and Phase Up changes.",
       link: "notes/further-into-the-dawnverse.html", linkText: "Read the Update Notes" },
-    { t: "2026-12-27T20:00:00Z", tag: "Update", title: "New Dawnyears Update (Verse 2, Stage 2)",
-      text: "Stage 2 of Verse 2 is here, after the Ender Dragdawn, and the New Dawnyears event is on! There are new upgrades and shop items, redesigned player profiles where you choose what others see and add a GIF, a big Dawn Mine update, a new Power Chamber and more for AR Poker.",
+    { t: "2026-12-27T20:00:00Z", tag: "Update", title: "The Dawnhogs Update (Verse 2, Stage 2)",
+      text: "Stage 2 of Verse 2 is here, after the Ender Dragdawn! There are new upgrades and shop items, redesigned player profiles where you choose what others see and add a GIF, a big Dawn Mine update, a new Power Chamber and more for AR Poker.",
+      link: "notes/the-dawnhogs-update.html", linkText: "Read the Update Notes" },
+    { t: "2026-12-28T16:00:00Z", tag: "Update", title: "New Dawnyears Update",
+      text: "The New Dawnyears event is on! Everything you earn is boosted 1.5x, the Seasonal Store has new items, and challenges all across Dawn Clicker give Shop Coupons. Also new: Dawns and Level leaderboards, Global Stats in the Dawnverse, Poker and Blackjack on phones, and lower David Store prices.",
       link: "notes/new-dawnyears-update.html", linkText: "Read the Update Notes" },
+    { t: "2026-12-30T08:00:00Z", tag: "Update", title: "The Adawngers (Verse 2, Stage 3)",
+      text: "Stage 3 of Verse 2 is here! Beat Dr. Egg Dawn and the Dawnverse starts to fall even more apart: seven new phases, new Dawns for your Dawn Force, a new Scour tab to explore and a big fight at the end. Plus the new Dawn Casino (a Daily Wheel, Dawn Slots, the Arcade and the card tables, with your own Casino Level), Dawn Wars and Super Dawn Bros in the new Battle tab, card decks and table felts, a live 3D card table, AFK Mode, and the Into the New Dawnyear event and its Pass, starting January 3!",
+      link: "notes/the-adawngers.html", linkText: "Read the Update Notes" },
   ],
   badges: [
     { id: "temu",          name: "Temu Takedown",     image: "images/badges/temu.png",          how: "Beat Temu Dawn" },
@@ -674,6 +795,19 @@ const GAME = {
     { id: "soldier",       name: "Soldier Down",      image: "images/badges/soldier.png",       how: "Beat Soldier Dawn" },
     { id: "dragon",        name: "The End",           image: "images/badges/dragon.png",        how: "Beat the Ender Dragdawn" },
     { id: "egg",           name: "Dawnverse Saved",   image: "images/badges/egg.png",           how: "Beat Dr. Egg Dawn" },
+    { id: "stones2",       name: "Stone Keeper",      image: "images/badges/stones2.png",       how: "Beat Dawnos in Verse 2" },
+    { id: "pass-legend",   name: "Pass Legend",       image: "images/badges/pass-legend.png",   how: "Finish the New Dawnyear Pass", gift: true },
+    // The Adawngers update: Stage 3, Scour, the Casino, the card tables and Battle
+    { id: "assembled",     name: "Assembled",         image: "images/badges/assembled.png",     how: "Transform all seven Dawns of The Adawngers" },
+    { id: "fully-geared",  name: "Fully Geared",      image: "images/badges/fully-geared.png",  how: "Max out all your Scour Gear" },
+    { id: "high-roller",   name: "High Roller",       image: "images/badges/high-roller.png",   how: "Reach Casino Level 10" },
+    { id: "wheel-of-dawn", name: "Wheel of Dawn",     image: "images/badges/wheel-of-dawn.png", how: "Spin the Daily Wheel on 7 days" },
+    { id: "triple-david",  name: "Triple David",      image: "images/badges/triple-david.png",  how: "Line up three Davids in Dawn Slots" },
+    { id: "house-rules",   name: "House Rules",       image: "images/badges/house-rules.png",   how: "Host a card table with your own felt on it" },
+    { id: "card-shark",    name: "Card Shark",        image: "images/badges/card-shark.png",    how: "Win 25 pots at Dawn Poker or 25 hands at Dawn Jack" },
+    { id: "last-standing", name: "Last Dawn Standing", image: "images/badges/last-standing.png", how: "Win a battle in Dawn Wars" },
+    { id: "dawn-wars-champ", name: "Dawn Wars Champion", image: "images/badges/dawn-wars-champ.png", how: "Win 10 battles in Dawn Wars" },
+    { id: "knockout-artist", name: "Knockout Artist", image: "images/badges/knockout-artist.png", how: "Knock out 50 Dawns in Dawn Wars" },
     { id: "first-ore",     name: "Strike the Earth",  image: "images/badges/first-ore.png",     how: "Dig an ore out of the Dawn Mine" },
     { id: "diamonds",      name: "Dawmonds!",         image: "images/badges/diamonds.png",      how: "Dig out a Dawmond" },
     { id: "crafter",       name: "Crafter",           image: "images/badges/crafter.png",       how: "Craft something at the Crafting Table" },
@@ -732,6 +866,75 @@ const GAME = {
      David Dust, Compound D and XP). Challenges give Shop Coupons, spent on the event's coupon items in the Store or on the event page.
      Times are UTC: New Dawnyears runs from Dec 28 at 11:00 AM to Jan 2 at 11:59 PM, Indiana time.
      A challenge only shows once you can do it ("need"); everything here works on a computer, a phone or a tablet. */
+  /* ITEMS YOU EARN (cosmetics.js, gift: true): each is yours once you do what "how" says (core.js: EARN_RULES), and shows in your Locker */
+  earnLooks: [
+    { look: "banner-assembled", how: "Transform all seven Dawns of The Adawngers" },
+    { look: "banner-scour-master", how: "Max out all your Scour Gear" },
+    { look: "felt-high-roller", how: "Reach Casino Level 10" },
+    { look: "deck-royal-flush", how: "Reach Casino Level 20" },
+    { look: "deck-triple-david", how: "Line up three Davids in Dawn Slots" },
+    { look: "fx-jackpot", how: "Land on the Daily Wheel's jackpot" },
+    { look: "banner-last-standing", how: "Win a battle in Dawn Wars" },
+    { look: "cursor-dawn-slap", how: "Reach Battle Level 5" },
+    { look: "fx-knockout", how: "Knock out 50 Dawns in Dawn Wars" },
+    { look: "felt-battlefield", how: "Reach Battle Level 10" },
+    { look: "deck-card-shark", how: "Win 25 pots at Dawn Poker or 25 hands at Dawn Jack" },
+    { look: "felt-crystal-caverns", how: "Dig down to the Crystal Caverns in the Dawn Mine" },
+    { look: "deck-dawn-core", how: "Dig down to the Dawn Core in the Dawn Mine" },
+    { look: "banner-the-deep", how: "Dig down Below the Dawnverse in the Dawn Mine" },
+  ],
+  /* BATTLE: Dawn Wars, a battle royale against other players (and bot Dawns), on the Pi (battle.py). Your own Battle Level from Battle XP.
+     David Dust is in seconds of your own David Dust (at least 100K a second). */
+  battle: {
+    dust: { win: 1200, second: 400, third: 200, kill: 60, played: 0 },   // (nothing just for playing: win, place or knock Dawns out)
+    xp: { played: 40, kill: 25, win: 160, top3: 60, base: 150, step: 60, max: 100, dustEvery: 300 },
+    // SUPER DAWN BROS (bros.js), the 1v1 fight: David Dust (seconds) for winning (less against a bot Dawn) and each knockout against a
+    // player (none against a bot), and Battle XP for the same Battle Level. Nothing just for playing.
+    duel: { dust: { win: 500, winBot: 120, ko: 40 }, xp: { played: 30, win: 110, ko: 15 } },
+    bots: [["Kid Dawn", "images/dawn-kid.jpg"], ["Old Dawn", "images/dawn-old.jpg"], ["Man Dawn", "images/dawn-man.jpg"], ["Dawnsenberg", "images/dawn-dawnsenberg.jpg"],
+      ["Dawnku", "images/dawnku.jpg"], ["Dewghie", "images/dewghie.jpg"], ["Temu Dawn", "images/temu-dawn-still.jpg"], ["Dawnbie", "images/v2/dawncraft/dawnbie.jpg"],
+      ["Dawnlander", "images/dawnlander.jpg"], ["Queen Mawn", "images/queen-mawn.jpg"], ["Dawn God", "images/dawnku-red.jpg"], ["Dawnbob", "images/dawnbob.jpg"]],
+  },
+  /* THE CASINO (after Dawnos, in place of the Arcade and Dawn Poker buttons): the arcade, the card tables, the Daily Wheel and Dawn Slots.
+     Amounts of David Dust are in seconds of your own David Dust (at least 100K a second), so they keep up with you. */
+  casino: {
+    // YOUR CASINO LEVEL: Casino XP for playing (for: XP for each of these), and its own levels (base + step × (level − 1) XP each).
+    // Each level: "tokens" Dawn Tokens plus one more every 5 levels, and every 5th level dustEvery5 × level seconds of David Dust
+    xp: { base: 120, step: 40, max: 100, tokens: 2, dustEvery5: 120,
+      for: { wheel_spins: 40, wheel_jackpots: 30, sl_spins: 8, sl_wins: 6, played: 15, pk_hands: 12, pk_wins: 10, bj_rounds: 12, bj_blackjacks: 10, challenge: 50, daily: 20 } },
+    // THE DAILY WHEEL: one spin a day (a new one at midnight, your time), for a few minutes of David Dust. Its 8 prizes change every day,
+    // and it levels up as you get further through the game (cooler prizes, and the wheel's own items at levels 2 to 5)
+    wheel: {
+      cost: 300,
+      levels: [
+        { name: "Bronze Wheel", need: "Beat Dawnos", color: "#c07a3a" },
+        { name: "Silver Wheel", need: "Reach Phase 7 of Verse 1", color: "#b8c4d6" },
+        { name: "Gold Wheel", need: "Reach Verse 2", color: "#f2c14e" },
+        { name: "Dawnium Wheel", need: "Reach The Dawnhogs (Verse 2, Stage 2)", color: "#7dd3fc" },
+        { name: "David Wheel", need: "Reach The Adawngers (Verse 2, Stage 3)", color: "#c084fc" },
+      ],
+      // what each slice can be, by level (n: Dawn Tokens; dust / dawns: seconds of your David Dust / Dawns). w: how likely
+      prizes: [
+        { kind: "tokens", n: [2, 4], w: 22 }, { kind: "tokens", n: [5, 8], w: 9, from: 2 }, { kind: "tokens", n: [10, 15], w: 4, from: 4 },
+        { kind: "dust", secs: [240, 480], w: 22 }, { kind: "dust", secs: [600, 1200], w: 10, from: 2 }, { kind: "dust", secs: [1800, 3600], w: 4, from: 3 },
+        { kind: "dawns", secs: [900, 1800], w: 14 }, { kind: "dawns", secs: [3600, 7200], w: 6, from: 3 },
+        { kind: "look", w: 2, from: 2 },   // the jackpot: one of the wheel's own items you don't have yet (or a big pile of David Dust)
+      ],
+      jackpotDust: 7200,
+    },
+    // DAWN SLOTS: 1 Dawn Token a spin, plus your bet in David Dust (a bet is "bet" seconds of your David Dust, times what you pick)
+    slots: {
+      bet: 20, bets: [1, 2, 5, 10, 25],
+      symbols: [
+        { id: "dawn", name: "Dawn", image: "images/dawn-normal.jpg", w: 6, three: 8 },
+        { id: "kid", name: "Kid Dawn", image: "images/dawn-kid.jpg", w: 5, three: 10 },
+        { id: "old", name: "Old Dawn", image: "images/dawn-old.jpg", w: 4, three: 18 },
+        { id: "dawnsenberg", name: "Dawnsenberg", image: "images/dawn-dawnsenberg.jpg", w: 3, three: 36, two: 1 },
+        { id: "gem", name: "David Stone", w: 2, three: 100, two: 2 },
+        { id: "david", name: "David", image: "images/david.png", w: 1, three: 300, two: 5, one: 1 },
+      ],
+    },
+  },
   events: [
     { id: "newdawn", name: "New Dawnyears", from: "2026-12-28T16:00:00Z", to: "2027-01-03T04:59:59Z", times: 1.5,
       blurb: "Ring in the new year with Dawn: everything you earn is boosted, the Seasonal Store has new items, and challenges give Shop Coupons.",
@@ -770,19 +973,44 @@ const GAME = {
         { id: "nd-final", area: "Grand Finale", name: "Grape Expectations", desc: "Claim every other New Dawnyears challenge open to you.", final: true, dawn: "grape", coupons: 0, need: "verse" },
         { id: "nd-craft", area: "Dawn Mine", name: "Crafted Resolutions", desc: "Craft 6 things at a Crafting Table.", stat: "crafts", goal: 6, coupons: 2, need: "v2", day: 1 },
       ] },
+    /* INTO THE NEW DAWNYEAR (Jan 3 at 10:00 AM to Jan 17 at 11:59 PM, Indiana time): an event with a PASS. Everything you do while it's on
+       earns pass XP ("xp": XP for each one of that stat; "active" is a second of actually playing, so a tab left open doesn't count;
+       "days": each day you play during it). No daily limits. Tier k (from 0) costs "base" + "step" x k XP: 11,080 XP for all 40.
+       Tuned with a simulated hour of steady play: about 7 to 8 days at two hours a day for an average player (a little sooner in
+       Verse 2), and about 12 to 13 days at one hour a day, so it can be finished well inside the two weeks.
+       Rewards: "look" (a pass-only item that can't be bought), "dawns"/"dust" (that many seconds of what you make right now),
+       "tokens" (Dawn Tokens) and "badge". Tiers you reached but didn't claim are given to you when the event ends. */
+    { id: "intonew", name: "Into the New Dawnyear", from: "2027-01-03T15:00:00Z", to: "2027-01-18T04:59:59Z", times: 1,
+      blurb: "The New Dawnyear Pass is here! Everything you do in Dawn Clicker earns pass XP. Level up the pass for rewards you can't get anywhere else.",
+      challenges: [],
+      pass: { name: "New Dawnyear Pass", base: 160, step: 6,
+        xp: { active: 0.1, clicks: 0.034, buys: 0.12, levels: 0.15, recruits: 0.05, phases: 100, arcade: 15, farms: 8, dug: 1, crafts: 10, charges: 8, trades: 3, poker: 3, looks: 25, injects: 50, chat: 10, days: 300 },
+        tiers: [
+        { dawns: 1800 }, { tokens: 10 }, { look: "fx-pass-confetti" }, { look: "border-pass-countdown" },
+        { dust: 1200 }, { look: "style-pass-champagne" }, { dawns: 3600 }, { look: "bg-pass-firstlight" },
+        { tokens: 15 }, { look: "cursor-pass-horn" }, { dust: 2400 }, { look: "banner-pass-into" },
+        { dawns: 7200 }, { look: "border-pass-gilded" }, { tokens: 20 }, { look: "fx-pass-clock" },
+        { dust: 3600 }, { dawns: 10800 }, { tokens: 25 }, { look: "style-pass-frostfire" },
+        { dust: 5400 }, { look: "bg-pass-ballroom" }, { dawns: 14400 }, { look: "banner-pass-year" },
+        { tokens: 30 }, { look: "cursor-pass-key" }, { dust: 7200 }, { look: "border-pass-crown" },
+        { dawns: 18000 }, { look: "fx-pass-starfall" }, { tokens: 40 }, { dust: 10800 },
+        { dawns: 21600 }, { look: "style-pass-aurora" }, { tokens: 50 }, { dust: 14400 },
+        { dawns: 28800 }, { look: "bg-pass-dawn2027" }, { dust: 21600 }, { look: "banner-pass-legend", badge: "pass-legend" },
+        ] } },
   ],
   davidMax: 5,
+  afkTimes: 1,   // AFK MODE: how much of normal you earn while it's on (all of it)
   davidUps: [
-    { id: "d1",  name: "David's Fist",          icon: "hand",     type: "click",   times: 1.02,  unlock: 1e10, cost: 1e25, growth: 12 },
-    { id: "d2",  name: "David's Grip",          icon: "glove",    type: "click",   times: 1.025, unlock: 1e12, cost: 1e29, growth: 12 },
-    { id: "d3",  name: "David's Lightning",     icon: "bolt",     type: "click",   times: 1.03,  unlock: 1e14, cost: 1e33, growth: 12 },
-    { id: "d7",  name: "David's Thunderclap",   icon: "burst",    type: "click",   times: 1.04,  unlock: 1e16, cost: 1e37, growth: 12 },
-    { id: "d8",  name: "David's Infinity Hand", icon: "infinity", type: "click",   times: 1.05,  unlock: 1e18, cost: 1e41, growth: 12 },
-    { id: "d4",  name: "David's Helpers",       icon: "people",   type: "helpers", times: 1.02,  unlock: 1e10, cost: 1e25, growth: 12 },
-    { id: "d5",  name: "David's Workshop",      icon: "factory",  type: "helpers", times: 1.025, unlock: 1e12, cost: 1e29, growth: 12 },
-    { id: "d6",  name: "David's City",          icon: "city",     type: "helpers", times: 1.03,  unlock: 1e14, cost: 1e33, growth: 12 },
-    { id: "d9",  name: "David's Rocket Fleet",  icon: "rocket",   type: "helpers", times: 1.04,  unlock: 1e16, cost: 1e37, growth: 12 },
-    { id: "d10", name: "David's Galaxy",        icon: "planet",   type: "helpers", times: 1.05,  unlock: 1e18, cost: 1e41, growth: 12 },
+    { id: "d1",  name: "David's Fist",          icon: "hand",     type: "click",   times: 1.02,  unlock: 2e7, cost: 1e25, growth: 12 },
+    { id: "d2",  name: "David's Grip",          icon: "glove",    type: "click",   times: 1.025, unlock: 1e8, cost: 1e29, growth: 12 },
+    { id: "d3",  name: "David's Lightning",     icon: "bolt",     type: "click",   times: 1.03,  unlock: 5e8, cost: 1e33, growth: 12 },
+    { id: "d7",  name: "David's Thunderclap",   icon: "burst",    type: "click",   times: 1.04,  unlock: 2.5e9, cost: 1e37, growth: 12 },
+    { id: "d8",  name: "David's Infinity Hand", icon: "infinity", type: "click",   times: 1.05,  unlock: 1.2e10, cost: 1e41, growth: 12 },
+    { id: "d4",  name: "David's Helpers",       icon: "people",   type: "helpers", times: 1.02,  unlock: 2e7, cost: 1e25, growth: 12 },
+    { id: "d5",  name: "David's Workshop",      icon: "factory",  type: "helpers", times: 1.025, unlock: 1e8, cost: 1e29, growth: 12 },
+    { id: "d6",  name: "David's City",          icon: "city",     type: "helpers", times: 1.03,  unlock: 5e8, cost: 1e33, growth: 12 },
+    { id: "d9",  name: "David's Rocket Fleet",  icon: "rocket",   type: "helpers", times: 1.04,  unlock: 2.5e9, cost: 1e37, growth: 12 },
+    { id: "d10", name: "David's Galaxy",        icon: "planet",   type: "helpers", times: 1.05,  unlock: 1.2e10, cost: 1e41, growth: 12 },
   ],
 
   /* DAVID'S BOOSTS (after Dawnos): bought once in the David Store with David Dust, then they show in the Boosts tab and stay on.
@@ -790,16 +1018,16 @@ const GAME = {
      "force" = the Dawn Force earns more, "share" = each click also earns this share of your Dawns per second. */
   // (Like the upgrades, they're a bonus on top of a balanced game, so they're small.)
   davidBoosts: [
-    { id: "db1",  name: "David's Blessing",  icon: "sun",      type: "all",     amount: 1.05, cost: 2e9 },
-    { id: "db2",  name: "David's Knuckles",  icon: "hand",     type: "click",   amount: 1.15, cost: 8e9 },
-    { id: "db3",  name: "Dawn Force Drills", icon: "people",   type: "force",   amount: 1.08, cost: 4e10 },
-    { id: "db4",  name: "David's Toolbelt",  icon: "hammer",   type: "helpers", amount: 1.15, cost: 2e11 },
-    { id: "db5",  name: "David's Crown",     icon: "star",     type: "all",     amount: 1.06, cost: 1e12 },
-    { id: "db6",  name: "David's Bond",      icon: "link",     type: "share",   amount: 0.02, cost: 6e12 },
-    { id: "db7",  name: "David's Army",      icon: "people",   type: "force",   amount: 1.1,  cost: 4e13 },
-    { id: "db8",  name: "David's Hammer",    icon: "burst",    type: "click",   amount: 1.2,  cost: 3e14 },
-    { id: "db9",  name: "David's Sunrise",   icon: "sun",      type: "all",     amount: 1.08, cost: 2e15 },
-    { id: "db10", name: "Endless David",     icon: "infinity", type: "all",     amount: 1.1,  cost: 2e16 },
+    { id: "db1",  name: "David's Blessing",  icon: "sun",      type: "all",     amount: 1.05, cost: 3e6 },
+    { id: "db2",  name: "David's Knuckles",  icon: "hand",     type: "click",   amount: 1.15, cost: 7e6 },
+    { id: "db3",  name: "Dawn Force Drills", icon: "people",   type: "force",   amount: 1.08, cost: 1.6e7 },
+    { id: "db4",  name: "David's Toolbelt",  icon: "hammer",   type: "helpers", amount: 1.15, cost: 4e7 },
+    { id: "db5",  name: "David's Crown",     icon: "star",     type: "all",     amount: 1.06, cost: 9e7 },
+    { id: "db6",  name: "David's Bond",      icon: "link",     type: "share",   amount: 0.02, cost: 2e8 },
+    { id: "db7",  name: "David's Army",      icon: "people",   type: "force",   amount: 1.1,  cost: 5e8 },
+    { id: "db8",  name: "David's Hammer",    icon: "burst",    type: "click",   amount: 1.2,  cost: 1.2e9 },
+    { id: "db9",  name: "David's Sunrise",   icon: "sun",      type: "all",     amount: 1.08, cost: 2.5e9 },
+    { id: "db10", name: "Endless David",     icon: "infinity", type: "all",     amount: 1.1,  cost: 6e9 },
   ],
   // David Dust refunded for each removed David's Boost a player had bought (what it cost)
   davidBoostRefund: { db1: 2e6, db2: 8e6, db3: 4e7, db4: 2e8, db5: 1e9, db6: 6e9, db7: 4e10, db8: 3e11, db9: 2e12, db10: 2e13 },
@@ -833,6 +1061,11 @@ const GAME = {
     { id: "c16", name: "Spin Dash",       icon: "burst", cost: 1e36, growth: 1.25, adds: 0, share: 0.03, v2: 11, image: "" },
     { id: "c17", name: "Homing Attack",   icon: "bolt",  cost: 2e37, growth: 1.25, adds: 0, share: 0.035, v2: 13, image: "" },
     { id: "c18", name: "Chaos Spear",     icon: "star",  cost: 3e38, growth: 1.25, adds: 0, share: 0.04, v2: 15, image: "" },
+    // The Adawngers (Verse 2, Stage 3)
+    { id: "c19", name: "Hero Punch",      icon: "hand",  cost: 5e39, growth: 1.25, adds: 0, share: 0.045, v2: 16, image: "" },
+    { id: "c20", name: "Power Strike",    icon: "burst", cost: 8e40, growth: 1.25, adds: 0, share: 0.05, v2: 18, image: "" },
+    { id: "c21", name: "Stone Smash",     icon: "bolt",  cost: 1.5e42, growth: 1.25, adds: 0, share: 0.055, v2: 20, image: "" },
+    { id: "c22", name: "Final Blow",      icon: "star",  cost: 3e43, growth: 1.25, adds: 0, share: 0.06, v2: 22, image: "" },
   ],
 
   /* HELPERS: "perSecond" = what each one earns. */
@@ -866,6 +1099,11 @@ const GAME = {
     { id: "h23", name: "Ring Collector",    icon: "ring",    cost: 5e35, growth: 1.15, perSecond: 0, support: 0.015, v2: 11, image: "" },
     { id: "h24", name: "Tawn's Workshop",   icon: "hammer",  cost: 1e37, growth: 1.15, perSecond: 0, support: 0.017, v2: 13, image: "" },
     { id: "h25", name: "Emerald Shrine",    icon: "city",    cost: 2e38, growth: 1.15, perSecond: 0, support: 0.02, v2: 15, image: "" },
+    // The Adawngers (Verse 2, Stage 3)
+    { id: "h26", name: "Hero Headquarters", icon: "city",    cost: 2e39, growth: 1.15, perSecond: 0, support: 0.022, v2: 16, image: "" },
+    { id: "h27", name: "Training Grounds",  icon: "people",  cost: 4e40, growth: 1.15, perSecond: 0, support: 0.024, v2: 18, image: "" },
+    { id: "h28", name: "Sky Fortress",      icon: "rocket",  cost: 8e41, growth: 1.15, perSecond: 0, support: 0.026, v2: 20, image: "" },
+    { id: "h29", name: "Stone Vault",       icon: "planet",  cost: 1.5e43, growth: 1.15, perSecond: 0, support: 0.028, v2: 22, image: "" },
   ],
 
   /* BOOSTS: bought once. "type": "click", "all", "helper" (with a "target" id),
@@ -911,5 +1149,10 @@ const GAME = {
     { id: "b35", name: "Resistance Rally",  icon: "people",   cost: 2e37,   type: "force", amount: 1.3,  v2: 12, image: "" },
     { id: "b36", name: "Emerald Energy",    icon: "bolt",     cost: 1e38,   type: "cd",    amount: 1.3,  v2: 13, image: "" },
     { id: "b37", name: "Super Form",        icon: "star",     cost: 1e39,   type: "all",   amount: 1.35, v2: 15, image: "" },
+    // The Adawngers (Verse 2, Stage 3)
+    { id: "b38", name: "Heroes Unite",      icon: "star",     cost: 1e40,   type: "all",   amount: 1.35, v2: 16, image: "" },
+    { id: "b39", name: "Team Spirit",       icon: "people",   cost: 5e40,   type: "force", amount: 1.35, v2: 17, image: "" },
+    { id: "b40", name: "Stone Energy",      icon: "bolt",     cost: 4e41,   type: "cd",    amount: 1.35, v2: 19, image: "" },
+    { id: "b41", name: "Save the Dawnverse", icon: "sun",     cost: 4e42,   type: "all",   amount: 1.4,  v2: 21, image: "" },
   ],
 };

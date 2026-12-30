@@ -150,7 +150,7 @@ const Stocks = (() => {
       h("div", { class: "shophead" }, h("h2", null, "Dawn Stock Exchange", h("span", { class: "stklive" }, h("i"), "Live")), wallet));
     const rows = LIST.map(x => {
       const cv = h("canvas", { class: "stkspark", "aria-hidden": "true" }), pr = h("b"), ch = h("small");
-      const b = h("button", { type: "button", class: "stkrow", style: `--sc:${x.color}`, onclick: () => { pick = x.sym; paint(true); if (innerWidth <= 900) main.scrollIntoView({ behavior: "smooth", block: "start" }); } },
+      const b = h("button", { type: "button", class: "stkrow", style: `--sc:${x.color}`, onclick: () => { pick = x.sym; paint(true); if (innerWidth <= 900) { window.__dcScrollUntil = performance.now() + 1200; main.scrollIntoView({ behavior: "smooth", block: "start" }); } } },
         h("span", { class: "stksym" }, h("i"), h("span", null, h("b", null, x.sym), h("small", null, x.name))), cv, h("span", { class: "stkpx" }, pr, ch));
       return { x, b, cv, pr, ch };
     });

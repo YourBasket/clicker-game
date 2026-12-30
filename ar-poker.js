@@ -14,14 +14,14 @@
         - Check: tap the table twice in front of you
         - Fold: toss your cards into the middle
         - Pick up the pamphlet next to your chips to read how to play
-        - Look at your left wrist (inside turned toward you) for the menu: Sit Out, Move Table, Leave Table, Exit AR
+        - The screen that rises out of the slit by your seat is the menu: buying in, Sit Out, voice chat, Move Table, Leave Table, Exit AR
    Everyone at the table sees everyone else's head and live hands, and the cards they're holding
    (face down). All positions are shared relative to the table, so every room works.
    ========================================================================== */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
 // ---------- sizes, in meters (a real 6-seat poker table, real cards and chips) ----------
-const A = 0.9, B = 0.55;                    // the felt: half its length and half its width
+const A = 1.12, B = 0.68;                   // the felt: half its length and half its width (room at every seat for your cards, chips, props, guides and the table screen)
 const RAIL_R = 0.045;
 const FLOOR_H = 0.74;                       // felt height when the table stands on the floor
 const CARD_W = 0.063, CARD_H = 0.088, CARD_T = 0.0006;
@@ -479,47 +479,60 @@ export async function start(ctx) {
     table.add(f); seatFrames.push(f);
   }
   // spots in a seat (seat frame: +z toward the player, the player looks toward -z)
-  const SPOT = { cards: new THREE.Vector3(0, 0, -0.17), chips: new THREE.Vector3(-0.03, 0, -0.075), bet: new THREE.Vector3(0, 0, -0.31), pamphlet: new THREE.Vector3(0.2, 0, -0.1), button: new THREE.Vector3(-0.17, 0, -0.25) };
+  const SPOT = { cards: new THREE.Vector3(0, 0, -0.17), chips: new THREE.Vector3(-0.03, 0, -0.075), bet: new THREE.Vector3(0, 0, -0.31), pamphlet: new THREE.Vector3(0.17, 0, -0.095), guides: new THREE.Vector3(0.21, 0, -0.05), button: new THREE.Vector3(-0.17, 0, -0.25) };
   const seatSpot = (i, key, out = V()) => out.copy(SPOT[key]).applyMatrix4(seatFrames[i].matrix);
+  // a spot in the wooden racetrack (between the felt and the padded rail), "along" meters round it from a seat (+: to the player's right)
+  const TRACK_IN = 0.0375, SLOT_ALONG = 0.52, GUIDE_ALONG = 0.22, CUP_ALONG = -0.26;
+  function trackPose(i, along) {
+    let phi = seatAngle(i), prev = rimPoint(phi, TRACK_IN), d = 0; const step = 0.002 * Math.sign(along || 1);
+    while (d < Math.abs(along)) { phi += step; const q = rimPoint(phi, TRACK_IN); d += q.distanceTo(prev); prev = q; }
+    const n = new THREE.Vector2(Math.sin(phi) / A, Math.cos(phi) / B).normalize();
+    return { p: prev, yaw: Math.atan2(n.x, n.y) };
+  }
   table.updateMatrixWorld(true); seatFrames.forEach(f => f.updateMatrix());
 
   // the felt, with the seat lines and the Dawn Poker mark printed on it
-  const feltTex = canvasTex(2048, 1252, (g, w, h) => {
+  // (the felt is the host's: see dressAll)
+  const TLk = ctx.tableLooks || null;
+  let feltId = "felt-classic";
+  const lineRgba = al => { const hx = TLk ? TLk.lineColor(feltId) : "#ffe6a0"; return `rgba(${parseInt(hx.slice(1, 3), 16)},${parseInt(hx.slice(3, 5), 16)},${parseInt(hx.slice(5, 7), 16)},${al})`; };
+  const drawFelt = (g, w, h) => {
     const sx = w / (2 * A), sz = h / (2 * B), X = x => (x + A) * sx, Z = z => (z + B) * sz;
-    const grd = g.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, w * .62); grd.addColorStop(0, "#1d7a5a"); grd.addColorStop(.7, "#0f5a42"); grd.addColorStop(1, "#093b2c");
-    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    if (TLk) TLk.paintFelt(g, w, h, feltId);
+    else { const grd = g.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, w * .62); grd.addColorStop(0, "#1d7a5a"); grd.addColorStop(.7, "#0f5a42"); grd.addColorStop(1, "#093b2c"); g.fillStyle = grd; g.fillRect(0, 0, w, h); }
     const img = g.getImageData(0, 0, w, h), d = img.data;          // the weave of the cloth
     for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - .5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
     g.putImageData(img, 0, 0);
-    g.strokeStyle = "rgba(255,230,160,.55)"; g.lineWidth = 5;
+    g.strokeStyle = lineRgba(.55); g.lineWidth = 5;
     g.beginPath(); g.ellipse(w / 2, h / 2, (A - .08) * sx, (B - .08) * sz, 0, 0, Math.PI * 2); g.stroke();
     if (BJ) {   // Dawn Jack: a betting circle at each player's seat, the dealer's spot, and the rules
       for (let i = 0; i < SEATS; i++) {
         if (i === DEALER) continue;
         const c = V().copy(SPOT.bet).applyMatrix4(seatFrames[i].matrix);
-        g.lineWidth = 5; g.strokeStyle = "rgba(255,240,200,.55)"; g.beginPath(); g.arc(X(c.x), Z(c.z), 0.07 * sx, 0, Math.PI * 2); g.stroke();
-        g.lineWidth = 3; g.strokeStyle = "rgba(255,240,200,.22)"; g.beginPath(); g.arc(X(c.x), Z(c.z), 0.058 * sx, 0, Math.PI * 2); g.stroke();
+        g.lineWidth = 5; g.strokeStyle = lineRgba(.55); g.beginPath(); g.arc(X(c.x), Z(c.z), 0.07 * sx, 0, Math.PI * 2); g.stroke();
+        g.lineWidth = 3; g.strokeStyle = lineRgba(.22); g.beginPath(); g.arc(X(c.x), Z(c.z), 0.058 * sx, 0, Math.PI * 2); g.stroke();
       }
       const dc = V().copy(SPOT.cards).applyMatrix4(seatFrames[DEALER].matrix);
-      g.lineWidth = 4; g.strokeStyle = "rgba(255,240,200,.35)"; rr(g, X(dc.x - 0.13), Z(dc.z - 0.065), 0.26 * sx, 0.13 * sz, 18); g.stroke();
-      g.fillStyle = "rgba(255,240,200,.16)"; g.font = `900 ${0.07 * sz}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+      g.lineWidth = 4; g.strokeStyle = lineRgba(.35); rr(g, X(dc.x - 0.13), Z(dc.z - 0.065), 0.26 * sx, 0.13 * sz, 18); g.stroke();
+      g.fillStyle = lineRgba(.16); g.font = `900 ${0.07 * sz}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
       g.fillText("DAWN JACK", w / 2, Z(0.02)); g.font = `700 ${0.026 * sz}px ${FONT}`;
       g.fillText("BLACKJACK PAYS 3 TO 2", w / 2, Z(0.085)); g.fillText("DEALER STANDS ON ALL 17s", w / 2, Z(0.125));
       g.font = `800 ${0.022 * sz}px ${FONT}`; g.fillText("DEALER", X(dc.x), Z(dc.z - 0.09));
       return;
     }
-    g.setLineDash([22, 16]); g.lineWidth = 4; g.strokeStyle = "rgba(255,240,200,.5)";
+    g.setLineDash([22, 16]); g.lineWidth = 4; g.strokeStyle = lineRgba(.5);
     for (let i = 0; i < SEATS; i++) {   // each seat's betting line
       const c = V().copy(SPOT.bet).add(new THREE.Vector3(0, 0, 0.06)).applyMatrix4(seatFrames[i].matrix), yaw = seatFrames[i].rotation.y;
       g.save(); g.translate(X(c.x), Z(c.z)); g.rotate(-yaw); g.beginPath(); g.arc(0, 0, 0.13 * sx, Math.PI * 1.18, Math.PI * 1.82); g.stroke(); g.restore();
     }
-    g.setLineDash([]); g.strokeStyle = "rgba(255,240,200,.35)"; g.lineWidth = 4;
+    g.setLineDash([]); g.strokeStyle = lineRgba(.35); g.lineWidth = 4;
     rr(g, X(-0.2), Z(-0.06), 0.4 * sx, 0.12 * sz, 18); g.stroke();       // the board
-    g.fillStyle = "rgba(255,240,200,.16)"; g.font = `900 ${0.07 * sz}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = lineRgba(.16); g.font = `900 ${0.07 * sz}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText("DAWN POKER", w / 2, Z(0.155)); g.font = `700 ${0.028 * sz}px ${FONT}`; g.fillText("NO-LIMIT TEXAS HOLD'EM · DAVID DUST", w / 2, Z(0.21));
-    g.beginPath(); g.arc(X(0), Z(-0.17), 0.1 * sx, 0, Math.PI * 2); g.strokeStyle = "rgba(255,240,200,.25)"; g.setLineDash([10, 12]); g.stroke(); g.setLineDash([]);   // where folded cards go
+    g.beginPath(); g.arc(X(0), Z(-0.17), 0.1 * sx, 0, Math.PI * 2); g.strokeStyle = lineRgba(.25); g.setLineDash([10, 12]); g.stroke(); g.setLineDash([]);   // where folded cards go
     g.fillText("MUCK", X(0), Z(-0.17));
-  });
+  };
+  const feltTex = canvasTex(2048, Math.round(2048 * B / A), drawFelt);
   const feltShape = new THREE.Shape(); feltShape.absellipse(0, 0, A, B, 0, Math.PI * 2);
   const feltGeo = new THREE.ShapeGeometry(feltShape, 96); feltGeo.rotateX(-Math.PI / 2);
   { const uv = feltGeo.attributes.uv, pos = feltGeo.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + A) / (2 * A), 1 - (pos.getZ(i) + B) / (2 * B)); }
@@ -530,6 +543,18 @@ export async function start(ctx) {
   rail.castShadow = rail.receiveShadow = true; table.add(rail);
   const woodCurve = new THREE.CatmullRomCurve3(Array.from({ length: 96 }, (_, i) => { const t = i / 96 * Math.PI * 2; return new THREE.Vector3((A - 0.012) * Math.sin(t), 0.004, (B - 0.012) * Math.cos(t)); }), true);
   table.add(new THREE.Mesh(new THREE.TubeGeometry(woodCurve, 192, 0.012, 10, true), new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.4 })));
+  // like a real casino table: a polished wooden racetrack inside the padded rail (your Dawn Brew holder, the guide slot and the
+  // table screen's slot are cut into it), and stitching along the top of the rail
+  { const ring = new THREE.Shape(); ring.absellipse(0, 0, A, B, 0, Math.PI * 2);
+    const hole = new THREE.Path(); hole.absellipse(0, 0, A - 0.075, B - 0.075, 0, Math.PI * 2, true); ring.holes.push(hole);
+    const rg = new THREE.ShapeGeometry(ring, 128); rg.rotateX(-Math.PI / 2);
+    const track = new THREE.Mesh(rg, new THREE.MeshPhysicalMaterial({ color: 0x6b3d1c, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12 }));
+    track.position.y = 0.0016; track.receiveShadow = true; table.add(track);
+    const inner = new THREE.CatmullRomCurve3(Array.from({ length: 128 }, (_, i) => { const t = i / 128 * Math.PI * 2; return new THREE.Vector3((A - 0.075) * Math.sin(t), 0.002, (B - 0.075) * Math.cos(t)); }), true);
+    table.add(new THREE.Mesh(new THREE.TubeGeometry(inner, 256, 0.0035, 8, true), new THREE.MeshStandardMaterial({ color: 0xc9a15a, roughness: 0.3, metalness: 0.8 })));
+    const stitch = new THREE.CatmullRomCurve3(Array.from({ length: 128 }, (_, i) => { const t = i / 128 * Math.PI * 2; return new THREE.Vector3((A + RAIL_R * .55) * Math.sin(t), RAIL_R * 1.5, (B + RAIL_R * .55) * Math.cos(t)); }), true);
+    table.add(new THREE.Mesh(new THREE.TubeGeometry(stitch, 384, 0.0012, 4, true), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.8 })));
+  }
   const base = new THREE.Group(); table.add(base);   // legs: only when the table stands on the floor
   { const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.07, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: .7, side: THREE.DoubleSide })); skirt.scale.set(A + .02, 1, B + .02); skirt.position.y = -0.04; base.add(skirt);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, FLOOR_H - 0.1, 24), new THREE.MeshStandardMaterial({ color: 0x1a100c, roughness: .6 })); ped.position.y = -(FLOOR_H) / 2 - 0.03; ped.castShadow = true; base.add(ped);
@@ -554,26 +579,32 @@ export async function start(ctx) {
     const grd = g.createLinearGradient(x - size / 2, y - size / 2, x + size / 2, y + size / 2); grd.addColorStop(0, "#e8590c"); grd.addColorStop(.5, "#f2b100"); grd.addColorStop(1, "#e8590c");
     g.fillStyle = grd; rr(g, x - size / 2, y - size / 2, size, size, r); g.fill();
   }
-  const backTex = canvasTex(256, 358, (g, w, h) => {
-    g.fillStyle = "#2a1450"; rr(g, 0, 0, w, h, 7 * K); g.fill();
+  // CARD DECKS: every player's cards are drawn in their own deck (tablelooks.js); the board, the dealer's and the shoe in the host's
+  const CLASSIC = { back: { bg: "#2a1450", alt: "#3a1d6e", trim: "#f2b100", pattern: "stripes" }, face: { paper: ["#fffdf8", "#f2ece0"], black: "#1c1530", red: "#c3122e" } };
+  const deckOf = id => (TLk && id ? TLk.deck(id) : null) || CLASSIC;
+  const backTexCache = {};
+  const backTexFor = id => backTexCache[id || "deck-classic"] || (backTexCache[id || "deck-classic"] = canvasTex(256, 358, (g, w, h) => {
+    const b = deckOf(id).back;
+    g.fillStyle = b.bg; rr(g, 0, 0, w, h, 7 * K); g.fill();
     g.save(); rr(g, 4 * K, 4 * K, w - 8 * K, h - 8 * K, 5 * K); g.clip();
-    g.fillStyle = "#2a1450"; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "#3a1d6e"; g.lineWidth = 4 * K / Math.SQRT2 * 1.0;   // repeating-linear-gradient(45deg, #3a1d6e 0 4px, #2a1450 4px 8px)
-    for (let x = -h; x < w + h; x += 8 * K * Math.SQRT2) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + h, 0); g.lineWidth = 4 * K; g.stroke(); }
+    if (TLk) TLk.paintBack(g, 0, 0, w, h, b, K);
+    else { g.fillStyle = b.bg; g.fillRect(0, 0, w, h); g.strokeStyle = b.alt; for (let x = -h; x < w + h; x += 8 * K * Math.SQRT2) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + h, 0); g.lineWidth = 4 * K; g.stroke(); } }
     g.restore();
-    g.strokeStyle = "#f2b100"; g.lineWidth = 2 * K; rr(g, 5 * K, 5 * K, w - 10 * K, h - 10 * K, 5 * K); g.stroke();
-    pmark(g, w / 2, h / 2 - 7 * K, 18 * K, "#2a1450", "#f2b100");
-    g.fillStyle = "#f2b100"; g.font = `900 ${9 * K}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.strokeStyle = b.trim; g.lineWidth = 2 * K; rr(g, 5 * K, 5 * K, w - 10 * K, h - 10 * K, 5 * K); g.stroke();
+    pmark(g, w / 2, h / 2 - 7 * K, 18 * K, b.bg, b.trim);
+    g.fillStyle = b.trim; g.font = `900 ${9 * K}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
     const word = "DAWN", sp = 2 * K; let tw = [...word].reduce((a, ch) => a + g.measureText(ch).width + sp, -sp), x = w / 2 - tw / 2;
     for (const ch of word) { const cw = g.measureText(ch).width; g.fillText(ch, x + cw / 2, h / 2 + 13 * K); x += cw + sp; }
-  });
+  }));
+  const backTex = backTexFor("deck-classic");
   const faceTexCache = {};
-  function faceTex(code) {
-    if (faceTexCache[code]) return faceTexCache[code];
-    const r = code[0], s2 = code[1], col = RED[s2] ? "#c3122e" : "#1c1530", rank = r === "T" ? "10" : r;
+  function faceTex(code, did = "deck-classic") {
+    const ck = code + "|" + did;
+    if (faceTexCache[ck]) return faceTexCache[ck];
+    const F = deckOf(did).face, r = code[0], s2 = code[1], col = RED[s2] ? F.red : F.black, rank = r === "T" ? "10" : r;
     const draw = (g, w, h, img) => {
       g.clearRect(0, 0, w, h);
-      const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#fffdf8"); bg.addColorStop(1, "#f2ece0");
+      const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, F.paper[0]); bg.addColorStop(1, F.paper[1]);
       g.fillStyle = bg; rr(g, 0, 0, w, h, 7 * K); g.fill();
       const corner = () => {   // .pcorner: rank (Georgia, 15px, 900) over the suit (13px), 4px in from the corner
         g.fillStyle = col; g.textAlign = "center"; g.textBaseline = "top";
@@ -592,7 +623,7 @@ export async function start(ctx) {
         if (ace) { g.beginPath(); g.ellipse(w / 2, h / 2, pw / 2 - K, ph / 2 - K, 0, 0, Math.PI * 2); g.stroke(); } else { rr(g, ix + K, iy + K, pw - 2 * K, ph - 2 * K, 4 * K); g.stroke(); }
         // .psuit: the suit in the picture's bottom right, with a white glow
         g.font = `${14 * K}px ${FONT}`; g.textAlign = "right"; g.textBaseline = "bottom";
-        g.shadowColor = "#fff"; g.shadowBlur = 3 * K; g.fillStyle = col;
+        g.shadowColor = F.paper[0]; g.shadowBlur = 3 * K; g.fillStyle = col;
         for (let n = 0; n < 3; n++) g.fillText(SUIT[s2], w - ix - 2 * K, h - iy);
         g.shadowBlur = 0;
       } else {   // .ppips: inset 12% 18%, 15px suits, the bottom half upside down
@@ -603,23 +634,31 @@ export async function start(ctx) {
     };
     const t = canvasTex(256, 358, (g, w, h) => draw(g, w, h, null));
     if (FACES[r]) loadImg(FACES[r]).then(img => { const { g, w, h } = t.userData; draw(g, w, h, img); t.needsUpdate = true; });
-    return faceTexCache[code] = t;
+    return faceTexCache[ck] = t;
   }
   const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e6, roughness: .6 });
   const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: .45, alphaTest: .5 });
   deck.material = [edgeMat, edgeMat, backMat, edgeMat, edgeMat, edgeMat];
   const cardGeo = new THREE.BoxGeometry(CARD_W, CARD_T, CARD_H);
   // a card: its back is on top (+y) and its face underneath (-y), like a card lying face down
-  function makeCard() {
-    const faceMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: .45, alphaTest: .5 });
-    const m = new THREE.Mesh(cardGeo, [edgeMat, edgeMat, backMat, faceMat, edgeMat, edgeMat]);
-    m.castShadow = true; m.receiveShadow = true; m.userData = { code: "??", faceMat };
+  const backMatCache = { "deck-classic": backMat };
+  const backMatFor = id => backMatCache[id] || (backMatCache[id] = new THREE.MeshStandardMaterial({ map: backTexFor(id), roughness: .45, alphaTest: .5 }));
+  function makeCard(did = "deck-classic") {
+    const faceMat = new THREE.MeshStandardMaterial({ map: backTexFor(did), roughness: .45, alphaTest: .5 });
+    const m = new THREE.Mesh(cardGeo, [edgeMat, edgeMat, backMatFor(did), faceMat, edgeMat, edgeMat]);
+    m.castShadow = true; m.receiveShadow = true; m.userData = { code: "??", faceMat, deck: did };
     table.add(m); return m;
   }
   function setFace(card, code) {
     if (card.userData.code === code) return;
     card.userData.code = code;
-    card.userData.faceMat.map = code && code !== "??" ? faceTex(code) : backTex; card.userData.faceMat.needsUpdate = true;
+    card.userData.faceMat.map = code && code !== "??" ? faceTex(code, card.userData.deck) : backTexFor(card.userData.deck); card.userData.faceMat.needsUpdate = true;
+  }
+  function setDeck(card, did) {   // (a card changes hands to someone with another deck, or they change theirs)
+    did = did || "deck-classic";
+    if (!card || card.userData.deck === did) return;
+    card.userData.deck = did; card.material[2] = backMatFor(did);
+    const code = card.userData.code; card.userData.code = null; setFace(card, code);
   }
   // a pose (position + rotation) in table space
   const FLAT_DOWN = new THREE.Quaternion(), FLAT_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
@@ -777,7 +816,7 @@ export async function start(ctx) {
       for (const [t, d] of [["Look at Your Cards", "Pinch a card to pick it up and turn your hand to see it. Pinch both to hold them in one hand, then slide one up with your other finger."],
         ["Bet, Call or Raise", "Pinch chips off your stacks (lower down takes more, or grab a whole stack) and let go past your betting line. Take your hand away to bet."],
         ["Check", "Tap the table twice in front of you."], ["Fold", "Toss your cards into the middle."],
-        ["Menu", "Look at your left wrist: Sit Out, Move Table, Leave Table and Exit AR."]]) {
+        ["Menu", "The screen by your seat: Sit Out, voice chat, Move Table, Leave Table and Exit AR."]]) {
         const top = y; g.save(); g.globalAlpha = 0; const end = wrap(g, d, 64, top + 82, w - 128, 24, 1.35, SOFT); g.restore();
         box(g, 36, top, w - 72, end - top - 6);
         g.fillStyle = CREAM; g.font = `800 30px ${FONT}`; g.textAlign = "left"; g.fillText(t, 64, top + 46);
@@ -832,7 +871,7 @@ export async function start(ctx) {
         for (const [t, d] of [["Bet", "While bets are open, pinch chips off your stacks and let go in your betting circle. Take your hand away to bet. Pinch your bet to take it back."],
           ["Hit", "Tap the table twice in front of you to take another card."], ["Stand", "Wave your hand over your cards to keep what you have."],
           ["Double Down", "On your first two cards: put chips next to your bet, as many as your bet. You get exactly one more card."],
-          ["Menu", "Look at your left wrist: Sit Out, Move Table, Leave Table and Exit AR."]]) {
+          ["Menu", "The screen by your seat: Sit Out, voice chat, Move Table, Leave Table and Exit AR."]]) {
           const top = y; g.save(); g.globalAlpha = 0; const end = wrap(g, d, 64, top + 82, w - 128, 24, 1.35, SOFT); g.restore();
           box(g, 36, top, w - 72, end - top - 6);
           g.fillStyle = CREAM; g.font = `800 30px ${FONT}`; g.textAlign = "left"; g.fillText(t, 64, top + 46);
@@ -886,17 +925,26 @@ export async function start(ctx) {
   }
   const myPamphlet = makePamphlet(); myPamphlet.visible = false; table.add(myPamphlet);
   // the hand rankings on a single stiff card at every poker seat (not at Dawn Jack): pick it up to read it
-  SPOT.rank = new THREE.Vector3(0.33, 0, -0.14);
+  SPOT.rank = new THREE.Vector3(0.27, 0, -0.205);
   const RANK_W = 0.1, RANK_H = RANK_W * PAN_H / PAN_W;
   function makeRankSheet() {
     const m = new THREE.Mesh(new THREE.BoxGeometry(RANK_W, 0.0014, RANK_H), [edgeMat, edgeMat, new THREE.MeshStandardMaterial({ map: PAGES.hands, roughness: .75 }), new THREE.MeshStandardMaterial({ map: PAGES.blank, roughness: .75 }), edgeMat, edgeMat]);
     m.castShadow = true; m.receiveShadow = true; table.add(m); return m;
   }
-  const rankHome = i => ({ p: seatSpot(i, "rank").setY(0.0008), q: yawQ(seatFrames[i].rotation.y - 0.2) });
+  /* THE GUIDE SLOT: at every seat, the How to Play pamphlet and the hand rankings card stand in a slot cut into the wooden
+     racetrack, leaning back toward you. Pull one out to read it; let go of it off the table (or up in the air) and it goes back. */
+  const GUIDE_TILT = 0.9, GUIDE_SINK = 0.075;
+  const inSlot = (i, dx, len) => {   // a card or pamphlet standing in the slot: its bottom edge down in the slot, dx along it
+    const tp = trackPose(i, GUIDE_ALONG), k = len / 2 - GUIDE_SINK, q = yawQ(tp.yaw);
+    const p = tp.p.clone().add(new THREE.Vector3(dx, k * Math.sin(GUIDE_TILT), -k * Math.cos(GUIDE_TILT)).applyQuaternion(q));
+    return { p, q: q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), GUIDE_TILT)).multiply(yawQ(Math.PI)) };   // (turned so it reads the right way up)
+  };
+  const pamHome = i => inSlot(i, -0.065, PAN_H);
+  const rankHome = i => inSlot(i, 0.07, RANK_H);
   const mySheet = makeRankSheet(); mySheet.visible = false;
   const otherSheets = Array.from({ length: SEATS }, (_, i) => { const m = makeRankSheet(), h = rankHome(i); m.position.copy(h.p); m.quaternion.copy(h.q); m.visible = false; return m; });
   const otherPamphlets = [];
-  for (let i = 0; i < SEATS; i++) { const p = makePamphlet(); p.scale.setScalar(1); const s = seatSpot(i, "pamphlet"); p.position.copy(s).setY(0.002); p.quaternion.copy(yawQ(seatFrames[i].rotation.y + 0.25)); table.add(p); otherPamphlets.push(p); }
+  for (let i = 0; i < SEATS; i++) { const p = makePamphlet(); p.scale.setScalar(1); const h = pamHome(i); p.position.copy(h.p); p.quaternion.copy(h.q); table.add(p); otherPamphlets.push(p); }
 
   // ============================================================================
   // DAVID, THE DEALER: stands behind the table (at Dawn Jack in the dealer's place; at poker at the end of the table,
@@ -1199,7 +1247,7 @@ export async function start(ctx) {
     const yaw = seatFrames[i].rotation.y;
     const trayP = V().copy(PROP_HOME.tray).applyMatrix4(seatFrames[i].matrix); tray.position.copy(trayP); tray.rotation.y = yaw;
     const homeCig = { p: V().copy(PROP_HOME.tray).add(new THREE.Vector3(0.022, 0.018, 0.01)).applyMatrix4(seatFrames[i].matrix), q: yawQ(yaw + 1.2).multiply(Q().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.06)) };
-    const homeCan = { p: V().copy(PROP_HOME.can).applyMatrix4(seatFrames[i].matrix), q: yawQ(yaw + 0.6) };
+    const homeCan = { p: trackPose(i, CUP_ALONG).p.setY(0), q: yawQ(yaw + 0.6) };   // (in its holder in the racetrack)
     cigar.position.copy(homeCig.p); cigar.quaternion.copy(homeCig.q); can.position.copy(homeCan.p); can.quaternion.copy(homeCan.q);
     return { tray, cigar, can, homeCig, homeCan, anim: null, lastA: null, pf: 0, flyCan: 0 };
   });
@@ -1463,7 +1511,7 @@ export async function start(ctx) {
   const occluder = new THREE.MeshBasicMaterial({ colorWrite: false });
   let occlusion = true; try { occlusion = localStorage.getItem("dawn-ar-occlusion") !== "off"; } catch { /* private */ }
   // your hand model and accessories: everyone else always sees them on your hands, live. On your OWN hands they're
-  // hidden unless you turn them on in the wrist menu, so nothing gets in the way of your real hands
+  // hidden unless you turn them on on the table screen, so nothing gets in the way of your real hands
   let myLook = false; try { myLook = localStorage.getItem("dawn-ar-myhands") === "on"; } catch { /* private */ }
   const hands = VIEW ? [] : [0, 1].map(i => {
     const group = renderer.xr.getHand(i); scene.add(group);
@@ -1544,7 +1592,22 @@ export async function start(ctx) {
     } catch (e) { say(e.message, 3); }
     setTimeout(poll, 450);
   }
-  function applyState(old, v) {
+  function applyState(old, v) { applyState0(old, v); try { dressAll(v); } catch (e) { console.warn(e); } }
+  // everyone's cards in their own deck; the board, the dealer's cards and the shoe in the host's; the host's felt on the table
+  function dressAll(v) {
+    const hostDeck = v.host != null && v.seats[v.host] ? v.seats[v.host].deck : "deck-classic";
+    for (let i = 0; i < SEATS; i++) {
+      const d = BJ && i === DEALER ? hostDeck : v.seats[i]?.deck || "deck-classic";
+      (SEAT_CARDS[i] || []).forEach(c => setDeck(c, d)); (BJ_CARDS[i] || []).forEach(c => setDeck(c, d));
+    }
+    if (me != null && !BJ) myCards.forEach(c => setDeck(c, v.seats[me]?.deck));
+    boardCards.forEach(c => setDeck(c, hostDeck));
+    deck.material = [edgeMat, edgeMat, backMatFor(hostDeck), edgeMat, edgeMat, edgeMat];
+    const f = v.felt || "felt-classic";
+    if (f !== feltId) { feltId = f; const u = feltTex.userData; u.g.setTransform(u.canvas.width / u.w, 0, 0, u.canvas.height / u.h, 0, 0); drawFelt(u.g, u.w, u.h); feltTex.needsUpdate = true;
+      if (TLk) rail.material.color.set(TLk.railColor(f)).multiplyScalar(.6); }
+  }
+  function applyState0(old, v) {
     if (BJ) return applyBJ(old, v);
     BB = v.bb; me = v.me;
     const t = now();
@@ -1601,7 +1664,7 @@ export async function start(ctx) {
     if (me != null && v.toAct === me && lastTurnSeen !== v.version && (!old || old.toAct !== me)) { lastTurnSeen = v.version; ctx.sfx("notice"); say(v.options?.canCheck ? "Your turn: tap the table twice to check, or bet" : `Your turn: ${fmt(v.options?.toCall || 0)} to call`, 3); haptic(); }
     if (me == null || v.phase === "waiting" || v.phase === "showdown" || v.hand !== dealtHand) prefold = false;
     if (prefold && me != null && v.toAct === me) { prefold = false; act("fold"); }
-    if (me != null && v.seats[me]?.out && !(old?.seats[me]?.out)) say("You're sitting out. Look at your left wrist and poke I'm Back", 5);
+    if (me != null && v.seats[me]?.out && !(old?.seats[me]?.out)) say("You're sitting out. Poke I'm Back on the screen by your seat", 5);
     prevView = v;
   }
   // ---------- DAWN JACK: cards are dealt face up in front of each player; the dealer's hole card turns over later ----------
@@ -1669,7 +1732,7 @@ export async function start(ctx) {
       lastTurnSeen = v.version; ctx.sfx("notice"); haptic();
       say(`Your turn: ${v.options?.total}. Tap twice to hit, wave over your cards to stand${v.options?.canDouble ? ", or add chips to double down" : ""}`, 4);
     }
-    if (me != null && v.seats[me]?.out && !(old?.seats[me]?.out)) say("You're sitting out. Look at your left wrist and poke I'm Back", 5);
+    if (me != null && v.seats[me]?.out && !(old?.seats[me]?.out)) say("You're sitting out. Poke I'm Back on the screen by your seat", 5);
     prevView = v;
   }
   // STAND: wave your hand over your cards (palm down, side to side)
@@ -1883,7 +1946,7 @@ export async function start(ctx) {
     if (hd.type === "pamphlet") {
       myPamphlet.userData.target = 0;
       const p = myPamphlet.position;
-      if (lost || !onFelt(p) || p.y > 0.25) { const s = seatSpot(me ?? 0, "pamphlet"); flyObj(myPamphlet, s.setY(0.002), yawQ(seatFrames[me ?? 0].rotation.y + 0.25)); }
+      if (lost || !onFelt(p) || p.y > 0.25) { const h = pamHome(me ?? 0); flyObj(myPamphlet, h.p, h.q); }
       else flyObj(myPamphlet, p.clone().setY(0.002), yawQ(new THREE.Euler().setFromQuaternion(myPamphlet.quaternion, "YXZ").y));
       return;
     }
@@ -2099,7 +2162,7 @@ export async function start(ctx) {
       if (!b.visible || !visibleUp(b)) { b.userData.wasIn = false; continue; }
       const inv = b.matrixWorld.clone().invert(); let hit = false;
       for (const H of hands) {
-        if (!H.tracked || (b.parent === menu && H.side === "left")) continue;
+        if (!H.tracked) continue;
         const p = H.tip.clone().applyMatrix4(inv);
         if (Math.abs(p.x) < b.userData.w / 2 && Math.abs(p.y) < b.userData.h / 2 && p.z < 0.012 && p.z > -0.03) hit = true;
       }
@@ -2190,31 +2253,61 @@ export async function start(ctx) {
     pad.position.set(0, -0.155, -0.17); g.add(pad);
     return { g, b, tag, pad };
   });
-  // the buy-in panel
-  const buy = new THREE.Group(); buy.visible = false; scene.add(buy);
-  const buyBg = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.3), new THREE.MeshBasicMaterial({ color: 0x150f24, transparent: true, opacity: .92 })); buy.add(buyBg);
-  const buyTitle = label("Buy In", { size: 0.032, bg: null, billboard: false }); buyTitle.position.set(0, 0.11, 0.002); buy.add(buyTitle);
-  const buyAmt = label("", { size: 0.05, bg: null, color: "#ffd34a", billboard: false }); buyAmt.position.set(0, 0.055, 0.002); buy.add(buyAmt);
-  const buyNote = label("", { size: 0.018, bg: null, color: "#cfc6e6", billboard: false, bold: 500 }); buyNote.position.set(0, 0.012, 0.002); buy.add(buyNote);
+  /* THE TABLE SCREEN: a little screen that rises out of a slit in the felt beside your seat. Everything you press in AR is on it:
+     buying in when you pick a seat, and (once you're sitting) Sit Out, voice chat, your hand items, moving or leaving the table and
+     leaving AR. It sinks back into the table while you're choosing a seat. Every seat has its slit. */
+  const SW = 0.3, SH = 0.2;
+  for (let i = 0; i < SEATS; i++) {
+    if (BJ && i === DEALER) continue;
+    // both slots are cut into the wooden racetrack: the table screen's (further right) and the guide slot (for the pamphlet and rankings card)
+    const cut = (along, w, gold) => { const tp = trackPose(i, along), g = new THREE.Group(); g.position.copy(tp.p); g.rotation.y = tp.yaw; table.add(g);
+      const slitM = new THREE.Mesh(new THREE.BoxGeometry(w, 0.003, 0.014), new THREE.MeshStandardMaterial({ color: 0x07050c, roughness: .35, metalness: .6 })); slitM.position.y = 0.0028; g.add(slitM);
+      const lipM = new THREE.Mesh(new THREE.BoxGeometry(w + 0.012, 0.002, 0.024), new THREE.MeshStandardMaterial({ color: gold, roughness: .3, metalness: .85 })); lipM.position.y = 0.0022; g.add(lipM); };
+    cut(SLOT_ALONG, SW + 0.02, 0xc9a15a); cut(GUIDE_ALONG, 0.27, 0xb8935a);
+    const cup = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.005, 10, 40).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb8a070, roughness: .3, metalness: .85 }));
+    const cupAt = trackPose(i, CUP_ALONG).p; cup.position.copy(cupAt).setY(0.003); table.add(cup);   // (the Dawn Brew holder, in the racetrack too)
+    const well = new THREE.Mesh(new THREE.CircleGeometry(0.034, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x120c08, roughness: .9 }));
+    well.position.copy(cupAt).setY(0.0024); table.add(well);
+  }
+  const slot = new THREE.Group(); slot.visible = false; slot.rotation.order = "YXZ";
+  const screen = new THREE.Group(); slot.add(screen); screen.rotation.order = "YXZ";
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(SW + 0.016, SH + 0.016, 0.01), new THREE.MeshStandardMaterial({ color: 0x15111f, roughness: .35, metalness: .7 }));
+  bezel.position.set(0, SH / 2 + 0.008, -0.006); screen.add(bezel);
+  const glass = canvasTex(SW * 2400, SH * 2400, () => {});
+  const disp = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: glass, toneMapped: false })); disp.position.set(0, SH / 2 + 0.008, 0); screen.add(disp);
+  const glow = new THREE.PointLight(0x9b7bff, 0.25, 0.4); glow.position.set(0, SH / 2, 0.08); screen.add(glow);
+  let slotSeat = null, slotK = 0, slotPage = "", slotHead = "";
+  function paintScreen(title, lines = [], big = "") {
+    const key = [title, big, ...lines].join("|"); if (key === slotHead) return; slotHead = key;
+    const { g, w, h } = glass.userData;
+    const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#1d1538"); bg.addColorStop(1, "#0b0818");
+    g.clearRect(0, 0, w, h); g.fillStyle = bg; rr(g, 0, 0, w, h, 26); g.fill();
+    g.strokeStyle = "#7b5cff55"; g.lineWidth = 4; rr(g, 6, 6, w - 12, h - 12, 22); g.stroke();
+    pmark(g, 50, 46, 34, "#1d1538", "#f2b100");
+    g.fillStyle = "#fff4d6"; g.font = `800 34px ${FONT}`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(title, 86, 46);
+    if (big) { g.fillStyle = "#ffd34a"; g.font = `900 56px ${FONT}`; g.textAlign = "center"; g.fillText(big, w / 2, 118); }
+    g.fillStyle = "#cfc6e6"; g.font = `600 22px ${FONT}`; g.textAlign = "center";
+    lines.forEach((l, k) => g.fillText(l, w / 2, (big ? 164 : 96) + k * 28));
+    glass.needsUpdate = true;
+  }
+  const onScreen = (b, x, y) => { b.position.set(x, y + 0.008, 0.007); return b; };
+  // buying in
   let buySeat = null, buyAmount = 0;
   const presets = [["Min", () => view.minBuy], [BJ ? "100 Bets" : "100 BB", () => 100 * view.bb], ["¼ Dust", () => Math.floor(ctx.dust() / 4)], ["½ Dust", () => Math.floor(ctx.dust() / 2)], ["All Dust", () => Math.floor(ctx.dust())]];
-  presets.forEach(([t, f], i) => { const b = button(t, () => { buyAmount = clamp(Math.floor(f()), view.minBuy, Math.min(view.maxBuy, Math.floor(ctx.dust()))); drawBuy(); }, { w: 0.088, h: 0.036, color: "#3a2d63", parent: buy }); b.position.set(-0.196 + i * 0.098, -0.04, 0.006); });
-  const buyCancel = button("Cancel", () => { buy.visible = false; buySeat = null; }, { w: 0.14, h: 0.045, color: "#4a4458", parent: buy }); buyCancel.position.set(-0.1, -0.105, 0.006);
-  const buyGo = button("Sit Down", () => join(), { w: 0.18, h: 0.045, parent: buy }); buyGo.position.set(0.09, -0.105, 0.006);
+  const buyBtns = presets.map(([t, f], i) => onScreen(button(t, () => { buyAmount = clamp(Math.floor(f()), view.minBuy, Math.min(view.maxBuy, Math.floor(ctx.dust()))); drawBuy(); }, { w: 0.054, h: 0.03, color: "#3a2d63", parent: screen }), -0.116 + i * 0.058, 0.07));
+  const buyCancel = onScreen(button("Cancel", () => { buySeat = null; }, { w: 0.1, h: 0.034, color: "#4a4458", parent: screen }), -0.075, 0.027);
+  const buyGo = onScreen(button("Sit Down", () => join(), { w: 0.15, h: 0.034, parent: screen }), 0.058, 0.027);
+  buyBtns.push(buyCancel, buyGo);
   function drawBuy() {
     const most = Math.min(view.maxBuy, Math.floor(ctx.dust()));
-    setLabel(buyTitle, `Buy In at ${view.name}`, { size: 0.032, bg: null, billboard: false });
-    setLabel(buyAmt, most < view.minBuy ? "Not Enough David Dust" : `${fmt(buyAmount)} David Dust`, { size: most < view.minBuy ? 0.032 : 0.05, bg: null, color: "#ffd34a", billboard: false });
-    setLabel(buyNote, `You have ${fmt(Math.floor(ctx.dust()))}. ${BJ ? `Bets from ${fmt(view.minBet)}` : `Blinds ${fmt(view.sb)} / ${fmt(view.bb)}`}. What you have left comes back when you stand up.`, { size: 0.016, bg: null, color: "#cfc6e6", billboard: false, bold: 500, maxW: 3600 });
+    paintScreen(`Buy In at ${view.name}`, [`You have ${fmt(Math.floor(ctx.dust()))} David Dust. ${BJ ? `Bets from ${fmt(view.minBet)}` : `Blinds ${fmt(view.sb)} / ${fmt(view.bb)}`}.`, "What you have left comes back when you stand up."],
+      most < view.minBuy ? "Not Enough David Dust" : `${fmt(buyAmount)} David Dust`);
     buyGo.setDisabled(most < view.minBuy);
   }
   function openBuy(i) {
     if (!view || view.seats[i]) return;
     buySeat = i; buyAmount = clamp(100 * view.bb, view.minBuy, Math.max(view.minBuy, Math.min(view.maxBuy, Math.floor(ctx.dust()))));
-    const head = camera.getWorldPosition(V()), fwd = camera.getWorldDirection(V());
-    buy.position.copy(head).addScaledVector(fwd, 0.55).add(new THREE.Vector3(0, -0.12, 0));
-    buy.lookAt(head.x, buy.position.y, head.z);
-    buy.visible = true; drawBuy();
+    slotHead = ""; drawBuy(); say("Choose your buy-in on the screen by your seat", 3);
   }
   async function join() {
     if (sending || buySeat == null) return;
@@ -2222,8 +2315,8 @@ export async function start(ctx) {
     if (!ctx.take(amount)) return say("You don't have that much David Dust", 2.5);
     sending = true;
     try {
-      await ctx.call("/poker/join", { table: ctx.tableId, seat: buySeat, buyin: amount, ar: true });
-      buy.visible = false; const seat = buySeat; buySeat = null;
+      await ctx.call("/poker/join", { table: ctx.tableId, seat: buySeat, buyin: amount, ar: true, look: ctx.tableLook?.() });
+      const seat = buySeat; buySeat = null;
       say(`You sat down with ${fmt(amount)} David Dust`, 3); ctx.sfx("chips", 6); haptic();
       // the table turns so your seat is right in front of you
       turnTableTo(seat);
@@ -2240,41 +2333,46 @@ export async function start(ctx) {
   }
 
   // ============================================================================
-  // THE WRIST MENU: look at your left wrist
+  // THE TABLE SCREEN, ONCE YOU'RE SITTING: the menu
   // ============================================================================
-  const menu = new THREE.Group(); menu.visible = false; scene.add(menu);
-  const mSit = button("Sit Out", () => { const s = mySeat(); act(s?.out ? "back" : "sitout"); }, { w: 0.12, h: 0.034, color: "#3a2d63", parent: menu }); mSit.position.set(0, 0.11, 0);
-  const mMove = button("Move Table", () => { mode = "place"; pinchHeld = true; menu.visible = false; }, { w: 0.12, h: 0.034, color: "#3a2d63", parent: menu }); mMove.position.set(0, 0.07, 0);
-  const mLeave = button("Leave Table", () => leaveTable(), { w: 0.12, h: 0.034, color: "#a33a3a", parent: menu }); mLeave.position.set(0, 0.03, 0);
-  const mExit = button("Exit AR", () => end(), { w: 0.12, h: 0.034, color: "#4a4458", parent: menu }); mExit.position.set(0, -0.01, 0);
-  // cards and chips go behind your real hands; switch it off if your hands ever look wrong
+  const MB = { w: 0.138, h: 0.03, color: "#3a2d63", parent: screen };
+  const mSit = onScreen(button("Sit Out", () => { const s = mySeat(); act(s?.out ? "back" : "sitout"); }, MB), -0.072, 0.126);
   // voice chat: join, mute, leave (it keeps going on the normal poker screen too)
-  const mVoice = button("Join Voice Chat", async () => {
+  const mVoice = onScreen(button("Join Voice Chat", async () => {
     if (!VOICE) return;
     if (VOICE.on()) { VOICE.stop(); say("You left the voice chat", 2); return; }
     try { await VOICE.start(); say("You joined the voice chat", 2.5); } catch (e) { say(e.message + ". You can also join on the poker screen before going into AR", 5); }
-  }, { w: 0.12, h: 0.03, color: "#1f7a52", parent: menu }); mVoice.position.set(0, 0.185, 0);
-  const mMute = button("Mute Mic", () => VOICE?.setMuted(!VOICE.muted()), { w: 0.12, h: 0.03, color: "#3a2d63", parent: menu }); mMute.position.set(0, 0.148, 0);
-  // your hand model and accessories on your own hands (other players always see them)
-  const mLook = button("My Hand Items: Hidden", () => { myLook = !myLook; try { localStorage.setItem("dawn-ar-myhands", myLook ? "on" : "off"); } catch { /* private */ } }, { w: 0.12, h: 0.028, color: "#3a2d63", parent: menu }); mLook.position.set(0, -0.078, 0);
-  const mOcc = button("Hand Hiding: On", () => { occlusion = !occlusion; try { localStorage.setItem("dawn-ar-occlusion", occlusion ? "on" : "off"); } catch { /* private */ } }, { w: 0.12, h: 0.028, color: "#3a2d63", parent: menu }); mOcc.position.set(0, -0.045, 0);
-  let menuShown = 0, dtNow = 0.016;
-  function stepMenu(t) {
-    const L = hands.find(H => H.side === "left" && H.tracked);
-    let show = false;
-    if (L && !L.holding) {
-      // you're looking at your wrist: the inside of your wrist is turned toward you, and it's near the middle of your view
-      const wrist = J(L, "wrist").getWorldPosition(V()), head = camera.getWorldPosition(V()), toWrist = V().subVectors(wrist, head);
-      const looking = camera.getWorldDirection(V()).angleTo(toWrist) < (menuShown > 0.5 ? 0.6 : 0.42);
-      show = looking && L.palmN.dot(toWrist.clone().negate().normalize()) > (menuShown > 0.5 ? 0.45 : 0.6) && toWrist.length() < 0.7;
-      if (show) { menu.position.copy(wrist).addScaledVector(L.palmN, 0.035).add(new THREE.Vector3(0, 0.075, 0)); menu.lookAt(head); }
-    }
-    menuShown = show ? Math.min(1, menuShown + dtNow * 6) : Math.max(0, menuShown - dtNow * 6);   // (about a sixth of a second, at any frame rate)
-    menu.visible = menuShown > 0.5 && mode !== "seat";
-    mSit.setText(mySeat()?.out ? "I'm Back" : "Sit Out"); mSit.visible = me != null; mLeave.visible = me != null;
-    mVoice.visible = !!VOICE && me != null; mVoice.setText(VOICE?.on() ? "Leave Voice Chat" : "Join Voice Chat");
-    mMute.visible = !!VOICE?.on() && me != null; mMute.setText(VOICE?.muted() ? "Unmute Mic" : "Mute Mic"); mOcc.setText(occlusion ? "Hand Hiding: On" : "Hand Hiding: Off");
-    const hl = ctx.myHand?.() || {}; mLook.visible = (hl.model && hl.model !== "hand-none") || (hl.acc && hl.acc !== "handacc-none") ? true : false; mLook.setText(myLook ? "My Hand Items: Shown" : "My Hand Items: Hidden");
+  }, { ...MB, color: "#1f7a52" }), 0.072, 0.126);
+  const mMute = onScreen(button("Mute Mic", () => VOICE?.setMuted(!VOICE.muted()), MB), 0.072, 0.09);
+  // your hand model and accessories on your own hands (other players always see them); cards and chips go behind your real hands
+  const mLook = onScreen(button("My Hand Items: Hidden", () => { myLook = !myLook; try { localStorage.setItem("dawn-ar-myhands", myLook ? "on" : "off"); } catch { /* private */ } }, MB), -0.072, 0.09);
+  const mOcc = onScreen(button("Hand Hiding: On", () => { occlusion = !occlusion; try { localStorage.setItem("dawn-ar-occlusion", occlusion ? "on" : "off"); } catch { /* private */ } }, MB), -0.072, 0.054);
+  const mMove = onScreen(button("Move Table", () => { mode = "place"; pinchHeld = true; }, MB), 0.072, 0.054);
+  const mLeave = onScreen(button("Leave Table", () => leaveTable(), { ...MB, color: "#a33a3a" }), -0.072, 0.018);
+  const mExit = onScreen(button("Exit AR", () => end(), { ...MB, color: "#4a4458" }), 0.072, 0.018);
+  const menuBtns = [mSit, mVoice, mMute, mLook, mOcc, mMove, mLeave, mExit];
+  let dtNow = 0.016;
+  function stepSlot(t) {
+    // which seat's screen is up: the one you're buying in at, or yours once you're sitting (none while you choose a seat or move the table)
+    const want = VIEW ? null : buySeat != null ? buySeat : me != null && mode === "play" ? me : null;
+    if (want !== slotSeat && slotK <= 0.02) { slotSeat = want; if (want != null) { const tp = trackPose(want, SLOT_ALONG); table.add(slot); slot.position.copy(tp.p); slot.rotation.set(0, tp.yaw, 0); screen.rotation.set(-0.62, -0.28, 0); } }
+    const up = want != null && want === slotSeat;
+    slotK = up ? Math.min(1, slotK + dtNow * 2.4) : Math.max(0, slotK - dtNow * 3.2);   // (rises in under half a second, sinks a bit faster)
+    slot.visible = slotK > 0.02 && slotSeat != null;
+    // it slides up out of the slit (below the felt it's hidden by the table), with a little overshoot
+    const k = slotK < 1 ? ease(slotK) : 1; screen.position.y = 0.018 - (SH + 0.05) * (1 - k) + Math.sin(Math.min(1, slotK) * Math.PI) * 0.004;
+    const page = buySeat != null ? "buy" : "menu";
+    if (page !== slotPage) { slotPage = page; slotHead = ""; }
+    buyBtns.forEach(b => { b.visible = page === "buy"; });
+    menuBtns.forEach(b => { b.visible = page === "menu"; });
+    if (!slot.visible) return;
+    if (page === "buy") { if (view) drawBuy(); return; }
+    const st = mySeat();
+    paintScreen(view?.name || "Dawn Poker", [st ? `${st.name} · ${fmt(st.stack)} chips${st.out ? " · Sitting Out" : ""}` : ""]);
+    mSit.setText(st?.out ? "I'm Back" : "Sit Out");
+    mVoice.visible = !!VOICE; mVoice.setText(VOICE?.on() ? "Leave Voice Chat" : "Join Voice Chat");
+    mMute.visible = !!VOICE?.on(); mMute.setText(VOICE?.muted() ? "Unmute Mic" : "Mute Mic"); mOcc.setText(occlusion ? "Hand Hiding: On" : "Hand Hiding: Off");
+    const hl = ctx.myHand?.() || {}; mLook.setDisabled(!((hl.model && hl.model !== "hand-none") || (hl.acc && hl.acc !== "handacc-none"))); mLook.setText(myLook ? "My Hand Items: Shown" : "My Hand Items: Hidden");
   }
   async function leaveTable() {
     if (me == null) return;
@@ -2351,24 +2449,55 @@ export async function start(ctx) {
   const seatTags = Array.from({ length: SEATS }, (_, i) => { const l = label(" ", { size: 0.028 }); l.visible = false; table.add(l); return l; });
   let lastT = now();
   let frames = 0;
-  const cam = { yaw: 0, pitch: 0.62, dist: 1.55, aimed: -2, dragged: false };
-  if (VIEW) {
+  /* ON A COMPUTER you sit in your seat (or, before you sit down, stand at the end of the table) and look around as you please:
+     drag to turn your head, scroll to zoom in and out, double-click to look back at the table. You can't leave your seat. */
+  const cam = { yaw: 0, pitch: -0.5, fov: 55, aimed: -2 };
+  // (the small pane beside the flat table instead circles round the whole table: ctx.orbit)
+  const orb = { yaw: 0, pitch: 0.62, dist: 1.55, aimed: -2, dragged: false };
+  if (VIEW && ctx.orbit) {
+    const el = renderer.domElement; let drag = null;
+    el.style.touchAction = "none"; el.style.cursor = "grab";
+    el.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, yaw: orb.yaw, pitch: orb.pitch }; el.setPointerCapture(e.pointerId); el.style.cursor = "grabbing"; });
+    el.addEventListener("pointermove", e => { if (!drag) return; orb.dragged = true; orb.yaw = drag.yaw - (e.clientX - drag.x) * 0.006; orb.pitch = clamp(drag.pitch + (e.clientY - drag.y) * 0.004, 0.15, 1.35); });
+    const up = () => { drag = null; el.style.cursor = "grab"; };
+    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    el.addEventListener("wheel", e => { e.preventDefault(); orb.dist = clamp(orb.dist * (e.deltaY > 0 ? 1.08 : 1 / 1.08), 0.7, 2.6); }, { passive: false });
+    el.addEventListener("dblclick", () => { orb.dragged = false; orb.aimed = -2; });
+  }
+  function stepOrbitCamera() {
+    const seat = me ?? 0;
+    if (!orb.dragged && orb.aimed !== seat) { const p = seatFrames[seat].position; orb.yaw = Math.atan2(p.x, p.z); orb.pitch = 0.62; orb.dist = 1.55; orb.aimed = seat; }
+    const c = table.position.clone().add(new THREE.Vector3(0, 0.05, 0));
+    camera.position.set(c.x + Math.sin(orb.yaw) * Math.cos(orb.pitch) * orb.dist, c.y + Math.sin(orb.pitch) * orb.dist, c.z + Math.cos(orb.yaw) * Math.cos(orb.pitch) * orb.dist);
+    camera.lookAt(c.x, c.y - 0.05, c.z);
+    if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
+  }
+  if (VIEW && !ctx.orbit) {
     const el = renderer.domElement; let drag = null;
     el.style.touchAction = "none"; el.style.cursor = "grab";
     el.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch }; el.setPointerCapture(e.pointerId); el.style.cursor = "grabbing"; });
-    el.addEventListener("pointermove", e => { if (!drag) return; cam.dragged = true; cam.yaw = drag.yaw - (e.clientX - drag.x) * 0.006; cam.pitch = clamp(drag.pitch + (e.clientY - drag.y) * 0.004, 0.15, 1.35); });
+    el.addEventListener("pointermove", e => { if (!drag) return; cam.yaw = drag.yaw + (e.clientX - drag.x) * 0.005; cam.pitch = clamp(drag.pitch + (e.clientY - drag.y) * 0.004, -1.35, 0.6); });
     const up = () => { drag = null; el.style.cursor = "grab"; };
     el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
-    el.addEventListener("wheel", e => { e.preventDefault(); cam.dist = clamp(cam.dist * (e.deltaY > 0 ? 1.08 : 1 / 1.08), 0.7, 2.6); }, { passive: false });
-    el.addEventListener("dblclick", () => { cam.dragged = false; cam.aimed = -2; });
+    el.addEventListener("wheel", e => { e.preventDefault(); cam.fov = clamp(cam.fov * (e.deltaY > 0 ? 1.06 : 1 / 1.06), 28, 75); }, { passive: false });
+    el.addEventListener("dblclick", () => { cam.aimed = -2; });
   }
   function stepWatchCamera() {
-    // look from behind your seat; when you sit somewhere new (or double-click), it moves there
-    const seat = me ?? 0;
-    if (!cam.dragged && cam.aimed !== seat) { const p = seatFrames[seat].position; cam.yaw = Math.atan2(p.x, p.z); cam.pitch = 0.62; cam.dist = 1.55; cam.aimed = seat; }
-    const c = table.position.clone().add(new THREE.Vector3(0, 0.05, 0));
-    camera.position.set(c.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist, c.y + Math.sin(cam.pitch) * cam.dist, c.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist);
-    camera.lookAt(c.x, c.y - 0.05, c.z);
+    if (ctx.orbit) return stepOrbitCamera();
+    // your eyes, in your seat (seated height, a little back from the rail); looking at the middle of the table to start with
+    const seated = me != null, key = seated ? me : -1;
+    let eye;
+    if (seated) { const p = seatFrames[me].position, d = Math.hypot(p.x, p.z) || 1; eye = new THREE.Vector3(p.x * (1 + 0.3 / d), 0.44, p.z * (1 + 0.3 / d)); }
+    else eye = new THREE.Vector3(0, 0.62, B + 0.75);   // (not sitting yet: standing at the side of the table)
+    const toMid = Math.atan2(-eye.x, -eye.z);
+    if (cam.aimed !== key) { cam.yaw = 0; cam.pitch = seated ? -0.5 : -0.55; cam.fov = seated ? 58 : 55; cam.aimed = key; }
+    const yaw = toMid + cam.yaw;
+    const w = table.localToWorld(eye.clone());
+    camera.position.copy(w);
+    const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(yaw) * Math.cos(cam.pitch));
+    const tgt = table.localToWorld(eye.clone().add(dir));
+    camera.lookAt(tgt);
+    if (camera.fov !== cam.fov) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
   }
   renderer.setAnimationLoop((time, frame) => {
     frames++;
@@ -2455,7 +2584,7 @@ export async function start(ctx) {
     if (mySheet.visible && !mySheet.userData.placed) { mySheet.userData.placed = true; const h = rankHome(me); mySheet.position.copy(h.p); mySheet.quaternion.copy(h.q); }
     if (!mySheet.visible) mySheet.userData.placed = false;
     otherSheets.forEach((m, i) => { m.visible = !BJ && i !== me && !!view?.seats[i] && mode !== "place"; });
-    if (myPamphlet.visible && !myPamphlet.userData.placed) { myPamphlet.userData.placed = true; myPamphlet.position.copy(seatSpot(me, "pamphlet")).setY(0.002); myPamphlet.quaternion.copy(yawQ(seatFrames[me].rotation.y + 0.25)); }
+    if (myPamphlet.visible && !myPamphlet.userData.placed) { myPamphlet.userData.placed = true; const h = pamHome(me); myPamphlet.position.copy(h.p); myPamphlet.quaternion.copy(h.q); }
     if (me == null) myPamphlet.userData.placed = false;
     otherPamphlets.forEach((p, i) => { p.visible = i !== me && !!view?.seats[i] && mode !== "place"; stepPamphlet(p, dt); });
     // chips: stacks, bets, the pot, and chips sliding about
@@ -2503,7 +2632,7 @@ export async function start(ctx) {
     betLabel.visible = !!pend; commitRing.visible = !!(pend && pend.ok && pend.k > 0);
     if (pend) { setLabel(betLabel, pend.text, { size: 0.024, bg: pend.ok ? "rgba(10,60,30,.9)" : "rgba(80,20,20,.9)" }); betLabel.position.copy(seatSpot(me, "bet")).setY(0.09); }
     if (commitRing.visible) { commitRing.geometry.dispose(); commitRing.geometry = new THREE.RingGeometry(0.085, 0.097, 48, 1, Math.PI / 2, Math.max(0.01, pend.k * Math.PI * 2)).rotateX(-Math.PI / 2); commitRing.position.copy(seatSpot(me, "bet")).setY(0.003); }
-    stepTaps(t); stepWave(t); stepButtons(t); stepMenu(t);
+    stepTaps(t); stepWave(t); stepButtons(t); stepSlot(t);
     // the message in front of you
     if (hud.visible) {
       if (t > messageUntil) hud.visible = false;

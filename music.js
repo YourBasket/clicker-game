@@ -218,6 +218,7 @@ const Music = (() => {
   }
   const timpani = (c, d, t, f, v) => { sweep(c, d, t, f, f * .7, 1.2, v); hiss(c, d, t, .15, v * .4, 900, 200); };
 
+  const loud = (c, d, v) => { const g = c.createGain(); g.gain.value = v; g.connect(d); return g; };   // (evens out how loud sounds are)
   let flip = false, march = 0;   // the arcade's chomp and march sounds take turns
   const SFX = {
     // ---- the arcade: short chiptune blips ----
@@ -371,6 +372,46 @@ const Music = (() => {
     // she lands: a crack, a deep boom, a trailer horn and a drum
     impact(c, d, t) { hiss(c, d, t, .07, .8, 9000, 3000, "highpass"); sweep(c, d, t, 66, 26, 2.2, 1);
       hiss(c, d, t, 1.4, .45, 3000, 120); braam(c, d, t, 55, 2.4, .3); timpani(c, d, t, 73.4, .7); return 2.2; },
+    /* ---- THE ADAWNGERS: each transformation's own sound. Energy charges up for .8s, then her theme hits as she flashes in. ---- */
+    // Captain Adawnica: a marching snare roll, a bright brass fanfare and the ring of a shield
+    "hero-stars"(c, d, t) { rush(c, d, t, .8, .14);
+      for (let k = 0; k < 12; k++) hiss(c, d, t + .2 + k * .05, .04, .05 + k * .012, 5000, 1800, "highpass");
+      const h = t + .8; hiss(c, d, h, .05, .5, 9000, 3000, "highpass"); timpani(c, d, h, 98, .5);
+      [[392, 0], [523.3, .14], [659.3, .28], [784, .42]].forEach(([f, s]) => { tone(c, d, f, h + s, s === .42 ? 1 : .16, "sawtooth", .05); tone(c, d, f / 2, h + s, s === .42 ? 1 : .16, "triangle", .07); });
+      for (const f of [1318, 1975, 2637]) sweep(c, d, h + .02, f, f * .995, 1.4, .05, "sine"); return 2.4; },
+    // Captain Dawnvel: a cosmic whoosh rising into a huge shimmering chord with sparkles
+    "hero-cosmic"(c, d, t) { swell(c, d, t, 110, 880, .8, .1, "sine"); rush(c, d, t, .8, .2);
+      const h = t + .8; sweep(c, d, h, 70, 32, 1.4, .6); hiss(c, d, h, 1.2, .3, 4000, 300);
+      for (const f of [261.6, 329.6, 392, 523.3, 659.3]) { tone(c, d, f, h, 1.6, "sine", .045); tone(c, d, f * 1.004, h, 1.6, "triangle", .025); }
+      for (let k = 0; k < 14; k++) tone(c, d, 1500 + Math.random() * 2500, h + .1 + Math.random() * 1.3, .08, "sine", .03);
+      return 2.6; },
+    // Black Dawndow: a tense low pulse, crackling electric stings and a sharp snap
+    "hero-sting"(c, d, t) { d = loud(c, d, .9); for (let k = 0; k < 4; k++) sweep(c, d, t + k * .2, 70, 55, .18, .35);
+      for (let k = 0; k < 7; k++) { const s = t + .1 + k * .1; sweep(c, d, s, 1800 + k * 200, 300, .07, .05, "square"); }
+      const h = t + .8; hiss(c, d, h, .05, .7, 10000, 4000, "highpass"); sweep(c, d, h, 2400, 120, .25, .12, "sawtooth");
+      for (let k = 0; k < 6; k++) { const s = h + .1 + k * .09; sweep(c, d, s, 3000, 600, .05, .06, "square"); hiss(c, d, s, .04, .15, 8000, 2500, "highpass"); }
+      sweep(c, d, h, 60, 30, 1.2, .5); return 2; },
+    // Dawneye: a bowstring creaking back, then arrows whistling past and thudding home
+    "hero-arrows"(c, d, t) { d = loud(c, d, 1.35); sweep(c, d, t, 90, 180, .75, .08, "sawtooth"); for (let k = 0; k < 6; k++) tone(c, d, 120 + k * 12, t + k * .12, .04, "square", .03);
+      const h = t + .8; tone(c, d, 196, h, .25, "triangle", .2); sweep(c, d, h, 300, 140, .3, .08, "sawtooth");
+      [0, .16, .3].forEach((s, k) => { hiss(c, d, h + s, .22, .3, 7000, 2000, "bandpass"); sweep(c, d, h + s, 2200 - k * 200, 900, .22, .03, "sine");
+        sweep(c, d, h + s + .22, 160, 60, .2, .5); hiss(c, d, h + s + .22, .05, .3, 3000, 800); });
+      return 2; },
+    // The Daulk: a growl that swells into a roar, then a ground-shaking smash with tumbling rubble
+    "hero-smash"(c, d, t) { d = loud(c, d, .6); swell(c, d, t, 45, 110, .8, .3, "sawtooth"); hiss(c, d, t, .8, .25, 600, 1400, "lowpass");
+      const h = t + .8; hiss(c, d, h, .08, .9, 9000, 2500, "highpass"); sweep(c, d, h, 62, 22, 2, 1); braam(c, d, h, 49, 1.8, .3); hiss(c, d, h, 1.4, .5, 2500, 90);
+      for (let k = 0; k < 12; k++) { const s = h + .15 + Math.random() * 1.1; sweep(c, d, s, 140 + Math.random() * 120, 60, .15, .15); hiss(c, d, s, .06, .12, 3000, 600); }
+      return 2.6; },
+    // Dowr: crackling static gathering, then a thunderclap and a long rolling rumble
+    "hero-thunder"(c, d, t) { d = loud(c, d, .62); for (let k = 0; k < 10; k++) hiss(c, d, t + Math.random() * .75, .03, .08 + Math.random() * .12, 9000, 3500, "highpass"); swell(c, d, t, 60, 90, .8, .12, "sawtooth");
+      const h = t + .8; hiss(c, d, h, .12, 1, 10000, 2000, "highpass"); hiss(c, d, h + .03, .3, .8, 5000, 400);
+      sweep(c, d, h, 80, 28, 2.4, .9); hiss(c, d, h + .2, 2.2, .45, 700, 60); braam(c, d, h, 55, 1.6, .2);
+      for (let k = 0; k < 5; k++) hiss(c, d, h + .2 + k * .25, .5, .2 - k * .03, 400, 80); return 2.8; },
+    // Iron Dawn: servos whirring and plates clanking into place, then a repulsor whine and a bright blast
+    "hero-armor"(c, d, t) { d = loud(c, d, .85); for (let k = 0; k < 6; k++) { const s = t + k * .12; sweep(c, d, s, 400 + k * 60, 900 + k * 80, .09, .04, "square"); tone(c, d, 2200 - k * 100, s + .08, .05, "triangle", .1); hiss(c, d, s + .08, .03, .2, 7000, 2500, "highpass"); }
+      swell(c, d, t + .3, 500, 3200, .5, .05, "sine");
+      const h = t + .8; tone(c, d, 1760, h, .04, "triangle", .2); hiss(c, d, h, .06, .7, 9000, 3000, "highpass"); sweep(c, d, h, 1400, 200, .45, .12, "sawtooth");
+      sweep(c, d, h, 90, 35, 1.3, .7); hiss(c, d, h, .9, .35, 4000, 200); sweep(c, d, h + .45, 900, 1200, .9, .04, "sine"); return 2.3; },
     lose(c, d, t) { sweep(c, d, t, 160, 25, 2.2, .8, "sawtooth"); hiss(c, d, t, 2, .5, 1500, 80);
       [220, 207.7, 196, 185].forEach((f, k) => sweep(c, d, t + k * .35, f, f * .9, .9, .06, "triangle")); return 2.6; },
   };

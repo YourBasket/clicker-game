@@ -73,7 +73,7 @@
       col.hidden = false;
       requestAnimationFrame(() => requestAnimationFrame(() => col.classList.add("in")));
       unread = 0; drawBadge(); drawFoot();
-      list.lastElementChild?.scrollIntoView({ block: "end" });
+      window.__dcScrollUntil = performance.now() + 600; list.lastElementChild?.scrollIntoView({ block: "end" });
       if (!wide.matches) setTimeout(() => input.focus({ preventScroll: true }), 300);
     } else {
       col.classList.remove("in"); showGifs(false);
