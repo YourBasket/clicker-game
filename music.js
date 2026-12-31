@@ -568,6 +568,18 @@ const Music = (() => {
     // ("ender-portal", about 2.5s) or pops out ("ender-portal-out", about 2s), and it breaks apart
     "ender-portal"(c, d, t) { portalSfx(c, d, t, true); return 2.6; },
     "ender-portal-out"(c, d, t) { portalSfx(c, d, t, false); return 2.1; },
+    // DR. EGG DAWN'S ENTRANCE (5.7s): her Egg Mobile's jet roaring in, her aura building with a deep swell, rumble and crackles,
+    // a huge boom as your game shatters, then a bright rising chord as her arena opens up
+    "egg-summon"(c, d, t) {
+      hiss(c, d, t, 1.4, .3, 400, 5000, "bandpass"); sweep(c, d, t, 70, 210, 1.4, .12, "sawtooth"); sweep(c, d, t + 1.35, 120, 45, .4, .5);
+      const sw = c.createBiquadFilter(), sg = c.createGain(); sw.type = "lowpass"; sw.frequency.setValueAtTime(150, t + 1.4); sw.frequency.exponentialRampToValueAtTime(2600, t + 3.55);
+      sg.gain.setValueAtTime(.0001, t + 1.4); sg.gain.exponentialRampToValueAtTime(.09, t + 3.4); sg.gain.exponentialRampToValueAtTime(.0001, t + 3.7); sw.connect(sg); sg.connect(d);
+      for (const f of [82.4, 123.5, 164.8, 196, 246.9]) for (const det of [-8, 8]) { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(f, t + 1.4); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + 3.55); o.detune.value = det; o.connect(sw); o.start(t + 1.4); o.stop(t + 3.75); }
+      hiss(c, d, t + 1.4, 2.2, .25, 120, 300); for (let k = 0; k < 14; k++) { const at = t + 1.8 + Math.random() * 1.75; hiss(c, d, at, .08, .18, 8000, 2000, "highpass"); sweep(c, d, at, 1600, 300, .1, .05, "sawtooth"); }
+      sweep(c, d, t + 3.6, 110, 26, 1.8, .9); hiss(c, d, t + 3.6, 1.4, .45, 6000, 150); for (let k = 0; k < 30; k++) tone(c, d, 1800 + Math.random() * 3500, t + 3.62 + Math.random() * 1.4, .25, "sine", .03);
+      [261.6, 329.6, 392, 523.3, 659.3].forEach((f, k) => tone(c, d, f, t + 4.3 + k * .07, 1.3, "triangle", .05));
+      return 6;
+    },
     "ender-link"(c, d, t) {
       if (t - linkT > 2.5) linkN = 0; linkN++; linkT = t; const up = Math.pow(2, (linkN - 1) * 2 / 12);
       hiss(c, d, t, .3, .45, 9000, 1200, "highpass"); sweep(c, d, t, 1900 * up, 260 * up, .28, .16, "sawtooth");

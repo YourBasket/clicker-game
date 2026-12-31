@@ -1724,7 +1724,7 @@ function startDawnClicker() {
     }
     // SUMMONING DAWNOS: one by one the stones rise out of the pedestal, then spiral together into a core of energy. The core
     // collapses, the screen suddenly cracks like glass, and then it bursts: the pieces fly at you and Dawnos comes out through the
-    // hole. (Click to skip.) Its own score (music.js: "dn-summon") is timed to all of this.
+    // hole. Its own score (music.js: "dn-summon") is timed to all of this.
     function summonFx(then) {
       const ring = ped.querySelector(".pedring");
       if (calmMotion.matches || !ring) return then();
@@ -1749,7 +1749,7 @@ function startDawnClicker() {
         return c;
       }
       const title = h("div", { class: "dnsumtitle", "aria-live": "polite" });
-      ov.append(cv, title, h("small", { class: "dnsumskip" }, plain("Click to skip")));
+      ov.append(cv, title);
       document.body.append(ov); document.body.classList.add("summoning");
       Music.hold(null, 1.2); Music.sfx("dn-summon");   // (the game's music fades out under the summoning's own score)
       let W = 0, H = 0, raf = 0, done = false, t0 = performance.now(), lastT = t0, shake = 0, flash = 0, T = 0;
@@ -1765,7 +1765,6 @@ function startDawnClicker() {
       const finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); removeEventListener("resize", fit); sockEls.forEach(e => { e.style.removeProperty("--gemhide"); e.classList.remove("lifted"); });
         ov.animate([{ opacity: 1, transform: "scale(1)", filter: "brightness(1)" }, { opacity: 1, transform: "scale(1.15)", filter: "brightness(2.5)", offset: .35 }, { opacity: 0, transform: "scale(1.4)", filter: "brightness(4) blur(6px)" }], { duration: 750, easing: "ease-in", fill: "forwards" }).onfinish = () => { ov.remove(); document.body.classList.remove("summoning"); };
         then(); };
-      ov.onclick = finish;
       const bolt = (x1, y1, x2, y2, col) => { const pts = [[x1, y1]]; for (let k = 1; k < 9; k++) { const f = k / 9; pts.push([x1 + (x2 - x1) * f + (Math.random() - .5) * 60, y1 + (y2 - y1) * f + (Math.random() - .5) * 60]); } pts.push([x2, y2]); bolts.push({ pts, col, life: .18 }); };
       // the crack: jagged lines from the middle out past the edges, with rings joining them (that's what breaks into pieces)
       // the crack, like real broken glass: a crushed spot where it breaks, long radial cracks that wander and fork as they run
@@ -2329,11 +2328,11 @@ function startDawnClicker() {
   let eggOn = false;
   function startEgg() {
     if (eggOn || !C.canFightEgg()) return;
-    eggOn = true; C.fighting = true; foe = EGG.name; draw();
+    eggOn = true; C.fighting = true; foe = EGG.name; Music.hold(null, 1.5); draw();   // (your music fades out for her entrance; her theme comes in as her arena opens)
     const st = C.dragonStats(), e = C.s.v2.egg;
     const hogs = HOGS.filter(a => C.resOf(a) > 0).map(a => ({ name: a.form, image: formOf(a).image, n: C.resOf(a) }));
-    Egg.fight({ egg: EGG, dawn: C.displayDawn(), stats: st, hogs, wish: e.wish, sound: Music.sfx, fmt, eatApple: () => { const ok = C.eatApple(); if (ok) save(); return ok; } }).then(won => {
-      eggOn = false; C.fighting = false; foe = "";
+    Egg.fight({ egg: EGG, dawn: C.displayDawn(), stats: st, hogs, wish: e.wish, sound: Music.sfx, fmt, themeIn: () => Music.release(2.4), eatApple: () => { const ok = C.eatApple(); if (ok) save(); return ok; } }).then(won => {
+      eggOn = false; C.fighting = false; foe = ""; Music.release(1.5);
       const r = C.eggOver(won); save(); draw();
       if (r === "won") { Music.sfx("win"); popup(plain(EGG.winTitle), EGG.winText, [["Awesome!", null, true]], EGG.image); }
       else if (r === "again") popup("A second chance!", plain(`Your wish holds the Dawnverse together. Fight ${EGG.name} again!`), [["Fight Again", () => startEgg(), true]], EGG.image);

@@ -519,7 +519,7 @@ const Dragon = (() => {
         root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" }).onfinish = () => { root.remove(); finish(won); };
       }
       /* ---------- 0. the summoning: The End pieces itself together over your screen, block by block, then she flies
-         across it a few times before swooping into place, ready for the fight (click to skip) ---------- */
+         across it a few times before swooping into place, ready for the fight (it always plays in full) ---------- */
       function summon() {
         // first your Dawn falls through a portal (PRE seconds before the realm builds), then after The End is built she comes out of
         // another one (ARRIVE seconds), and only then does the Ender Dragdawn fly in
@@ -586,7 +586,6 @@ const Dragon = (() => {
         const at = (p, k) => { const u = 1 - k; return [(u * u * p.a[0] + 2 * u * k * p.c[0] + k * k * p.b[0]) * W, (u * u * p.a[1] + 2 * u * k * p.c[1] + k * k * p.b[1]) * H]; };   // (a curve across the screen)
         const ease = k => 1 - Math.pow(1 - k, 3);
         const skip = () => { if (T < END - .3) { skipped = true; T = END - .3; me.hide = false; me.pop = null; me.y = GY; clkShow(); crystals.forEach(c => { c.chs = c.hit = 1; c.link = 1; }); if (!D.surged) { D.surged = 1; themeIn(); } } };
-        root.addEventListener("pointerdown", skip);
         function place(x, y, sc, tilt) { const ox = D.x, oy = D.y; D.x = x; D.y = y; D.sc = sc; D.tilt = tilt;
           if (ox > -999 && Math.hypot(x - ox, y - oy) > 4 && T > S0) for (let k = 0; k < 3; k++) trail.push({ x: x + rnd(-40, 40) * sc, y: y + rnd(-30, 30) * sc, life: .5, s: rnd(4, 10) * sc }); }
         function frame(now) {
@@ -703,7 +702,7 @@ const Dragon = (() => {
             // 3. she's in place: the fight is ready to begin
             if (skipped || !D.landed) { if (!D.surged) { D.surged = 1; themeIn(); } crystals.forEach(c => { c.link = 1; }); D.x = home[0]; D.y = home[1]; D.landed = true; root.classList.remove("drsummon"); }
             behindMe = null; me.hide = false; me.pop = null; clkShow();
-            D.sc = 1; D.tilt = 0; D.mode = "circle"; D.glow = 1; D.a = -Math.PI / 2; if (D.beam == null || skipped) D.beam = 9; root.removeEventListener("pointerdown", skip);   // (her circling starts right where she is, so she glides off smoothly)
+            D.sc = 1; D.tilt = 0; D.mode = "circle"; D.glow = 1; D.a = -Math.PI / 2; if (D.beam == null || skipped) D.beam = 9;   // (her circling starts right where she is, so she glides off smoothly)
             intro.style.visibility = hud.style.visibility = "";
             intro.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 500, easing: "ease-out" });
             setTimeout(() => go.focus(), 60);

@@ -208,6 +208,7 @@ const Soldier = (() => {
         };
         player.style.transform = `translate(${me.x}px, ${me.y}px)`;
         root.peek = () => ({ x: boss.x, y: boss.y, hp: st.hp, you: st.you, phase: st.phase, fists: fists.map(f => [f.x, f.y]), junk: junk.map(j => [j.x, j.y]) });   // for testing
+        root.hurt = n => damage(n, boss.x, boss.y);   // (for testing)
 
         /* the clock */
         let last = performance.now();

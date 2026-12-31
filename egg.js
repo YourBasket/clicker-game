@@ -25,11 +25,12 @@ const Egg = (() => {
     "Shadawn":     { name: "Chaos Control", cd: 30, text: "Stops time for 4 seconds" },
   };
 
-  function fight({ egg: EG, dawn, stats, hogs = [], wish = "", sound = () => {}, eatApple = () => false, fmt = n => Math.round(n) }) {
+  function fight({ egg: EG, dawn, stats, hogs = [], wish = "", sound = () => {}, eatApple = () => false, fmt = n => Math.round(n), themeIn = () => {} }) {
     return new Promise(finish => {
       const F = EG.fight, slow = wish === "slow" ? 1.45 : 1;
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
       const root = el("div", "drfight eggfight"); root.setAttribute("role", "dialog"); root.setAttribute("aria-label", `Fight ${EG.name}`);
-      const cv = el("canvas", "drcanvas"), g = cv.getContext("2d");
+      const cv = el("canvas", "drcanvas"); let g = cv.getContext("2d");
       root.append(cv); document.body.append(root);
       const eggPic = img(EG.image), mePic = img(dawn.image), swordPic = img(Pix.item("sword", stats.sword?.tier || "wood"));
       const hogPics = Object.fromEntries(hogs.map(x => [x.name, img(x.image)]));
@@ -364,7 +365,7 @@ const Egg = (() => {
           }
         }
         // her
-        if (!(B.mode === "dead" && B.dead > 3)) {
+        if (!B.hidden && !(B.mode === "dead" && B.dead > 3)) {
           const r = R(), bob = Math.sin(B.wob * 2) * 6, x = B.x, y = B.y + bob;
           // the Egg Mobile under her
           g.fillStyle = "#c8ccd8"; g.beginPath(); g.ellipse(x, y + r * .7, r * 1.25, r * .42, 0, 0, Math.PI * 2); g.fill();
@@ -438,7 +439,118 @@ const Egg = (() => {
         removeEventListener("pointermove", onMove); removeEventListener("keydown", onKey); removeEventListener("keyup", onKey); removeEventListener("resize", size);
         root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" }).onfinish = () => { root.remove(); finish(won); };
       }
+      /* ---------- 0. her entrance: she flies onto your screen, a giant aura builds around her until your game shatters, and her
+         arena opens up around her (it always plays in full) ---------- */
+      function entrance() {
+        const ARRIVE = 1.4, AURA = 3.6, OPEN = 4.25, DONE = 5.7;
+        root.classList.add("drsummon"); intro.style.visibility = "hidden"; hud.style.visibility = "hidden"; B.hidden = true;
+        const home = [B.x, B.y], ease = k => 1 - Math.pow(1 - k, 3);
+        let shot = null, T = -1, prev = 0, skipped = false, boomed = false, opened = false, fl = 0;
+        const shards = [], sparks = [], cracks = [];
+        // the arena, drawn once to reveal (without her: she's drawn on top)
+        const ac = el("canvas"); ac.width = cv.width; ac.height = cv.height;
+        const arena = () => { const keep = g; g = ac.getContext("2d"); draw(); g = keep; };
+        function her(x, y, r, aura, tt) {
+          // the giant aura: layers of rings, a glow and swirling energy
+          if (aura > 0) {
+            g.save(); g.globalCompositeOperation = "lighter";
+            const gl = g.createRadialGradient(x, y, r * .8, x, y, r + aura); gl.addColorStop(0, "rgba(208,123,255,.55)"); gl.addColorStop(.5, "rgba(255,80,200,.25)"); gl.addColorStop(1, "rgba(208,123,255,0)");
+            g.fillStyle = gl; g.fillRect(x - r - aura, y - r - aura, (r + aura) * 2, (r + aura) * 2);
+            for (let k = 0; k < 6; k++) { const rr = r + 14 + (aura * (k + 1) / 6) + Math.sin(tt * 5 + k) * 6; g.strokeStyle = `rgba(${k % 2 ? "255,80,200" : "208,123,255"},${.55 - k * .07})`; g.lineWidth = 6 - k * .7;
+              g.beginPath(); g.arc(x, y, rr, tt * (k % 2 ? 1.5 : -1.2), tt * (k % 2 ? 1.5 : -1.2) + Math.PI * 1.7); g.stroke(); }
+            g.restore();
+          }
+          g.fillStyle = "#c8ccd8"; g.beginPath(); g.ellipse(x, y + r * .7, r * 1.25, r * .42, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#8a90a0"; g.beginPath(); g.ellipse(x, y + r * .82, r * 1.1, r * .26, 0, 0, Math.PI); g.fill();
+          g.fillStyle = "#ffcf3a"; for (const k of [-1, 1]) { g.beginPath(); g.arc(x + k * r * .85, y + r * .72, 6, 0, Math.PI * 2); g.fill(); }
+          const flame = 10 + Math.sin(tt * 40) * 4; g.fillStyle = "rgba(122,216,255,.8)"; g.beginPath(); g.moveTo(x - 14, y + r * 1.05); g.lineTo(x, y + r * 1.05 + flame * 2.4); g.lineTo(x + 14, y + r * 1.05); g.fill();
+          circlePic(eggPic, x, y, r, "#2a1838");
+        }
+        function breakUp(cx, cy) {   // the screen picture, cut into shards that fly away from her
+          const cols = 12, rows = 8, cw = W / cols, ch = H / rows, pts = [];
+          for (let i = 0; i <= cols; i++) { pts[i] = []; for (let j = 0; j <= rows; j++) pts[i][j] = [i * cw + (i % cols ? rnd(-.35, .35) * cw : 0), j * ch + (j % rows ? rnd(-.35, .35) * ch : 0)]; }
+          for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+            const a = pts[i][j], b = pts[i + 1][j], c = pts[i + 1][j + 1], d = pts[i][j + 1];
+            for (const tri of (Math.random() < .5 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]])) {
+              const mx2 = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, my2 = (tri[0][1] + tri[1][1] + tri[2][1]) / 3, ang = Math.atan2(my2 - cy, mx2 - cx), dist = Math.hypot(mx2 - cx, my2 - cy), sp = 500 + 900 * (1 - Math.min(1, dist / Math.hypot(W, H))) + rnd(0, 300);
+              shards.push({ poly: tri.map(([x, y]) => [x - mx2, y - my2]), x: mx2, y: my2, x0: mx2, y0: my2, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 150, rot: 0, spin: rnd(-6, 6), sc: 1 });
+            }
+          }
+        }
+        const skip = () => { if (T >= 0 && T < DONE - .2) { skipped = true; T = DONE - .2; if (!opened) { opened = true; arena(); themeIn(); } } };
+        function frame(now) {
+          if (state !== "intro") return;
+          const dt = Math.min(.05, (now - prev) / 1000); prev = now; T += dt; const tt = now / 1000;
+          g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+          // where she is and how big her aura is
+          let x, y, r = R() * 1.45, aura = 0;
+          if (T < ARRIVE) { const k = ease(Math.max(0, T) / ARRIVE), u = 1 - k, ax = W + 220, ay = -160, cxp = W * .7, cyp = H * .75, bx = W / 2, by = H * .42;
+            x = u * u * ax + 2 * u * k * cxp + k * k * bx; y = u * u * ay + 2 * u * k * cyp + k * k * by; r *= .6 + .4 * k;
+            if (T > 0) for (let q = 0; q < 3; q++) sparks.push({ x: x + rnd(-10, 10), y: y + r * 1.1, vx: rnd(-60, 60), vy: rnd(60, 160), life: .5, c: Math.random() < .5 ? "#7ad8ff" : "#ffcf3a", s: rnd(3, 6) }); }
+          else if (T < OPEN) { x = W / 2; y = H * .42 + Math.sin(tt * 3) * 6; aura = T < AURA ? Math.pow((T - ARRIVE) / (AURA - ARRIVE), 1.6) * Math.hypot(W, H) * .55 : Math.hypot(W, H) * .55 * (1 - ease(Math.min(1, (T - AURA) / .6)) * .85); }
+          else { const k = ease(Math.min(1, (T - OPEN) / 1.1)); x = W / 2 + (home[0] - W / 2) * k; y = H * .42 + (home[1] - H * .42) * k + Math.sin(tt * 3) * 6 * (1 - k); r = R() * (1.45 - .45 * k); aura = Math.hypot(W, H) * .55 * .15 * (1 - k); }
+          const quake = T > ARRIVE && T < AURA ? Math.pow((T - ARRIVE) / (AURA - ARRIVE), 2) * 14 : T >= AURA && T < AURA + .4 ? 18 : 0;
+          const qx = rnd(-1, 1) * quake, qy = rnd(-1, 1) * quake;
+          // the back: your game (then the void, then her arena opening up from where she is)
+          if (T >= AURA) { g.fillStyle = "#05030a"; g.fillRect(0, 0, W, H); }
+          if (T >= OPEN) {
+            if (!opened) { opened = true; arena(); sound("rise"); themeIn(); }
+            const k = ease(Math.min(1, (T - OPEN) / 1)), rad = k * Math.hypot(W, H);
+            g.save(); g.beginPath(); g.arc(W / 2, H * .42, rad, 0, Math.PI * 2); g.clip(); g.drawImage(ac, 0, 0, W, H); g.restore();
+            g.strokeStyle = `rgba(122,216,255,${.8 * (1 - k)})`; g.lineWidth = 4; g.beginPath(); g.arc(W / 2, H * .42, rad, 0, Math.PI * 2); g.stroke();
+          }
+          if (T < AURA) {
+            if (shot) g.drawImage(shot, qx, qy, W, H);
+            const dim = T < 0 ? 0 : Math.min(.45, Math.max(0, T - ARRIVE) * .2); g.fillStyle = `rgba(20,6,30,${dim})`; g.fillRect(0, 0, W, H);
+            // cracks spreading from her as the aura gets too strong
+            if (T > AURA - .9) { const k = (T - (AURA - .9)) / .9;
+              if (cracks.length === 0) for (let q = 0; q < 16; q++) { const a = q / 16 * Math.PI * 2 + rnd(-.15, .15), pts2 = [[0, 0]]; let px = 0, py = 0; for (let s2 = 0; s2 < 9; s2++) { px += Math.cos(a + rnd(-.4, .4)) * Math.hypot(W, H) / 16; py += Math.sin(a + rnd(-.4, .4)) * Math.hypot(W, H) / 16; pts2.push([px, py]); } cracks.push(pts2); }
+              g.save(); g.translate(W / 2 + qx, H * .42 + qy); g.lineCap = "round";
+              for (const c2 of cracks) { const n = Math.ceil(c2.length * k); for (const [w, col] of [[4, "rgba(0,0,0,.6)"], [1.6, "rgba(255,230,255,.95)"]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); c2.slice(0, n).forEach(([px, py], q) => q ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke(); } }
+              g.restore(); }
+          } else {
+            if (!boomed) { boomed = true; fl = 1; if (shot) breakUp(W / 2, H * .42); sound("shatter"); sound("a-boom"); root.classList.remove("drsummon"); }
+            for (const sh of shards) { sh.vy += 900 * dt; sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.rot += sh.spin * dt; sh.sc = Math.min(1.8, sh.sc + dt * .9);
+              if (sh.x < -300 || sh.x > W + 300 || sh.y > H + 300) continue;
+              g.save(); g.translate(sh.x, sh.y); g.rotate(sh.rot); g.scale(sh.sc, sh.sc); g.beginPath(); sh.poly.forEach(([px, py], q) => q ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath();
+              g.save(); g.clip(); g.drawImage(shot, -sh.x0, -sh.y0, W, H); g.restore(); g.strokeStyle = "rgba(255,220,255,.8)"; g.lineWidth = 1.5 / sh.sc; g.stroke(); g.restore(); }
+          }
+          // energy being pulled into her while the aura builds, and sparks
+          if (T > ARRIVE && T < AURA && Math.random() < .9) { const a = rnd(0, Math.PI * 2), d = Math.hypot(W, H) * .5; sparks.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, tx: x, ty: y, life: .7, c: Math.random() < .5 ? "#d07bff" : "#ff50c8", s: rnd(3, 7), pull: true }); }
+          for (let q = sparks.length - 1; q >= 0; q--) { const sp = sparks[q]; sp.life -= dt; if (sp.life <= 0) { sparks.splice(q, 1); continue; }
+            if (sp.pull) { sp.x += (sp.tx - sp.x) * Math.min(1, dt * 4); sp.y += (sp.ty - sp.y) * Math.min(1, dt * 4); } else { sp.x += sp.vx * dt; sp.y += sp.vy * dt; }
+            g.globalAlpha = Math.min(1, sp.life * 2); g.fillStyle = sp.c; g.fillRect(sp.x - sp.s / 2, sp.y - sp.s / 2, sp.s, sp.s); }
+          g.globalAlpha = 1;
+          // lightning crackling in her aura
+          if (aura > 80 && T < AURA + .3 && Math.random() < .35) { g.save(); g.globalCompositeOperation = "lighter"; g.strokeStyle = "rgba(255,200,255,.9)"; g.lineWidth = 2; g.beginPath(); let a = rnd(0, Math.PI * 2), px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; g.moveTo(px, py);
+            for (let q = 0; q < 7; q++) { px += Math.cos(a + rnd(-.8, .8)) * aura / 7; py += Math.sin(a + rnd(-.8, .8)) * aura / 7; g.lineTo(px, py); } g.stroke(); g.restore(); }
+          if (T >= 0) her(x + (T < AURA ? qx * .3 : 0), y + (T < AURA ? qy * .3 : 0), r, aura, tt);
+          if (fl > 0) { g.fillStyle = `rgba(255,230,255,${fl * .7})`; g.fillRect(0, 0, W, H); fl = Math.max(0, fl - dt * 2.4); }
+          if (T >= DONE) {   // she's in place: the fight is ready
+            root.classList.remove("drsummon"); B.hidden = false;
+            intro.style.visibility = hud.style.visibility = ""; draw(); drawHud();
+            intro.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 500, easing: "ease-out" });
+            setTimeout(() => go.focus(), 60);
+            return;
+          }
+          raf = requestAnimationFrame(frame);
+        }
+        // a picture of your screen first (it's what shatters), then she comes
+        const start = () => { if (T >= 0) return; T = 0; prev = performance.now(); sound("egg-summon"); raf = requestAnimationFrame(frame); };
+        const fixShot = c => {   // (the snapshot can miss photos: paint the real ones back in)
+          try { const g2 = c.getContext("2d"), k = c.width / innerWidth;
+            for (const im of document.querySelectorAll("img")) { const r2 = im.getBoundingClientRect(); if (r2.width < 40 || r2.bottom < 0 || r2.top > innerHeight || !im.complete || !im.naturalWidth || root.contains(im)) continue;
+              const s2 = Math.max(r2.width / im.naturalWidth, r2.height / im.naturalHeight), sw = r2.width / s2, sh2 = r2.height / s2;
+              g2.save(); g2.scale(k, k); g2.beginPath(); g2.rect(r2.left, r2.top, r2.width, r2.height); g2.clip(); g2.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh2) / 2, sw, sh2, r2.left, r2.top, r2.width, r2.height); g2.restore(); }
+          } catch { /* leave it */ }
+          return c;
+        };
+        // she starts flying in right away over your real screen; the picture is taken meanwhile (she isn't in it) and used from then on
+        if (typeof Dust !== "undefined") Dust.capture().then(c => { shot = fixShot(c); }, () => {});
+        start();
+      }
       size(); draw(); drawHud();
+      if (!calm) { g.clearRect(0, 0, W, H); entrance(); } else themeIn();   // (a clear canvas while your screen is pictured)
       Egg.now = { B, me, hurtBoss, end, special, step, choose, get missiles() { return missiles; }, get drones() { return drones; } };   // (for testing)
     });
   }
