@@ -200,7 +200,7 @@ const DawnPoker = (() => {
       const m = await loadAR();
       if (watchFor !== id) return;
       const w = await m.start({ view: watchEl, tableId: id, game: tableGame(id), call, fmt: n => host.fmt(n), say: t => host.say(t), sfx: (n, x) => { if (["bonk", "puff", "sip", "pssh"].includes(n)) host.sfx(n, x); }, dust: () => host.dust(), take: () => false, give: () => {},
-        myDawn: () => host.dawnPic?.(), myHand: () => host.handLook?.() || {}, tableLooks: TL, tableLook: myLook, orbit: mode === "orbit", act: () => propAct, voice: getVoice(), onEnd: () => { if (watcher === w) watcher = null; } });
+        myDawn: () => host.dawnPic?.(), myHand: () => host.handLook?.() || {}, tableLooks: TL, tableLook: myLook, orbit: mode === "orbit", act: () => propAct, voice: getVoice(), onEnd: () => setTimeout(() => { if (watcher === w) watcher = null; }) });   // (later: it can end before w is set)
       if (watchFor !== id) { w.end(); return; }
       watcher = w; window.__dawnWatch = w;
     } catch (e) { console.warn("3D view unavailable", e); watchFor = null; watchBroken = true; if (view) draw(); }

@@ -3271,3 +3271,42 @@ body.battling { overflow: hidden; }
 .pv-mtile.cas .pv-micon::after { content: "D"; position: absolute; inset: 0; display: grid; place-items: center; font: 900 14px system-ui; color: #5a2a00; }
 .pv-mtile.btl .pv-micon { background: linear-gradient(135deg, #ff4a6a, #7b3fe4); box-shadow: 0 0 12px #ff4a6a55; }
 .pv-mtile.btl .pv-micon::after { content: "⚔"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; color: #fff; }
+/* SUMMONING DAWNOS (Verse 2): the cinematic over everything */
+.dnsum { position: fixed; inset: 0; z-index: 400; cursor: pointer; }
+.dnsum canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dnsumskip { position: absolute; right: 18px; bottom: 14px; color: #ffffff55; font-size: 12px; }
+.dnsumtitle { position: absolute; left: 0; right: 0; bottom: 9%; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; opacity: 0; }
+.dnsumtitle.on { opacity: 1; }
+.dnsumtitle b { display: flex; gap: .06em; font: 900 clamp(44px, 9vw, 110px)/1 var(--head); letter-spacing: .08em; color: #fff; text-shadow: 0 0 30px #e879f9, 0 0 80px #7c3aed; }
+.dnsumtitle b span { display: inline-block; animation: dnslam .55s cubic-bezier(.2, 1.6, .4, 1) both; animation-delay: calc(var(--k) * 70ms); }
+@keyframes dnslam { 0% { opacity: 0; transform: translateY(-60px) scale(2.2) rotate(-12deg); filter: blur(6px); } 60% { opacity: 1; filter: blur(0); } 100% { transform: none; } }
+.dnsumtitle small { color: #f5d0fe; font-size: clamp(13px, 2vw, 17px); letter-spacing: .14em; text-transform: uppercase; animation: dnfade .8s .6s ease both; }
+@keyframes dnfade { from { opacity: 0; transform: translateY(8px); } }
+body.summoning #chatCol, body.summoning .toasts { visibility: hidden; }
+/* her intro screen: a portal behind her, stone embers orbiting, her name glitching in */
+.dnportal { position: relative; display: grid; place-items: center; width: 300px; height: 300px; flex: none; }
+.dnportal::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, #7c3aed00, #c084fc, #f0abfc, #7c3aed00 40%, #c084fc 70%, #7c3aed00); filter: blur(10px); animation: dnspin 3.5s linear infinite; opacity: .8; }
+.dnportal::after { content: ""; position: absolute; inset: 22px; border-radius: 50%; background: radial-gradient(circle, #0b0218 55%, transparent 72%); }
+.dnportal .drpic { position: relative; z-index: 1; animation: dnrise .9s cubic-bezier(.2, 1.2, .4, 1) both, drfloat 3s 1s ease-in-out infinite; }
+.dnportal > i { position: absolute; z-index: 2; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 14px var(--c), 0 0 30px var(--c);
+  animation: dnorbit 4s linear infinite; animation-delay: calc(var(--k) * -0.8s); }
+@keyframes dnspin { to { transform: rotate(360deg); } }
+@keyframes dnorbit { from { transform: rotate(0deg) translateX(140px) rotate(0deg); } to { transform: rotate(360deg) translateX(140px) rotate(-360deg); } }
+@keyframes dnrise { from { opacity: 0; transform: scale(.3) translateY(40px); filter: brightness(3) blur(4px); } }
+.dnglitch { position: relative; display: flex; justify-content: center; }
+.dnglitch span { display: inline-block; animation: dnglitchin .6s steps(1) both, dnfade .4s ease both; animation-delay: calc(.3s + var(--k) * 60ms); }
+@keyframes dnglitchin { 0% { transform: translate(6px, -3px); text-shadow: -4px 0 #f0f, 4px 0 #0ff; } 25% { transform: translate(-5px, 2px); text-shadow: 4px 0 #f0f, -4px 0 #0ff; } 50% { transform: translate(3px, 0); text-shadow: -2px 0 #f0f, 2px 0 #0ff; } 75%, 100% { transform: none; text-shadow: none; } }
+@media (max-width: 760px) { .dnportal { width: 150px; height: 150px; } .dnportal::after { inset: 12px; } @keyframes dnorbit { from { transform: rotate(0deg) translateX(70px) rotate(0deg); } to { transform: rotate(360deg) translateX(70px) rotate(-360deg); } } }
+@media (prefers-reduced-motion: reduce) { .dnportal::before, .dnportal > i, .dnportal .drpic, .dnglitch span { animation: none; } }
+.drtitle.dnglitch { background: none; -webkit-text-fill-color: initial; color: #fff; }
+.dnglitch span { background: linear-gradient(#fff, #e0a8ff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; filter: drop-shadow(0 0 18px #c45cff88); }
+/* the stones lift out of the pedestal during the summoning: their sockets go empty */
+.pedsock.lifted .gem, .pedsock.lifted svg { opacity: 0; transition: opacity .25s; }
+.pedsock.lifted { box-shadow: inset 0 0 18px var(--gc); }
+
+/* The Ender Dragdawn's summoning: while The End pieces itself together, your screen shows through the gaps */
+.drfight.drsummon { background: transparent; cursor: pointer; }
+
+/* the Ender Dragdawn fight: a big banner ("She's Furious!") and the phone Dash button */
+.drbanner { position: absolute; left: 50%; top: 38%; transform: translate(-50%,-50%); opacity: 0; pointer-events: none; font: 900 clamp(34px, 6vw, 72px) var(--head, Inter), sans-serif; color: #ffd8f4; text-transform: uppercase; text-shadow: 0 0 24px #ff3aa8, 0 4px 0 #5a0a3a; white-space: nowrap; }
+.drjump.drdash { bottom: 160px; }

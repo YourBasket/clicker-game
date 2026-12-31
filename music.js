@@ -36,7 +36,8 @@ const Music = (() => {
   function song(name) {
     const s = GAME.songs?.[name];
     if (!s) return null;
-    return songs[name] ??= { ...s, leadAt: part(s.notes), bassAt: part(s.bassNotes), hits: (s.drums || ["."]).join("").replace(/\s/g, "") || ".", step: 60 / s.tempo / 2 };
+    return songs[name] ??= { ...s, leadAt: part(s.notes), bassAt: part(s.bassNotes), hits: (s.drums || ["."]).join("").replace(/\s/g, "") || ".", step: 60 / s.tempo / 2,
+      arpAt: s.arp ? part(s.arp) : null, padAt: s.pad ? s.pad.map(ch => ch.trim().split(/\s+/).map(freq).filter(Boolean)) : null };   // (optional layers: an arpeggio line and a chord pad, one chord per bar)
   }
 
   const noises = new WeakMap();
@@ -69,16 +70,42 @@ const Music = (() => {
       o.connect(g); o.start(t); o.stop(t + .16);
       return;
     }
+    if (kind === "t") {   // a tom: a deep, round thump
+      const o = c.createOscillator();
+      o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(60, t + .25);
+      g.gain.setValueAtTime(.45, t); g.gain.exponentialRampToValueAtTime(.001, t + .3);
+      o.connect(g); o.start(t); o.stop(t + .32);
+      return;
+    }
+    if (kind === "c") {   // a crash cymbal: a long, bright wash
+      const n = c.createBufferSource(), f = c.createBiquadFilter();
+      n.buffer = noise(c); n.loop = true; f.type = "highpass"; f.frequency.value = 5000;
+      g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + 1.4);
+      n.connect(f); f.connect(g); n.start(t); n.stop(t + 1.45);
+      hit(c, dest, "k", t);
+      return;
+    }
     const n = c.createBufferSource(), f = c.createBiquadFilter(), len = kind === "s" ? .12 : .04;
     n.buffer = noise(c); f.type = "highpass"; f.frequency.value = kind === "s" ? 1500 : 7000;
     g.gain.setValueAtTime(kind === "s" ? .25 : .1, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
     n.connect(f); f.connect(g); n.start(t); n.stop(t + len + .01);
   }
+  // a chord pad: soft, detuned sawtooths that swell in and fade out across the bar (it makes a song sound much bigger)
+  function pad(c, dest, notes, t, len) {
+    if (!notes?.length) return;
+    const g = c.createGain(), lp = c.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.setValueAtTime(700, t); lp.frequency.linearRampToValueAtTime(1500, t + len * .5); lp.frequency.linearRampToValueAtTime(800, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(.05, t + Math.min(.25, len * .2)); g.gain.setValueAtTime(.05, t + len * .75); g.gain.linearRampToValueAtTime(0.0001, t + len);
+    lp.connect(g); g.connect(dest);
+    for (const f of notes) for (const det of [-9, 9]) { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + len + .05); }
+  }
   function play(c, dest, s, i, t) {             // one step of a song
     for (const e of s.leadAt[i % s.leadAt.length]) tone(c, dest, e.f, t, e.len * s.step, s.lead, LEVEL[s.lead] ?? .2);
     for (const e of s.bassAt[i % s.bassAt.length]) tone(c, dest, e.f, t, e.len * s.step, s.bass, (LEVEL[s.bass] ?? .2) * .8);
+    if (s.arpAt) for (const e of s.arpAt[i % s.arpAt.length]) tone(c, dest, e.f, t, e.len * s.step, s.arpWave || "triangle", (LEVEL[s.arpWave || "triangle"] ?? .2) * .45);
+    if (s.padAt && i % 8 === 0) pad(c, dest, s.padAt[(i / 8) % s.padAt.length], t, s.step * 8);
     const k = s.hits[i % s.hits.length];
-    if ("ksh".includes(k)) hit(c, dest, k, t);
+    if ("kshtc".includes(k)) hit(c, dest, k, t);
   }
 
   /* ---------- power-up sounds for Dawnku's auras ----------
@@ -220,6 +247,22 @@ const Music = (() => {
 
   const loud = (c, d, v) => { const g = c.createGain(); g.gain.value = v; g.connect(d); return g; };   // (evens out how loud sounds are)
   let flip = false, march = 0;   // the arcade's chomp and march sounds take turns
+  let linkN = 0, linkT = -9;
+  function portalSfx(c, d, t, goIn) {
+    const build = goIn ? .6 : .5, lit = build, end = goIn ? 2.4 : 1.95;
+    for (let q = 0; q < 14; q++) { const at = t + q * build / 14; sweep(c, d, at, 170, 90, .09, .22); hiss(c, d, at, .05, .12, 1400, 300); }   // (obsidian clunking into place)
+    hiss(c, d, t + lit, .5, .35, 300, 4000, "bandpass"); sweep(c, d, t + lit, 200, 900, .4, .08, "triangle");   // (whoosh: it lights)
+    // the hum: warbling noise through a wobbling filter, and a low tone that bends
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), gn = c.createGain(), lfo = c.createOscillator(), la = c.createGain();
+    n.buffer = noise(c); n.loop = true; f.type = "bandpass"; f.Q.value = 6; f.frequency.value = 600; lfo.frequency.value = 3.2; la.gain.value = 260; lfo.connect(la); la.connect(f.frequency);
+    gn.gain.setValueAtTime(.0001, t + lit); gn.gain.exponentialRampToValueAtTime(.22, t + lit + .25); gn.gain.setValueAtTime(.22, t + end - .45); gn.gain.exponentialRampToValueAtTime(.0001, t + end);
+    n.connect(f); f.connect(gn); gn.connect(d); n.start(t + lit); n.stop(t + end + .05); lfo.start(t + lit); lfo.stop(t + end + .05);
+    const o = c.createOscillator(), og = c.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(110, t + lit); o.frequency.linearRampToValueAtTime(92, t + end);
+    og.gain.setValueAtTime(.0001, t + lit); og.gain.exponentialRampToValueAtTime(.12, t + lit + .3); og.gain.exponentialRampToValueAtTime(.0001, t + end); o.connect(og); og.connect(d); o.start(t + lit); o.stop(t + end + .05);
+    if (goIn) { sweep(c, d, t + 1.15, 700, 90, .8, .25, "sawtooth"); hiss(c, d, t + 1.15, .8, .3, 5000, 200); sweep(c, d, t + 1.9, 300, 40, .5, .4); }   // (she's pulled in, down and away)
+    else { sweep(c, d, t + .8, 90, 600, .4, .22, "sawtooth"); hiss(c, d, t + .8, .4, .3, 200, 5000); sweep(c, d, t + 1.25, 160, 60, .25, .35); }   // (she pops out, and lands)
+    hiss(c, d, t + end - .5, .5, .2, 3000, 300); for (let q = 0; q < 6; q++) sweep(c, d, t + end - .5 + q * .05, 260, 120, .08, .1);   // (the portal breaks apart)
+  }   // (the Ender Dragdawn's crystals: each link in a row rings a step higher)
   const SFX = {
     // ---- the arcade: short chiptune blips ----
     "a-chomp"(c, d, t) { tone(c, d, flip = !flip ? 520 : 390, t, .06, "square", .05); return .15; },
@@ -412,6 +455,142 @@ const Music = (() => {
       swell(c, d, t + .3, 500, 3200, .5, .05, "sine");
       const h = t + .8; tone(c, d, 1760, h, .04, "triangle", .2); hiss(c, d, h, .06, .7, 9000, 3000, "highpass"); sweep(c, d, h, 1400, 200, .45, .12, "sawtooth");
       sweep(c, d, h, 90, 35, 1.3, .7); hiss(c, d, h, .9, .35, 4000, 200); sweep(c, d, h + .45, 900, 1200, .9, .04, "sine"); return 2.3; },
+    // SUMMONING DAWNOS (Verse 2): a 7.4 second score that follows the cinematic. A deep drone and a heartbeat that speeds up as the
+    // stones light and tear free, a rising choir and riser as they spiral in, a breath of silence, then the impact as the rift tears
+    // open, and a huge brass chord as she rises.
+    "dn-summon"(c, d, t) {
+      const g = (peak, a, h2, r, at = t) => { const n = c.createGain(); n.gain.setValueAtTime(.0001, at); n.gain.exponentialRampToValueAtTime(peak, at + a); n.gain.setValueAtTime(peak, at + a + h2); n.gain.exponentialRampToValueAtTime(.0001, at + a + h2 + r); n.connect(d); return n; };
+      const osc = (type, f, dest2, at, end, det = 0) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(dest2); o.start(at); o.stop(end); return o; };
+      // the drone (D), swelling until the crack
+      const dr = g(.32, 3.6, 1.95, .2); for (const f of [36.7, 73.4]) osc("sine", f, dr, t, t + 5.85);
+      const drSaw = c.createBiquadFilter(); drSaw.type = "lowpass"; drSaw.frequency.setValueAtTime(120, t); drSaw.frequency.exponentialRampToValueAtTime(900, t + 5.5); drSaw.connect(g(.06, 3.5, 2.0, .2));
+      osc("sawtooth", 73.4, drSaw, t, t + 5.85, -7); osc("sawtooth", 73.4, drSaw, t, t + 5.85, 7);
+      // the heartbeat, speeding up
+      [.3, .72, 1.14, 1.56, 1.98, 2.7, 3.4, 3.95, 4.4, 4.75, 5.0, 5.18, 5.3, 5.4].forEach((at, k) => { const o = c.createOscillator(), n = g(.5 + k * .03, .005, .02, .22, t + at); o.frequency.setValueAtTime(95, t + at); o.frequency.exponentialRampToValueAtTime(38, t + at + .2); o.connect(n); o.start(t + at); o.stop(t + at + .3); });
+      // the choir: a D minor chord that opens up and climbs as the stones spiral in
+      const ch = c.createBiquadFilter(); ch.type = "lowpass"; ch.frequency.setValueAtTime(300, t + 2.7); ch.frequency.exponentialRampToValueAtTime(3200, t + 5.4); ch.connect(g(.09, 2.3, .4, .15, t + 2.7));
+      for (const f of [146.8, 174.6, 220, 293.7]) for (const det of [-12, 0, 12]) { const o = osc("sawtooth", f, ch, t + 2.7, t + 5.6, det); o.frequency.setValueAtTime(f, t + 2.7); o.frequency.exponentialRampToValueAtTime(f * 1.06, t + 5.4); }
+      // the riser: air rushing up into the cut
+      const rs = c.createBufferSource(), rf = c.createBiquadFilter(); rs.buffer = noise(c); rs.loop = true; rf.type = "bandpass"; rf.Q.value = 3;
+      rf.frequency.setValueAtTime(400, t + 3.6); rf.frequency.exponentialRampToValueAtTime(7000, t + 5.45); rs.connect(rf); rf.connect(g(.22, 1.7, .1, .1, t + 3.6)); rs.start(t + 3.6); rs.stop(t + 5.6);
+      sweep(c, d, t + 4.1, 220, 1760, 1.4, .05, "sine");
+      // the crack, like real glass under stress: before each jolt a creak, then a sharp snap (a tiny, bright click with a ringing
+      // "ping" of the glass) and a crackle as it runs, and small bits tinkling down after
+      const ping = (at, f, v, len = .25) => { const o = c.createOscillator(), n = c.createGain(); o.type = "sine"; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * .985, at + len);
+        n.gain.setValueAtTime(.0001, at); n.gain.exponentialRampToValueAtTime(v, at + .002); n.gain.exponentialRampToValueAtTime(.0001, at + len); o.connect(n); n.connect(d); o.start(at); o.stop(at + len + .02); };
+      const click = (at, v, hp = 3500) => { const b2 = c.createBufferSource(), f = c.createBiquadFilter(), n = c.createGain(); b2.buffer = noise(c); f.type = "highpass"; f.frequency.value = hp;
+        n.gain.setValueAtTime(v, at); n.gain.exponentialRampToValueAtTime(.0001, at + .012 + Math.random() * .01); b2.connect(f); f.connect(n); n.connect(d); b2.start(at, Math.random() * .5); b2.stop(at + .03); };
+      const creak = (at, len, v) => { const b2 = c.createBufferSource(), f = c.createBiquadFilter(), n = c.createGain(), lfo = c.createOscillator(), la = c.createGain(); b2.buffer = noise(c); b2.loop = true;
+        f.type = "bandpass"; f.Q.value = 14; f.frequency.setValueAtTime(700, at); f.frequency.linearRampToValueAtTime(1100, at + len); lfo.frequency.value = 22; la.gain.value = v * .8; lfo.connect(la); la.connect(n.gain);
+        n.gain.setValueAtTime(.0001, at); n.gain.linearRampToValueAtTime(v, at + len * .7); n.gain.linearRampToValueAtTime(.0001, at + len); b2.connect(f); f.connect(n); n.connect(d); b2.start(at); b2.stop(at + len); lfo.start(at); lfo.stop(at + len); };
+      [[5.8, .5], [6.25, .62], [6.7, .74], [7.1, .87], [7.4, 1]].forEach(([at2, v], q) => {
+        const TC = t + at2;
+        if (q) creak(TC - .3, .3, .05 * v);
+        click(TC, .9 * v, 2500); click(TC + .004, .6 * v, 6000);
+        ping(TC, 3200 + Math.random() * 1800, .05 * v, .35); ping(TC + .01, 5200 + Math.random() * 2500, .035 * v, .25);
+        for (let k = 0; k < 6 + q * 3; k++) click(TC + .01 + Math.pow(Math.random(), 1.6) * (.12 + q * .03), (.15 + Math.random() * .3) * v, 3000 + Math.random() * 4000);   // (the crackle as it runs)
+        for (let k = 0; k < 2 + q; k++) ping(TC + .08 + Math.random() * .4, 4000 + Math.random() * 4500, (.008 + Math.random() * .012) * v, .12);   // (little bits tinkling)
+      });
+      const hum = c.createOscillator(), hg = g(.04, 1.2, .5, .08, t + 5.8); hum.frequency.setValueAtTime(110, t + 5.8); hum.frequency.exponentialRampToValueAtTime(660, t + 7.55); hum.connect(hg); hum.start(t + 5.8); hum.stop(t + 7.65);
+      // it bursts: a huge boom, a crash, glass everywhere and a sub drop
+      const T2 = t + 7.6;
+      const bm = c.createOscillator(), bg = g(1, .005, .08, 1.6, T2); bm.frequency.setValueAtTime(150, T2); bm.frequency.exponentialRampToValueAtTime(28, T2 + 1.4); bm.connect(bg); bm.start(T2); bm.stop(T2 + 1.8);
+      hiss(c, d, T2, 2.2, .45, 9000, 400); hit(c, d, "t", T2 + .12); hit(c, d, "t", T2 + .3);
+      // the shatter: a burst of breaking glass, then dozens of pieces hitting and ringing, fewer and fewer (no two the same pitch)
+      for (const [bp, v] of [[2500, .5], [5000, .45], [8500, .35]]) { const b2 = c.createBufferSource(), f = c.createBiquadFilter(), n = c.createGain(); b2.buffer = noise(c); b2.loop = true; f.type = "bandpass"; f.frequency.value = bp; f.Q.value = 1.4;
+        n.gain.setValueAtTime(v, T2); n.gain.exponentialRampToValueAtTime(.0001, T2 + .7); b2.connect(f); f.connect(n); n.connect(d); b2.start(T2); b2.stop(T2 + .75); }
+      for (let k = 0; k < 26; k++) click(T2 + Math.random() * .08, .3 + Math.random() * .5, 2000 + Math.random() * 6000);
+      for (let k = 0; k < 55; k++) { const at = T2 + .05 + Math.pow(Math.random(), 2.2) * 2.2; ping(at, 2200 + Math.random() * 6500, .01 + Math.random() * .03, .08 + Math.random() * .25); if (Math.random() < .5) click(at, .08 + Math.random() * .15, 4000); }
+      // her chord: brass-like D minor with a ninth, swelling as she rises, under a bell
+      const T3 = t + 7.95, br = c.createBiquadFilter(); br.type = "lowpass"; br.frequency.setValueAtTime(500, T3); br.frequency.exponentialRampToValueAtTime(2600, T3 + .5); br.frequency.exponentialRampToValueAtTime(900, T3 + 2.8); br.connect(g(.16, .25, 1.6, 1.0, T3));
+      for (const f of [73.4, 146.8, 220, 293.7, 349.2, 440, 659.3]) for (const det of [-8, 8]) osc("sawtooth", f, br, T3, T3 + 2.9, det);
+      [1174.7, 1760].forEach((f, k) => { const o = c.createOscillator(), n = g(.08 - k * .03, .005, .05, 2.2, T3); o.type = "sine"; o.frequency.value = f; o.connect(n); o.start(T3); o.stop(T3 + 2.4); });
+      [0, .18, .36].forEach(dt2 => hit(c, d, "t", T3 + 1.7 + dt2)); hit(c, d, "c", T3 + 2.3);
+      return 10.8;
+    },
+    // DAWNOS SEALED: a bright, triumphant fanfare
+    // SUMMONING THE ENDER DRAGDAWN: a 9 second score for the cinematic. An eerie drone while The End's blocks click into place
+    // (hundreds of little stone "tocks"), a boom when it's whole, a rushing whoosh and a growl each time she flies past, then a
+    // long swoop and her roar as she lands in place.
+    "ender-summon"(c, d, t) {
+      const gain = (at, peak, up, hold, down) => { const n = c.createGain(); n.gain.setValueAtTime(.0001, at); n.gain.exponentialRampToValueAtTime(peak, at + up); n.gain.setValueAtTime(peak, at + up + hold); n.gain.exponentialRampToValueAtTime(.0001, at + up + hold + down); n.connect(d); return n; };
+      const osc = (type, f, dest2, at, end, det = 0) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(dest2); o.start(at); o.stop(end); return o; };
+      // the drone of The End, in D like her theme, opening up as the realm forms
+      const dr = gain(t, .28, 2.2, .9, .6); for (const f of [36.7, 73.4]) osc("sine", f, dr, t, t + 3.8);
+      const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(150, t); lp.frequency.exponentialRampToValueAtTime(1400, t + 3); lp.connect(gain(t, .05, 2.4, .6, .5));
+      for (const f of [73.4, 110, 146.8]) for (const det of [-9, 9]) osc("sawtooth", f, lp, t, t + 3.6, det);
+      // the blocks clicking into place: a short stony tock each, thick in the middle of it
+      for (let k = 0; k < 90; k++) {
+        const at = t + .7 + Math.pow(Math.random(), .8) * 2.4, v = .05 + Math.random() * .07;
+        const b2 = c.createBufferSource(), f = c.createBiquadFilter(), n = c.createGain(); b2.buffer = noise(c); f.type = "bandpass"; f.frequency.value = 700 + Math.random() * 900; f.Q.value = 2;
+        n.gain.setValueAtTime(v, at); n.gain.exponentialRampToValueAtTime(.0001, at + .05); b2.connect(f); f.connect(n); n.connect(d); b2.start(at, Math.random() * .5); b2.stop(at + .07);
+        if (k % 3 === 0) sweep(c, d, at, 220 + Math.random() * 80, 120, .08, v * .9);
+      }
+      // it's whole: a boom and a shimmer
+      const S0 = t + 3.1; sweep(c, d, S0, 95, 32, 1.4, .7); hiss(c, d, S0, .9, .3, 3000, 150);
+      [587.3, 880, 1174.7, 1760].forEach((f, k) => tone(c, d, f, S0 + .05 + k * .07, .9, "sine", .035));
+      const u = t + 2;   // (everything after this waits 2 seconds while your Dawn comes out of her portal)
+      // each time she flies past: air rushing by (up as she comes, down as she goes) and a growl
+      const pass = (mid, len, v) => {
+        const n = c.createBufferSource(), f = c.createBiquadFilter(), g2 = c.createGain(); n.buffer = noise(c); n.loop = true; f.type = "bandpass"; f.Q.value = 1.4;
+        f.frequency.setValueAtTime(300, mid - len / 2); f.frequency.exponentialRampToValueAtTime(2600, mid); f.frequency.exponentialRampToValueAtTime(350, mid + len / 2);
+        g2.gain.setValueAtTime(.0001, mid - len / 2); g2.gain.exponentialRampToValueAtTime(v, mid); g2.gain.exponentialRampToValueAtTime(.0001, mid + len / 2);
+        n.connect(f); f.connect(g2); g2.connect(d); n.start(mid - len / 2); n.stop(mid + len / 2 + .05);
+        const gl = c.createBiquadFilter(); gl.type = "lowpass"; gl.frequency.value = 600; gl.connect(gain(mid - .1, Math.min(.5, v * .35), .08, .15, .3));
+        const o = osc("sawtooth", 72, gl, mid - .1, mid + .6); o.frequency.setValueAtTime(80, mid - .1); o.frequency.exponentialRampToValueAtTime(52, mid + .55);
+        const vib = c.createOscillator(), va = c.createGain(); vib.frequency.value = 28; va.gain.value = 9; vib.connect(va); va.connect(o.frequency); vib.start(mid - .1); vib.stop(mid + .6);
+      };
+      pass(u + 3.78, 1.0, 1.5); pass(u + 4.95, .9, .9); pass(u + 6.08, .9, 1.2);
+      // while she circles: the low D keeps going, with a pulse in her theme's tempo (176) so it rolls right into it
+      const hum = gain(u + 3.2, .12, .4, 3.0, .4); for (const f of [36.7, 73.4]) osc("triangle", f, hum, u + 3.2, u + 7.1);
+      for (let at = u + 3.42; at < u + 6.9; at += 60 / 176 * 2) { sweep(c, d, at, 110, 52, .35, .32); hiss(c, d, at, .08, .06, 1200, 300); }
+      // under the final swoop, a low D swelling and a drum roll speeding up, leading straight into her theme on the landing
+      const sw = gain(u + 6.9, .2, 1.4, .02, .25); for (const f of [36.7, 73.4]) osc("sawtooth", f, sw, u + 6.9, u + 8.6, f > 50 ? 6 : -6);
+      for (let k = 0, at = u + 7.05, gap = .17; at < u + 8.3; k++, at += gap, gap = Math.max(.045, gap * .86)) {
+        const b2 = c.createBufferSource(), f = c.createBiquadFilter(), n = c.createGain(); b2.buffer = noise(c); f.type = "bandpass"; f.frequency.value = 1800; f.Q.value = .8;
+        n.gain.setValueAtTime(.12 + k * .012, at); n.gain.exponentialRampToValueAtTime(.0001, at + .07); b2.connect(f); f.connect(n); n.connect(d); b2.start(at, Math.random() * .5); b2.stop(at + .09);
+        if (k % 2 === 0) sweep(c, d, at, 140, 70, .12, .12 + k * .01);
+      }
+      // the final swoop, and her roar as she lands
+      pass(u + 7.6, 1.8, 1.1);
+      const R = u + 8.35, rl = c.createBiquadFilter(); rl.type = "lowpass"; rl.frequency.setValueAtTime(400, R); rl.frequency.exponentialRampToValueAtTime(1800, R + .35); rl.frequency.exponentialRampToValueAtTime(300, R + 1.5);
+      rl.connect(gain(R, .32, .12, .55, .9));
+      const vib = c.createOscillator(), va = c.createGain(); vib.frequency.value = 23; va.gain.value = 14; vib.connect(va); vib.start(R); vib.stop(R + 1.7);
+      for (const f of [36.7, 55, 73.4]) for (const det of [-14, 14]) { const o = osc("sawtooth", f, rl, R, R + 1.7, det); o.frequency.setValueAtTime(f * 1.15, R); o.frequency.exponentialRampToValueAtTime(f * .85, R + 1.6); va.connect(o.frequency); }
+      hiss(c, d, R, 1.2, .22, 2400, 300, "bandpass"); sweep(c, d, R, 90, 30, 1.3, .65); hiss(c, d, R, .5, .3, 4000, 200);
+      // after she lands, the tension while the crystals link to her one by one: a low D and a high string note swelling up to the surge
+      const tn = gain(u + 9, .16, 3.4, .1, .3); for (const f of [36.7, 73.4]) osc("sawtooth", f, (() => { const f2 = c.createBiquadFilter(); f2.type = "lowpass"; f2.frequency.setValueAtTime(200, u + 9); f2.frequency.exponentialRampToValueAtTime(1400, u + 12.6); f2.connect(tn); return f2; })(), u + 9, u + 12.85, f > 50 ? 8 : -8);
+      const hi = gain(u + 9.4, .035, 3, .1, .2); for (const det of [-6, 6]) { const o = osc("sawtooth", 587.3, hi, u + 9.4, u + 12.75, det); o.frequency.setValueAtTime(587.3, u + 9.4); o.frequency.exponentialRampToValueAtTime(880, u + 12.6); }
+      return 15;
+    },
+    // a crystal's beam striking the Ender Dragdawn: a crack, an electric zap, a heavy thump and a ringing note that climbs with each one
+    // a Minecraft-style portal: blocks clunking into place, a whoosh as it lights, then its warbling hum; your Dawn whooshes in
+    // ("ender-portal", about 2.5s) or pops out ("ender-portal-out", about 2s), and it breaks apart
+    "ender-portal"(c, d, t) { portalSfx(c, d, t, true); return 2.6; },
+    "ender-portal-out"(c, d, t) { portalSfx(c, d, t, false); return 2.1; },
+    "ender-link"(c, d, t) {
+      if (t - linkT > 2.5) linkN = 0; linkN++; linkT = t; const up = Math.pow(2, (linkN - 1) * 2 / 12);
+      hiss(c, d, t, .3, .45, 9000, 1200, "highpass"); sweep(c, d, t, 1900 * up, 260 * up, .28, .16, "sawtooth");
+      sweep(c, d, t, 130, 38, .55, .65); hiss(c, d, t, .4, .2, 1500, 120);
+      tone(c, d, 293.7 * up, t + .02, 1.1, "triangle", .13); tone(c, d, 587.3 * up, t + .02, .8, "sine", .06); tone(c, d, 440 * up, t + .05, .9, "sine", .04);
+      return 1.2;
+    },
+    // all the crystals surge into her at once: a boom, a huge D minor chord and a shimmer
+    "ender-surge"(c, d, t) {
+      sweep(c, d, t, 100, 28, 2, .8); hiss(c, d, t, 1.4, .4, 5000, 150); hiss(c, d, t, .3, .35, 9000, 2000, "highpass");
+      for (const f of [73.4, 146.8, 174.6, 220, 293.7]) for (const det of [-1.006, 1, 1.006]) tone(c, d, f * det, t + .02, 2.2, "sawtooth", .05);
+      [587.3, 880, 1174.7, 1760, 2349.3].forEach((f, k) => tone(c, d, f, t + .1 + k * .06, 1.4, "sine", .03));
+      return 2.4;
+    },
+    "dn-victory"(c, d, t) {
+      const notes = [[293.7, 0], [370, .14], [440, .28], [587.3, .42], [440, .62], [587.3, .76], [740, .9]];
+      for (const [f, at] of notes) { tone(c, d, f, t + at, .2, "square", .07); tone(c, d, f / 2, t + at, .2, "triangle", .12); }
+      const T2 = t + 1.1, lp = c.createBiquadFilter(), gg = c.createGain(); lp.frequency.value = 2400; lp.connect(gg); gg.connect(d);
+      gg.gain.setValueAtTime(.0001, T2); gg.gain.exponentialRampToValueAtTime(.12, T2 + .08); gg.gain.setValueAtTime(.12, T2 + 1.4); gg.gain.exponentialRampToValueAtTime(.0001, T2 + 2.6);
+      for (const f of [146.8, 293.7, 370, 440, 587.3, 880]) for (const det of [-6, 6]) { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(T2); o.stop(T2 + 2.7); }
+      hit(c, d, "c", T2); [0, .12, .24, .36].forEach(x => hit(c, d, "t", T2 + .9 + x)); hit(c, d, "c", T2 + 1.5);
+      return 3.8;
+    },
     lose(c, d, t) { sweep(c, d, t, 160, 25, 2.2, .8, "sawtooth"); hiss(c, d, t, 2, .5, 1500, 80);
       [220, 207.7, 196, 185].forEach((f, k) => sweep(c, d, t + k * .35, f, f * .9, .9, .06, "triangle")); return 2.6; },
   };

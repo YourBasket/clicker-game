@@ -118,6 +118,58 @@ GAME.songs = {
     drums: ["k...k.s.", "k.k.k.s.", "k...k.s.", "k.kkskss"],
   },
 
+  // ---- DAWNOS RETURNS (Verse 2, the end of The Adawngers) ----
+  // Her fight: an epic, driving D minor march with a chord pad and a running arpeggio under the melody.
+  "Dawnos Returns": {
+    tempo: 150, lead: "sawtooth", bass: "square", arpWave: "triangle",
+    notes: [
+      "D5 - - A4 D5 F5 E5 D5", "F5 - - E5 D5 - C5 -", "D5 - Bb4 - G4 - A4 Bb4", "A4 - - - C#5 - E5 -",
+      "D5 - - A4 D5 F5 G5 A5", "Bb5 - A5 - G5 - F5 -", "E5 - G5 - C6 - Bb5 A5", "A5 - - - - - . .",
+      "D6 - C6 - A5 - F5 -", "Bb5 - A5 G5 F5 - D5 -", "G5 - F5 - E5 - D5 E5", "C#5 - E5 - A5 - G5 E5",
+      "F5 - E5 F5 G5 - A5 -", "Bb5 - - A5 G5 - F5 G5", "A5 - G5 F5 E5 - C#5 E5", "D5 - - - D4 - . .",
+    ],
+    bassNotes: [
+      "D2 D3 D2 D3 D2 D3 D2 D3", "Bb1 Bb2 Bb1 Bb2 Bb1 Bb2 Bb1 Bb2", "G1 G2 G1 G2 G1 G2 G1 G2", "A1 A2 A1 A2 A1 A2 C#2 E2",
+      "D2 D3 D2 D3 D2 D3 D2 D3", "Bb1 Bb2 Bb1 Bb2 Bb1 Bb2 Bb1 Bb2", "C2 C3 C2 C3 C2 C3 C2 C3", "A1 A2 A1 A2 A1 A2 A1 A2",
+      "D2 D3 D2 D3 D2 D3 D2 D3", "Bb1 Bb2 Bb1 Bb2 Bb1 Bb2 Bb1 Bb2", "G1 G2 G1 G2 C2 C3 C2 C3", "A1 A2 A1 A2 A1 A2 A1 A2",
+      "D2 D3 D2 D3 F2 F3 F2 F3", "G1 G2 G1 G2 G1 G2 G1 G2", "A1 A2 A1 A2 A1 A2 C#2 E2", "D2 D3 D2 D3 D2 . . .",
+    ],
+    arp: [
+      "D4 F4 A4 D5 A4 F4 D4 F4", "Bb3 D4 F4 Bb4 F4 D4 Bb3 D4", "G3 Bb3 D4 G4 D4 Bb3 G3 Bb3", "A3 C#4 E4 A4 E4 C#4 A3 C#4",
+      "D4 F4 A4 D5 A4 F4 D4 F4", "Bb3 D4 F4 Bb4 F4 D4 Bb3 D4", "C4 E4 G4 C5 G4 E4 C4 E4", "A3 C#4 E4 A4 E4 C#4 A3 C#4",
+      "D4 F4 A4 D5 A4 F4 D4 F4", "Bb3 D4 F4 Bb4 F4 D4 Bb3 D4", "G3 Bb3 D4 G4 C4 E4 G4 C5", "A3 C#4 E4 A4 E4 C#4 A3 C#4",
+      "D4 F4 A4 D5 F4 A4 C5 F5", "G3 Bb3 D4 G4 D4 Bb3 G3 Bb3", "A3 C#4 E4 A4 E4 C#4 A3 C#4", "D4 F4 A4 D5 . . . .",
+    ],
+    pad: ["D3 F3 A3", "Bb2 D3 F3", "G2 Bb2 D3", "A2 C#3 E3", "D3 F3 A3", "Bb2 D3 F3", "C3 E3 G3", "A2 C#3 E3",
+          "D3 F3 A3", "Bb2 D3 F3", "G2 Bb2 D3", "A2 C#3 E3", "F2 A2 C3", "G2 Bb2 D3", "A2 C#3 E3", "D3 F3 A3"],
+    drums: ["c.hsk.hs", "kkhsk.hs", "k.hskkhs", "kkhsktts", "k.hsk.hs", "kkhsk.hs", "k.hskkhs", "kssskttc"],
+  },
+  // When she's below 30% and the Dawnverse is breaking: faster, higher and darker (a flat second for menace), toms everywhere.
+  "Dawnos Unleashed": {
+    tempo: 170, lead: "sawtooth", bass: "sawtooth", arpWave: "square",
+    notes: [
+      "A5 - D6 - C6 A5 G5 A5", "Bb5 - - G5 Eb5 - D5 -", "F5 - A5 - D6 - E6 F6", "E6 - D6 C6 G5 - E5 -",
+      "F5 - Bb5 - D6 - C6 Bb5", "A5 - - C#6 E6 - A5 -", "G5 - Bb5 D6 G6 - F6 E6", "C#6 - - - A5 - E5 -",
+      "D6 D6 C6 A5 D6 D6 F6 E6", "Eb6 - D6 - Bb5 - G5 -", "A5 A5 G5 F5 A5 A5 C6 Bb5", "G5 - E5 - C5 - E5 G5",
+      "Bb5 - A5 - F5 - D5 F5", "E5 - A5 - C#6 - E6 -", "D6 C6 Bb5 A5 G5 F5 E5 C#5", "D5 - - - D6 - . .",
+    ],
+    bassNotes: [
+      "D2 D2 D3 D2 D2 D3 D2 D3", "Eb2 Eb2 Eb3 Eb2 Eb2 Eb3 Eb2 Eb3", "D2 D2 D3 D2 D2 D3 D2 D3", "C2 C2 C3 C2 C2 C3 C2 C3",
+      "Bb1 Bb1 Bb2 Bb1 Bb1 Bb2 Bb1 Bb2", "A1 A1 A2 A1 A1 A2 A1 A2", "G1 G1 G2 G1 G1 G2 G1 G2", "A1 A1 A2 A1 A1 A2 C#2 E2",
+      "D2 D2 D3 D2 D2 D3 D2 D3", "Eb2 Eb2 Eb3 Eb2 Eb2 Eb3 Eb2 Eb3", "F2 F2 F3 F2 F2 F3 F2 F3", "C2 C2 C3 C2 C2 C3 C2 C3",
+      "Bb1 Bb1 Bb2 Bb1 Bb1 Bb2 Bb1 Bb2", "A1 A1 A2 A1 A1 A2 A1 A2", "G1 G1 G2 G1 A1 A1 A2 A1", "D2 D2 D3 D2 D2 . . .",
+    ],
+    arp: [
+      "D5 A4 F4 A4 D5 A4 F4 A4", "Eb5 Bb4 G4 Bb4 Eb5 Bb4 G4 Bb4", "D5 A4 F4 A4 D5 A4 F4 A4", "C5 G4 E4 G4 C5 G4 E4 G4",
+      "Bb4 F4 D4 F4 Bb4 F4 D4 F4", "A4 E4 C#4 E4 A4 E4 C#4 E4", "G4 D4 Bb3 D4 G4 D4 Bb3 D4", "A4 E4 C#4 E4 A4 E4 C#4 E4",
+      "D5 A4 F4 A4 D5 A4 F4 A4", "Eb5 Bb4 G4 Bb4 Eb5 Bb4 G4 Bb4", "F5 C5 A4 C5 F5 C5 A4 C5", "C5 G4 E4 G4 C5 G4 E4 G4",
+      "Bb4 F4 D4 F4 Bb4 F4 D4 F4", "A4 E4 C#4 E4 A4 E4 C#4 E4", "G4 D4 Bb3 D4 A4 E4 C#4 E4", "D5 A4 F4 A4 D5 . . .",
+    ],
+    pad: ["D3 F3 A3", "Eb3 G3 Bb3", "D3 F3 A3", "C3 E3 G3", "Bb2 D3 F3", "A2 C#3 E3", "G2 Bb2 D3", "A2 C#3 E3",
+          "D3 F3 A3", "Eb3 G3 Bb3", "F3 A3 C4", "C3 E3 G3", "Bb2 D3 F3", "A2 C#3 E3", "G2 Bb2 D3", "D3 F3 A3"],
+    drums: ["chskkhsk", "khskkhst", "khskkhsk", "khsktttt", "chskkhsk", "khskkhst", "khskkhsk", "kssstttc"],
+  },
+
   // ---- David Store soundtracks ----
   // David's Theme: bright and heroic.
   "David's Theme": {

@@ -28,7 +28,7 @@ const Dawnos2 = (() => {
     { name: "Reality Mirror",  cd: 15, text: "Sends her shots back at her" },
   ];
 
-  function fight({ boss: BS, dawn, stats, stones, sound = () => {}, fmt = n => Math.round(n) }) {
+  function fight({ boss: BS, dawn, stats, stones, sound = () => {}, fmt = n => Math.round(n), onPhase = () => {} }) {
     return new Promise(finish => {
       const F = BS.fight;
       const root = el("div", "drfight dnfight"); root.setAttribute("role", "dialog"); root.setAttribute("aria-label", `Fight ${BS.name}`);
@@ -51,6 +51,9 @@ const Dawnos2 = (() => {
       const B = { x: 0, y: 0, tx: 0, ty: 0, hp: F.hp, t: 0, next: 2.4, flash: 0, phase: 0, mode: "fight", grab: null, sealT: 0, wob: 0 };
       let orbs = [], slams = [], waves = [], meteors = [], shots = [], beams = [], bits = [], weak = [], texts = [];
       let mx = 0, my = 0, keys = {}, kbd = false, raf = 0, last = 0, state = "intro", shake = 0, frozen = 0, quitArmed = 0, flashScreen = 0;
+      // the cool stuff: her entrance, the slow motion and banner when a phase starts, lightning, and the seal's finale
+      let enter = 0, slowmo = 0, banner = null, bolt = 0, sealBurst = false, cracks = [], neb = null, nebT = -1;
+      const debris = Array.from({ length: 14 }, () => ({ x: Math.random(), y: Math.random(), r: 4 + Math.random() * 14, s: .02 + Math.random() * .05, a: Math.random() * 6, spin: (Math.random() - .5) * 2 }));
       const cds = POWERS.map(() => 2), lost = POWERS.map(() => 0);   // (cooldowns, and a stone she ripped away for a while)
       const phaseOf = () => B.hp <= F.hp * F.phases[1] ? 2 : B.hp <= F.hp * F.phases[0] ? 1 : 0;
       const R = () => Math.min(W, H) * .11 + 36;   // her size
@@ -95,7 +98,10 @@ const Dawnos2 = (() => {
 
       /* ---------- 1. the intro ---------- */
       const intro = el("div", "drintro dnintro");
+      // her arrival: a swirling portal behind her, stone embers orbiting, and her name glitching in
       const pic = el("div", "drpic"); pic.append(img(BS.image));
+      const portal = el("div", "dnportal"); for (let k = 0; k < 5; k++) { const e = el("i"); e.style.setProperty("--k", k); e.style.setProperty("--c", stones[k]?.color || "#c084fc"); portal.append(e); }
+      portal.append(pic);
       const how = el("ul", "drhow");
       for (const t of ["Move with your mouse or finger (or WASD). Dash with Space or a right click: you can't be hit while dashing.",
         "Click or tap to fire Dawn blasts. Her glowing cracks take much more damage.",
@@ -110,13 +116,16 @@ const Dawnos2 = (() => {
       stat("Extra Hearts", `+${P.force || 0} Dawn Force · +${P.heroes || 0} Adawngers · +${P.mine || 0} Dawn Mine`);
       stat("Your Stones", stones.map(x => x.name.replace(" Stone", "")).join(", "));
       const go = el("button", "drgo", "Stop Dawnos"); go.type = "button";
-      intro.append(pic, el("h2", "drtitle", BS.name), el("p", "drwho", "She's out to destroy the Dawnverse. Your stones are your only chance."), how, st, go);
+      const ttl = el("h2", "drtitle dnglitch"); ttl.dataset.t = BS.name; BS.name.split("").forEach((ch, k) => { const sp = el("span", null, ch); sp.style.setProperty("--k", k); ttl.append(sp); });
+      intro.append(portal, ttl, el("p", "drwho", "She's out to destroy the Dawnverse. Your stones are your only chance."), how, st, go);
       root.append(intro);
       setTimeout(() => go.focus(), 50);
       sound("rumble");
       go.onclick = () => {
-        sound("arrive"); shake = .7; flashScreen = .6;
-        intro.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(1.05)" }], { duration: 450, fill: "forwards" }).onfinish = () => intro.remove();
+        sound("arrive"); shake = .4; flashScreen = .5;
+        // the intro rushes past you into the fight, and she swoops down from above with a shockwave
+        intro.animate([{ opacity: 1, transform: "scale(1)", filter: "blur(0)" }, { opacity: 0, transform: "scale(1.6)", filter: "blur(10px)" }], { duration: 650, easing: "cubic-bezier(.6, 0, .9, .4)", fill: "forwards" }).onfinish = () => intro.remove();
+        enter = 1.3; B.y = -R() * 2; B.next = 3;
         state = "play"; last = performance.now(); raf = requestAnimationFrame(loop);
         setHint("Fire at her glowing cracks!");
       };
@@ -210,7 +219,10 @@ const Dawnos2 = (() => {
         burst(B.x + rnd(-30, 30), B.y + rnd(-30, 30), big ? "#ffe066" : "#c89aff", big ? 16 : 5);
         const p = phaseOf();
         if (p > B.phase) {
-          B.phase = p; B.next = 1.4; sound("surge"); shake = .9; flashScreen = .4;
+          B.phase = p; B.next = 2.2; sound("surge"); shake = 1; flashScreen = .7; slowmo = .9; onPhase(p);
+          banner = { t: 0, big: p === 1 ? "PHASE 2" : "FINAL PHASE", small: p === 1 ? "She's after your stones" : "The Dawnverse is breaking apart", c: p === 1 ? "#ff6ad8" : "#ff4a4a" };
+          for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + rnd(-.2, .2); cracks.push({ a, len: 0, max: rnd(.4, .8) * Math.max(W, H), seg: Array.from({ length: 6 }, () => rnd(-.35, .35)) }); }
+          ring(B.x, B.y, "#fff", Math.max(W, H)); burst(B.x, B.y, "#fff", 40);
           setHint(p === 1 ? "She's going after your stones! Mash a stone she grabs to keep it" : "The Dawnverse is breaking apart! Tap the meteors");
         }
         if (B.hp <= 0) startSeal();
@@ -290,9 +302,9 @@ const Dawnos2 = (() => {
         }
       }
       function win() {
-        state = "dying"; B.sealT = 0; sound("rise"); flashScreen = 1;
+        state = "dying"; B.sealT = 0; sound("rise"); flashScreen = 1; slowmo = 1.2; onPhase(9);
         setHint("Dawnos is sealed!");
-        setTimeout(() => end(true), 2600);
+        setTimeout(() => end(true), 3600);
       }
 
       /* ---------- the loop ---------- */
@@ -378,7 +390,14 @@ const Dawnos2 = (() => {
       }
       function loop(now) {
         const dt = Math.min(.05, (now - last) / 1000); last = now;
-        if (state === "play" || state === "dying") step(dt);
+        slowmo = Math.max(0, slowmo - dt); bolt = Math.max(0, bolt - dt); if (banner) { banner.t += dt; if (banner.t > 2.4) banner = null; }
+        for (const c of cracks) { c.len = Math.min(c.max, c.len + dt * 2600); c.life = (c.life ?? 1.6) - dt; }
+        cracks = cracks.filter(c => c.life > 0);
+        if (flashScreen > 0 && slowmo > 0) flashScreen = Math.max(0, flashScreen - dt * 1.5);   // (the flash clears at full speed even in slow motion)
+        if (enter > 0) { enter = Math.max(0, enter - dt); B.y += (B.ty - B.y) * Math.min(1, dt * 7); if (enter === 0) { shake = .8; flashScreen = .3; ring(B.x, B.y, "#c45cff", Math.max(W, H) * .8); burst(B.x, B.y, "#c45cff", 30); sound("a-boom"); } }
+        if (B.phase >= 2 && state === "play" && Math.random() < dt * .35) { bolt = .25; sound("a-boom"); }
+        if (state === "dying" && B.sealT > 2.1 && !sealBurst) { sealBurst = true; flashScreen = 1; shake = 1; for (let k = 0; k < stones.length; k++) burst(B.x, B.y, stones[k].color, 24); burst(B.x, B.y, "#fff", 50); ring(B.x, B.y, "#fff", Math.max(W, H)); sound("shatter"); }
+        if (state === "play" || state === "dying") step(slowmo > 0 ? dt * .3 : dt);   // (slow motion when a phase starts, and while she's sealed)
         draw(); drawHud();
         if (state !== "over") raf = requestAnimationFrame(loop);
       }
@@ -394,6 +413,21 @@ const Dawnos2 = (() => {
         g.fillStyle = sky; g.fillRect(-20, -20, W + 40, H + 40);
         for (const [sx, sy, sr, sp] of stars) { g.globalAlpha = .4 + .6 * Math.abs(Math.sin(t * .8 + sp)); g.fillStyle = "#fff"; g.fillRect(sx * W, sy * H, sr, sr); }
         g.globalAlpha = 1;
+        // a slow nebula swirling behind her (its color follows her phase), and broken bits of the Dawnverse drifting past
+        // (drawn small on its own canvas a few times a second, then stretched: it's soft anyway, and that keeps the fight smooth)
+        if (!neb || t - nebT > .15) { nebT = t; neb ||= Object.assign(document.createElement("canvas"), { width: 160, height: 90 }); const n = neb.getContext("2d"); n.clearRect(0, 0, 160, 90); n.globalCompositeOperation = "lighter";
+          for (let k = 0; k < 3; k++) { const a = t * .07 + k * 2.1, nx = 80 + Math.cos(a) * 45, ny = 32 + Math.sin(a * 1.3) * 14, rr = 70 + k * 12;
+            const ng = n.createRadialGradient(nx, ny, 0, nx, ny, rr); ng.addColorStop(0, [["#5b21b666", "#be185d66", "#b91c1c70"], ["#1d4ed844", "#7c3aed55", "#ea580c55"], ["#a21caf44", "#db277744", "#7f1d1d66"]][k][B.phase]); ng.addColorStop(1, "transparent");
+            n.fillStyle = ng; n.fillRect(0, 0, 160, 90); } }
+        g.drawImage(neb, 0, 0, W, H);
+        if (B.phase >= 1) for (const d2 of debris) { const x = ((d2.x + t * d2.s * .3) % 1.1 - .05) * W, y = (d2.y + Math.sin(t * .4 + d2.a) * .03) * H;
+          g.save(); g.translate(x, y); g.rotate(t * d2.spin); g.fillStyle = B.phase >= 2 ? "#3a0d14" : "#1e1033"; g.strokeStyle = B.phase >= 2 ? "#ff4a4a66" : "#a57bff55"; g.lineWidth = 1.5;
+            g.beginPath(); g.moveTo(-d2.r, 0); g.lineTo(-d2.r * .3, -d2.r * .8); g.lineTo(d2.r * .7, -d2.r * .5); g.lineTo(d2.r, d2.r * .3); g.lineTo(0, d2.r * .9); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+        if (bolt > 0) { g.fillStyle = `rgba(255,200,220,${bolt * .6})`; g.fillRect(0, 0, W, H); g.strokeStyle = "#ffe4ef"; g.lineWidth = 3; g.shadowColor = "#ff4a6a"; g.shadowBlur = 20; g.beginPath();
+          let bx = rnd(.1, .9) * W, by = 0; g.moveTo(bx, by); while (by < H * .7) { bx += rnd(-40, 40); by += rnd(30, 70); g.lineTo(bx, by); } g.stroke(); g.shadowBlur = 0; }
+        // the cracks when a phase starts: they shoot out from her across the screen
+        for (const c of cracks) { g.globalAlpha = Math.min(1, c.life / .6); g.strokeStyle = "#ffffffaa"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(B.x, B.y);
+          let px = B.x, py = B.y; const n = c.seg.length; for (let k = 0; k < n; k++) { const f = c.len / n, a = c.a + c.seg[k]; px += Math.cos(a) * f; py += Math.sin(a) * f; g.lineTo(px, py); } g.stroke(); g.globalAlpha = 1; }
         if (B.phase >= 2) { g.strokeStyle = "#ff4a6a55"; g.lineWidth = 2; for (let k = 0; k < 5; k++) { g.beginPath(); const x0 = (k * 0.23 + .05) * W; g.moveTo(x0, 0); g.lineTo(x0 + 30, H * .3); g.lineTo(x0 - 20, H * .55); g.lineTo(x0 + 40, H); g.stroke(); } }
         if (frozen > 0) { g.fillStyle = `rgba(58,168,255,${.12 + .05 * Math.sin(t * 6)})`; g.fillRect(0, 0, W, H); }
         // slam warnings
@@ -414,10 +448,16 @@ const Dawnos2 = (() => {
         g.save(); g.globalAlpha = 1 - sealK;
         const aura = g.createRadialGradient(B.x, B.y, r * .6, B.x, B.y, r * 1.9); aura.addColorStop(0, ["#9b6bff88", "#ff4fd888", "#ff3b3099"][B.phase]); aura.addColorStop(1, "transparent");
         g.fillStyle = aura; g.beginPath(); g.arc(B.x, B.y, r * (1.9 + .06 * Math.sin(t * 3)), 0, Math.PI * 2); g.fill();
-        circlePic(bossPic, B.x, B.y, r * (1 - sealK * .6));
+        // her rune ring, turning around her, and flames licking up from her aura
+        g.save(); g.translate(B.x, B.y); g.rotate(t * (B.phase >= 2 ? 1.4 : .6)); g.strokeStyle = ["#b48bff", "#ff6ad8", "#ff4a4a"][B.phase]; g.globalAlpha = .55 * (1 - sealK); g.lineWidth = 3; g.setLineDash([14, 10]);
+        g.beginPath(); g.arc(0, 0, r * 1.32, 0, Math.PI * 2); g.stroke(); g.rotate(-t * 1.6); g.setLineDash([4, 18]); g.lineWidth = 6; g.beginPath(); g.arc(0, 0, r * 1.5, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); g.restore();
+        if (state === "play" && Math.random() < .5) { const a = rnd(0, Math.PI * 2); bits.push({ x: B.x + Math.cos(a) * r, y: B.y + Math.sin(a) * r, vx: Math.cos(a) * 30, vy: -rnd(60, 160), c: ["#c89aff", "#ff8ad8", "#ff6a4a"][B.phase], life: rnd(.4, .9) }); }
+        circlePic(bossPic, B.x, B.y, r * (1 - sealK * .6) * (1 + enter * .5));
         g.lineWidth = 5; g.strokeStyle = B.flash > 0 ? "#fff" : ["#b48bff", "#ff6ad8", "#ff4a4a"][B.phase]; g.beginPath(); g.arc(B.x, B.y, r * (1 - sealK * .6), 0, Math.PI * 2); g.stroke();
         if (B.flash > 0) { g.fillStyle = `rgba(255,255,255,${B.flash * 2.5})`; g.beginPath(); g.arc(B.x, B.y, r, 0, Math.PI * 2); g.fill(); }
         g.restore();
+        if (state === "dying" && B.sealT < 2.1) for (let k = 0; k < stones.length; k++) { const a = -Math.PI / 2 + k * Math.PI * 2 / 5 + B.sealT, sx = B.x + Math.cos(a) * r * 3, sy = B.y + Math.sin(a) * r * 3;   // five beams of stone light locking onto her
+          g.strokeStyle = stones[k].color; g.shadowColor = stones[k].color; g.shadowBlur = 24; g.globalAlpha = .8; g.lineWidth = 6 + sealK * 10; g.beginPath(); g.moveTo(sx, sy); g.lineTo(B.x, B.y); g.stroke(); g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke(); g.globalAlpha = 1; g.shadowBlur = 0; }
         if (state === "dying") { for (let k = 0; k < stones.length; k++) { const a = t * 2 + k * Math.PI * 2 / 5, d = r * (1.8 - sealK * 1.6); g.fillStyle = stones[k].color; g.shadowColor = stones[k].color; g.shadowBlur = 20; g.beginPath(); g.arc(B.x + Math.cos(a) * d, B.y + Math.sin(a) * d, 12, 0, Math.PI * 2); g.fill(); } g.shadowBlur = 0; }
         // her weak spots
         for (const o of weak) { const x = B.x + o.dx, y = B.y + o.dy, k = .7 + .3 * Math.sin(t * 10); g.fillStyle = o.soul ? "#ff9500" : "#ffe066"; g.shadowColor = g.fillStyle; g.shadowBlur = 18; g.globalAlpha = Math.min(1, o.t * 2);
@@ -459,6 +499,16 @@ const Dawnos2 = (() => {
         g.textAlign = "center";
         for (const o of texts) { g.globalAlpha = clamp(o.t * 2, 0, 1); g.font = `800 ${o.big ? 24 : 15}px system-ui`; g.fillStyle = o.big ? "#ffe066" : "#e8dcff"; g.strokeStyle = "#000a"; g.lineWidth = 3; g.strokeText(o.s, o.x, o.y); g.fillText(o.s, o.x, o.y); g.globalAlpha = 1; }
         g.restore();
+        if (banner) {   // PHASE 2 / FINAL PHASE: slams in, holds, fades
+          const k = banner.t, pop = k < .25 ? 1.8 - k / .25 * .8 : 1 + (k - .25) * .03, al = k > 1.9 ? Math.max(0, 1 - (k - 1.9) / .5) : 1;
+          g.save(); g.globalAlpha = al; g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, H * .36, W, H * .2);
+          g.translate(W / 2, H * .44); g.scale(pop, pop); g.textAlign = "center"; g.textBaseline = "middle";
+          g.font = `900 ${Math.min(96, W / 8)}px system-ui, sans-serif`; g.lineWidth = 10; g.strokeStyle = "#1a0410"; g.strokeText(banner.big, 0, 0);
+          if (k < .35) { g.fillStyle = "#0ff8"; g.fillText(banner.big, -4, 0); g.fillStyle = "#f0f8"; g.fillText(banner.big, 4, 0); }
+          g.fillStyle = banner.c; g.shadowColor = banner.c; g.shadowBlur = 30; g.fillText(banner.big, 0, 0); g.shadowBlur = 0;
+          g.font = "700 18px system-ui, sans-serif"; g.fillStyle = "#fff"; g.fillText(banner.small.toUpperCase(), 0, Math.min(96, W / 8) * .62); g.restore();
+        }
+        if (slowmo > 0) { const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .7); v.addColorStop(0, "transparent"); v.addColorStop(1, `rgba(0,0,0,${Math.min(.55, slowmo * .6)})`); g.fillStyle = v; g.fillRect(0, 0, W, H); }
         if (flashScreen > 0) { g.fillStyle = `rgba(255,255,255,${flashScreen * .8})`; g.fillRect(0, 0, W, H); }
       }
 
@@ -466,7 +516,7 @@ const Dawnos2 = (() => {
       function end(won) {
         if (state === "over" || state === "end") return;
         state = "end";
-        sound(won ? "win" : "lose");
+        sound(won ? "dn-victory" : "lose");
         const card = el("div", "drend" + (won ? " won" : " lost"));
         const ok = el("button", "drgo", "Continue"); ok.type = "button";
         card.append(el("h2", null, won ? "Dawnos Is Sealed!" : "Dawnos Was Too Strong"), el("p", null, won ? "Your David Stones sealed her away." : "Your stones are safe. Summon her again once she's recovered."), ok);

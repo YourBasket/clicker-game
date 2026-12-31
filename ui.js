@@ -912,8 +912,8 @@ function startDawnClicker() {
               p.cur === "coupon" ? ticket() : coin(p.cur === "dust"), h("span", null, p.cur === "coupon" ? `Get for ${p.n} Coupon${p.n === 1 ? "" : "s"}` : `Buy for ${fmt(p.n)}`))));
     }
     const shelf = (label, items, note) => items.length ? h("section", { class: "sx-sec" }, h("h3", null, label, note ? h("small", null, plain(note)) : ""), h("div", { class: "sx-grid" }, ...items.map(card))) : null;
-    return [[wrap], () => {
-      const k = [shop, kind, hide, C.s.look.owned.length, C.evOn() ? C.couponsOf(C.evOn().id) : 0, C.evOff(), C.s.verse.stage, C.s.verse.gate, C.s.verse.beaten, C.s.v2?.stage, C.s.v2?.craft?.won, C.s.stocks?.trades > 0, Math.floor(Math.log10(Math.max(1, C.s.points)) * 4), Math.floor(Math.log10(Math.max(1, C.s.product)) * 4), new Date().getDate()].join("|");
+    return [[wrap], () => {   // (the key also counts what you can afford right now, so prices light up the moment you can buy)
+      const k = [shop, kind, hide, C.s.look.owned.length, COSMETICS.list.reduce((n, c) => n + (C.canBuyLook(c.id) ? 1 : 0), 0), C.evOn() ? C.couponsOf(C.evOn().id) : 0, C.evOff(), C.s.verse.stage, C.s.verse.gate, C.s.verse.beaten, C.s.v2?.stage, C.s.v2?.craft?.won, C.s.stocks?.trades > 0, Math.floor(Math.log10(Math.max(1, C.s.points)) * 4), Math.floor(Math.log10(Math.max(1, C.s.product)) * 4), new Date().getDate()].join("|");
       if (k === key) return;
       key = k;
       const seasonal = shop === "seasonal", now = COSMETICS.seasonsNow();
@@ -993,7 +993,7 @@ function startDawnClicker() {
   }   // (the event page can open the Store on its Seasonal shelf)
   function eventView() {
     const wrap = h("div", { class: "ev" });
-    let key = "", t = 0;
+    let key = "", t = 0, evDrawn = 0;
     const left = e => { const ms = Math.max(0, Date.parse(e.to) - Date.now()), d = Math.floor(ms / 864e5), hr = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
       return d ? `${d}d ${hr}h ${m}m` : hr ? `${hr}h ${m}m ${sec}s` : `${m}m ${sec}s`; };
     const clock = h("b", { class: "ev-clock" });
@@ -1064,8 +1064,12 @@ function startDawnClicker() {
       if (!e) return;
       if ((t = (t + 1) % 4) === 0) clock.textContent = left(e);
       const d = C.evData(e.id), seen = e.challenges.filter(C.evCanSee);
-      const k = e.pass ? [e.id, C.passTier(e), Math.floor(C.passXp(e) / 5), d.pass.length].join("|") : [JSON.stringify(d.st), d.claimed.length, d.coupons, d.off, e.challenges.filter(c => C.evIsOpen(e, c)).length, C.s.look.owned.length, seen.length, C.s.dawnos.won].join("|");
+      const ready0 = C.evReady(e), base = [e.id, d.claimed.length, d.coupons, d.off, e.challenges.filter(c => C.evIsOpen(e, c)).length, C.s.look.owned.length, seen.length, C.s.dawnos.won, ready0, d.pass.length, C.passTier(e)].join("|");
+      const k = base + "#" + (e.pass ? Math.floor(C.passXp(e) / 5) : JSON.stringify(d.st));
       if (k === key) return;
+      // (only progress moved: show it at most once a second, so the page isn't rebuilt on every click you make)
+      if (key && key.split("#")[0] === base && Date.now() - evDrawn < 1000) return;
+      evDrawn = Date.now();
       key = k; clock.textContent = left(e);
       const done = seen.filter(c => C.evClaimed(e, c)).length, ready = C.evReady(e), hidden = e.challenges.length - seen.length;
       const x = `${e.times}x`;
@@ -1718,11 +1722,223 @@ function startDawnClicker() {
       summoning = true;
       popup(plain(DN2.summonTitle), DN2.summonText, [["Not Yet", () => { summoning = false; }], ["Summon Her", () => summonFx(() => { summoning = false; startDawnos2(); }), true]], DN2.image);
     }
+    // SUMMONING DAWNOS: one by one the stones rise out of the pedestal, then spiral together into a core of energy. The core
+    // collapses, the screen suddenly cracks like glass, and then it bursts: the pieces fly at you and Dawnos comes out through the
+    // hole. (Click to skip.) Its own score (music.js: "dn-summon") is timed to all of this.
     function summonFx(then) {
-      const r = ped.querySelector(".pedring"); if (!r || calmMotion.matches) return then();
-      r.classList.add("summon"); Music.sfx("surge"); setTimeout(() => Music.sfx("rumble"), 700);
-      document.body.classList.add("hf-shake"); setTimeout(() => document.body.classList.remove("hf-shake"), 500);
-      setTimeout(then, 1700);
+      const ring = ped.querySelector(".pedring");
+      if (calmMotion.matches || !ring) return then();
+      const sockEls = [...ped.querySelectorAll(".pedsock")];
+      const socks = sockEls.map(e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      const cols = STONES.map(st => st.color), boss = new Image(); boss.src = DN2.image;
+      const ov = h("div", { id: "dnsumfx", class: "dnsum", role: "presentation" }), cv = h("canvas"), g = cv.getContext("2d");
+      let shot = null;   // a picture of the game screen, taken just before it cracks: it's the screen itself that breaks
+      // the snapshot sometimes misses photos (filters, masks): paint the real ones back in where they are on screen
+      function fixShot(c) {
+        try {
+          const g2 = c.getContext("2d"), k = c.width / innerWidth;
+          for (const im of document.querySelectorAll("img")) {
+            const r = im.getBoundingClientRect();
+            if (r.width < 40 || r.height < 40 || r.bottom < 0 || r.top > innerHeight || !im.complete || !im.naturalWidth || im.closest("#dnsumfx")) continue;
+            let el = im, rad = 0; while (el && el !== document.body && !rad) { rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0; el = el.parentElement; }
+            const s2 = Math.max(r.width / im.naturalWidth, r.height / im.naturalHeight), sw = r.width / s2, sh2 = r.height / s2;
+            g2.save(); g2.scale(k, k); g2.beginPath(); g2.roundRect(r.left, r.top, r.width, r.height, Math.min(rad, r.width / 2)); g2.clip();
+            g2.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh2) / 2, sw, sh2, r.left, r.top, r.width, r.height); g2.restore();
+          }
+        } catch { /* (a photo from elsewhere can't be painted: leave the snapshot as it is) */ }
+        return c;
+      }
+      const title = h("div", { class: "dnsumtitle", "aria-live": "polite" });
+      ov.append(cv, title, h("small", { class: "dnsumskip" }, plain("Click to skip")));
+      document.body.append(ov); document.body.classList.add("summoning");
+      Music.hold(null, 1.2); Music.sfx("dn-summon");   // (the game's music fades out under the summoning's own score)
+      let W = 0, H = 0, raf = 0, done = false, t0 = performance.now(), lastT = t0, shake = 0, flash = 0, T = 0;
+      const fit = () => { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); };
+      fit(); addEventListener("resize", fit);
+      const parts = [], bolts = [], rings = [], cue = new Set(), at = (k, sec, fn) => { if (!cue.has(k) && T >= sec) { cue.add(k); fn(); } };
+      const orbs = socks.map((p0, i) => ({ x0: p0.x, y0: p0.y, x: p0.x, y: p0.y, a: 0, r: 0, lit: 0, up: 0, col: cols[i] }));
+      let rays = [], shards = [], crackAt = 0;
+      // the timeline (seconds): the stones rise one by one, float to a ring, spiral in, the core collapses, the glass cracks in jolts, then bursts
+      const S = { gather: 2.7, spiral: 3.7, collapse: 5.4, crack: 5.8, burst: 7.6, end: 10.8 };
+      const CRACK = [{ at: 5.8, to: .07 }, { at: 6.25, to: .2 }, { at: 6.7, to: .42 }, { at: 7.1, to: .7 }, { at: 7.4, to: 1 }];
+      const clamp01 = v => Math.max(0, Math.min(1, v));
+      const finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); removeEventListener("resize", fit); sockEls.forEach(e => { e.style.removeProperty("--gemhide"); e.classList.remove("lifted"); });
+        ov.animate([{ opacity: 1, transform: "scale(1)", filter: "brightness(1)" }, { opacity: 1, transform: "scale(1.15)", filter: "brightness(2.5)", offset: .35 }, { opacity: 0, transform: "scale(1.4)", filter: "brightness(4) blur(6px)" }], { duration: 750, easing: "ease-in", fill: "forwards" }).onfinish = () => { ov.remove(); document.body.classList.remove("summoning"); };
+        then(); };
+      ov.onclick = finish;
+      const bolt = (x1, y1, x2, y2, col) => { const pts = [[x1, y1]]; for (let k = 1; k < 9; k++) { const f = k / 9; pts.push([x1 + (x2 - x1) * f + (Math.random() - .5) * 60, y1 + (y2 - y1) * f + (Math.random() - .5) * 60]); } pts.push([x2, y2]); bolts.push({ pts, col, life: .18 }); };
+      // the crack: jagged lines from the middle out past the edges, with rings joining them (that's what breaks into pieces)
+      // the crack, like real broken glass: a crushed spot where it breaks, long radial cracks that wander and fork as they run
+      // outward, and curved rings of cracks between them (not every ring is complete). The pieces between them are the shards.
+      let lines = [], dust2 = [];
+      function crack(cx, cy) {
+        const n = 11 + Math.floor(Math.random() * 4), far = Math.hypot(W, H) * .75;
+        const run = (x, y, a, len, w, depth) => {   // one crack, wandering, sometimes forking
+          const pts = [[x, y]]; let d = 0, aa = a;
+          while (d < len) { const st = 14 + Math.random() * 30; aa += (Math.random() - .5) * .22; x += Math.cos(aa) * st; y += Math.sin(aa) * st; d += st; pts.push([x, y]);
+            if (depth < 2 && Math.random() < .07) run(x, y, aa + (Math.random() < .5 ? -1 : 1) * (.35 + Math.random() * .5), len * (.25 + Math.random() * .35), w * .6, depth + 1); }
+          lines.push({ pts, w, start: Math.hypot(pts[0][0] - cx, pts[0][1] - cy) });
+        };
+        lines = []; rays = [];
+        for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + (Math.random() - .5) * .35; rays.push({ a }); run(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8, a, far * (.75 + Math.random() * .4), 2.4, 0); }
+        // rings: curved arcs from one radial crack to the next, bowing a little toward the middle
+        const rads = [26, 55, 100, 170, 260, 380, 540];
+        rads.forEach((r0, q) => rays.forEach((ry, k) => {
+          if (Math.random() < (q < 2 ? .1 : .32)) return;   // (some are missing, like in real glass)
+          const a1 = ry.a, a2 = rays[(k + 1) % n].a + (k === n - 1 ? Math.PI * 2 : 0), r1 = r0 * (.9 + Math.random() * .2), r2 = r0 * (.9 + Math.random() * .2), pts = [];
+          for (let s2 = 0; s2 <= 6; s2++) { const f = s2 / 6, a = a1 + (a2 - a1) * f, r = (r1 + (r2 - r1) * f) * (1 - Math.sin(f * Math.PI) * .1) + (Math.random() - .5) * 4; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+          lines.push({ pts, w: 1.1 + (q < 2 ? .4 : 0), start: Math.min(r1, r2) * 1.1 });
+        }));
+        // the crushed spot: lots of tiny cracks right where it broke
+        for (let k = 0; k < 26; k++) { const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 18, pts = [[cx + Math.cos(a) * 3, cy + Math.sin(a) * 3]]; pts.push([cx + Math.cos(a + (Math.random() - .5) * .8) * r, cy + Math.sin(a + (Math.random() - .5) * .8) * r]); lines.push({ pts, w: .8, start: 0 }); }
+        // the pieces for the burst: the cells between the radial cracks and the rings
+        const rads2 = [0, 55, 120, 210, 330, 500, 720, Math.hypot(W, H)];
+        shards = [];
+        for (let k = 0; k < n; k++) for (let j2 = 0; j2 < rads2.length - 1; j2++) {
+          const a1 = rays[k].a, a2 = rays[(k + 1) % n].a + (k === n - 1 ? Math.PI * 2 : 0), r1 = rads2[j2], r2 = rads2[j2 + 1];
+          const am = (a1 + a2) / 2, poly = [[a1, r1], [am, r1 * (1 + (Math.random() - .5) * .1)], [a2, r1], [a2, r2], [am, r2 * (1 + (Math.random() - .5) * .1)], [a1, r2]].map(([a, r]) => [cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+          const mx = poly.reduce((t2, p2) => t2 + p2[0], 0) / poly.length, my = poly.reduce((t2, p2) => t2 + p2[1], 0) / poly.length;
+          shards.push({ poly: poly.map(([x, y]) => [x - mx, y - my]), x: mx, y: my, x0: mx, y0: my, jx: (Math.random() - .5) * 5, jy: (Math.random() - .5) * 5, jr: (Math.random() - .5) * .008, ring: j2, vx: Math.cos(am) * (500 + Math.random() * 900) * (1 - j2 * .07), vy: Math.sin(am) * (500 + Math.random() * 900) - 150, rot: 0, spin: (Math.random() - .5) * 8, sc: 1, shade: Math.random() });
+        }
+      }
+      // the cracked screen: the picture of it, with each piece nudged a little out of place as the cracks reach it
+      function drawCracked(cx, cy) {
+        let k = 0; CRACK.forEach((c2, q) => { if (T >= c2.at) k = Math.max(k, c2.to * Math.min(1, (T - c2.at) / .12) + (q ? CRACK[q - 1].to * (1 - Math.min(1, (T - c2.at) / .12)) : 0)); });
+        const reach = k * Math.hypot(W, H) * .8;
+        g.drawImage(shot, 0, 0, W, H);
+        for (const sh of shards) {
+          const d = Math.hypot(sh.x0 - cx, sh.y0 - cy); if (d > reach) continue;
+          g.save(); g.translate(sh.x0, sh.y0);   // (the pieces stay exactly where they were, so the cracks line up with them)
+          g.beginPath(); sh.poly.forEach(([x, y], q) => q ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.clip();
+          g.drawImage(shot, -sh.x0, -sh.y0, W, H); g.fillStyle = `rgba(255,255,255,${.03 + sh.shade * .04})`; g.fillRect(-W, -H, W * 2, H * 2);   // (each piece catches the light a little differently)
+          g.restore();
+        }
+      }
+      function frame(now) {
+        if (done) return;
+        raf = requestAnimationFrame(frame);
+        const dt = Math.min(.05, (now - lastT) / 1000); lastT = now; T = (now - t0) / 1000;
+        const cx = W / 2, cy = H * .46;
+        // 1. one by one, each stone rises up out of its socket on the pedestal
+        orbs.forEach((o, i) => at("lit" + i, .3 + i * .42, () => { o.lit = 1; Music.sfx("a-token"); rings.push({ x: o.x0, y: o.y0, r: 8, col: o.col, life: .55, max: .55 }); sockEls[i]?.classList.add("lifted"); }));
+        at("snap", S.collapse - .6, () => Dust.capture().then(c => { shot = fixShot(c); }, () => {}));
+        at("gather", S.gather, () => orbs.forEach((o, i) => { o.fx = o.x; o.fy = o.y; o.oa = -Math.PI / 2 + i * Math.PI * 2 / 5; }));
+        CRACK.forEach((c2, k) => at("crack" + k, c2.at, () => { if (!k) { crack(cx, cy); crackAt = T; } shake = 10 + k * 7; flash = .12 + k * .06; }));
+        at("burst", S.burst, () => { flash = 1; shake = 34; for (let k = 0; k < 3; k++) rings.push({ x: cx, y: cy, r: 30 + k * 40, col: k ? "#e879f9" : "#fff", life: .9 + k * .2, max: .9 + k * .2, big: true });
+          for (let k = 0; k < 70; k++) { const a = Math.random() * Math.PI * 2, sp = 300 + Math.random() * 900; parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 3 + Math.random() * 5, col: ["#fff", "#f0abfc", "#c084fc", ...cols][k % 8], life: 1, max: 1 }); } });
+        at("title", S.burst + .55, () => { title.replaceChildren(h("b", null, ...DN2.name.toUpperCase().split("").map((ch, k) => { const sp = h("span", null, plain(ch)); sp.style.setProperty("--k", k); return sp; })), h("small", null, plain("The David Stones have called her back"))); title.classList.add("on"); });
+        at("end", S.end, finish);
+        // the dark comes in slowly, so you watch the stones leave the pedestal first
+        // the dark comes in, then lifts again just before the crack, so it's your actual game screen that cracks
+        let dark = T < 2.4 ? T / 2.4 * .45 : Math.min(.9, .45 + (T - 2.4) / 2 * .45);
+        if (T >= S.collapse) dark = shot ? .9 * (1 - clamp01((T - S.collapse) / (S.crack - S.collapse))) : .9;
+        g.clearRect(0, 0, W, H);
+        const backdrop = () => {   // (drawn inside the shake, so the screen picture and its cracks always move together)
+          if (T >= S.burst) { g.fillStyle = "#0b0218"; g.fillRect(-60, -60, W + 120, H + 120); return; }   // (behind the screen: the void she comes out of)
+          if (T >= S.collapse && shot) { g.fillStyle = "#07030b"; g.fillRect(-60, -60, W + 120, H + 120); drawCracked(cx, cy); }   // (from here on it's the picture, so nothing jumps)
+          g.fillStyle = `rgba(8,2,20,${dark})`; g.fillRect(-60, -60, W + 120, H + 120);
+        };
+        let sx = 0, sy = 0; if (shake > .3) { sx = (Math.random() - .5) * shake; sy = (Math.random() - .5) * shake; shake *= .9; }
+        if (T > S.spiral && T < S.collapse) shake = Math.max(shake, (T - S.spiral) * 4);
+        if (T > S.crack && T < S.burst) shake = Math.max(shake, 3 + (T - S.crack) * 4);   // (trembling while it cracks)
+        g.save(); g.translate(sx, sy); backdrop();
+        if (T < S.crack) {
+          orbs.forEach(o => {
+            if (!o.lit) return;
+            const ease = v => v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2;   // (smooth in, smooth out)
+            if (T < S.gather) { o.up = Math.min(1, o.up + dt * 1.4); const e = 1 - Math.pow(1 - o.up, 3); o.x = o.x0 + Math.sin(T * 3 + o.x0) * 4 * e; o.y = o.y0 - e * 90 + Math.sin(T * 4 + o.y0) * 5 * e; }   // (rising and hovering)
+            else {
+              // they float over to a ring around the middle, then circle it, closing in slowly at first and faster at the end
+              const ringR = Math.min(W, H) * .22, turn = T < S.spiral ? 0 : (T - S.spiral) * (T - S.spiral) * 2.2 + (T - S.spiral) * 1.2;
+              const k2 = clamp01((T - S.spiral) / (S.collapse - S.spiral)), r = ringR * (1 - ease(k2) * .97), a = o.oa + turn + (T - S.gather) * .6;
+              const tx = cx + Math.cos(a) * r, ty = cy + Math.sin(a) * r * .72;
+              const m = ease(clamp01((T - S.gather) / (S.spiral - S.gather)));
+              o.x = T < S.spiral ? o.fx + (tx - o.fx) * m : tx; o.y = T < S.spiral ? o.fy + (ty - o.fy) * m : ty;
+              if (T > S.spiral && Math.random() < dt * 30) parts.push({ x: o.x, y: o.y, vx: 0, vy: 0, r: 5, col: o.col, life: .35, max: .35 });   // (a trail)
+            }
+            if (Math.random() < dt * 40) parts.push({ x: o.x, y: o.y, vx: (Math.random() - .5) * 50, vy: 20 + Math.random() * 40, r: 2 + Math.random() * 3, col: o.col, life: .6, max: .6 });
+            g.globalCompositeOperation = "lighter";
+            if (T < S.gather + .6) { g.strokeStyle = o.col; g.globalAlpha = .5 * o.up * (T < S.gather ? 1 : 1 - (T - S.gather) / .6); g.lineWidth = 3; g.beginPath(); g.moveTo(o.x0, o.y0); g.lineTo(o.x, o.y); g.stroke(); g.globalAlpha = 1; }   // (a thread of light back to its socket)
+            const gr = g.createRadialGradient(o.x, o.y, 0, o.x, o.y, 46); gr.addColorStop(0, "#ffffff"); gr.addColorStop(.25, o.col); gr.addColorStop(1, "transparent");
+            g.fillStyle = gr; g.beginPath(); g.arc(o.x, o.y, 46, 0, 7); g.fill();
+            g.globalCompositeOperation = "source-over";
+            g.fillStyle = o.col; g.save(); g.translate(o.x, o.y); g.rotate(T * 2); g.beginPath(); g.moveTo(0, -12); g.lineTo(10, 0); g.lineTo(0, 12); g.lineTo(-10, 0); g.closePath(); g.fill(); g.restore();   // (the stone itself)
+          });
+          if (T > S.spiral + .3 && Math.random() < dt * 8) { const o = orbs[Math.floor(Math.random() * 5)]; bolt(o.x, o.y, cx, cy, o.col); }
+          if (T > S.spiral - .4) { const grow = T < S.collapse ? clamp01((T - S.spiral + .4) / (S.collapse - S.spiral + .4)) : Math.max(0, 1 - (T - S.collapse) / (S.crack - S.collapse)), R = 12 + grow * 70 + Math.sin(T * 30) * 4 * grow;
+            g.globalCompositeOperation = "lighter"; const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R * 2.2); gr.addColorStop(0, "#fff"); gr.addColorStop(.3, "#f0abfc"); gr.addColorStop(.6, "#7c3aed88"); gr.addColorStop(1, "transparent");
+            g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R * 2.2, 0, 7); g.fill(); g.globalCompositeOperation = "source-over"; }
+        }
+        // 2. the screen cracks: the lines shoot out from the middle, light leaking through them
+        if (lines.length && T < S.burst) {
+          // it spreads in jolts: a little crack, then further, then further, then all the way across
+          let k = 0; CRACK.forEach((c2, q) => { if (T >= c2.at) k = Math.max(k, c2.to * Math.min(1, (T - c2.at) / .12) + (q ? CRACK[q - 1].to * (1 - Math.min(1, (T - c2.at) / .12)) : 0)); });
+          const reach = k * Math.hypot(W, H) * .8, el2 = T - crackAt;
+          // light coming through from behind the glass, brighter as it breaks more
+          const leak = g.createRadialGradient(cx, cy, 0, cx, cy, 60 + reach * .5); leak.addColorStop(0, `rgba(240,171,252,${Math.min(shot ? .5 : .7, (shot ? .08 : .15) + el2 * .3)})`); leak.addColorStop(1, "transparent"); g.fillStyle = leak; g.fillRect(0, 0, W, H);
+          g.save(); g.lineCap = "round"; g.lineJoin = "round";
+          const trace = ln => { g.beginPath(); let prev = ln.pts[0], drawn = false;
+            for (let q = 0; q < ln.pts.length; q++) { const p2 = ln.pts[q], d2 = Math.hypot(p2[0] - cx, p2[1] - cy);
+              if (!q) { if (d2 > reach) return false; g.moveTo(p2[0], p2[1]); continue; }
+              if (d2 <= reach) { g.lineTo(p2[0], p2[1]); prev = p2; drawn = true; }
+              else { const d1 = Math.hypot(prev[0] - cx, prev[1] - cy), f = clamp01((reach - d1) / Math.max(1, d2 - d1)); g.lineTo(prev[0] + (p2[0] - prev[0]) * f, prev[1] + (p2[1] - prev[1]) * f); drawn = true; break; } }
+            return drawn; };
+          // each crack: a dark shadow line, a bright edge where light catches it, and a thin rainbow glint (the way glass does)
+          for (const ln of lines) { if (ln.start > reach) continue;
+            if (!trace(ln)) continue;
+            g.strokeStyle = "rgba(0,0,0,.55)"; g.lineWidth = ln.w + 1.6; g.stroke();
+            g.strokeStyle = "rgba(255,248,255,.92)"; g.lineWidth = ln.w * .7; g.stroke();
+            g.save(); g.translate(1.2, .8); g.globalCompositeOperation = "lighter"; g.strokeStyle = "rgba(120,220,255,.25)"; g.lineWidth = ln.w * .5; trace(ln); g.stroke(); g.restore(); }
+          // the crushed spot where it broke: frosted white
+          const cr = g.createRadialGradient(cx, cy, 0, cx, cy, 22 + k * 6); cr.addColorStop(0, "rgba(255,255,255,.85)"); cr.addColorStop(.5, "rgba(255,240,255,.35)"); cr.addColorStop(1, "transparent");
+          g.fillStyle = cr; g.beginPath(); g.arc(cx, cy, 22 + k * 6, 0, 7); g.fill();
+          g.restore();
+          if (Math.random() < dt * 18) { const ln = lines[Math.floor(Math.random() * lines.length)], p2 = ln.pts[Math.floor(Math.random() * ln.pts.length)];
+            if (Math.hypot(p2[0] - cx, p2[1] - cy) < reach) parts.push({ x: p2[0], y: p2[1], vx: (Math.random() - .5) * 30, vy: 40 + Math.random() * 90, r: 1.2 + Math.random() * 1.8, col: "#fdf4ff", life: .8, max: .8 }); }   // (glass dust falling out of the cracks)
+        }
+        // 3. it bursts: the pieces fly at you and away, and she comes out through the hole
+        if (T >= S.burst) {
+          const e = Math.min(1, (T - S.burst) / 1.1), ease = 1 - Math.pow(1 - e, 3);
+          g.save(); g.translate(cx, cy);
+          g.globalCompositeOperation = "lighter";
+          const glow = g.createRadialGradient(0, 0, 0, 0, 0, Math.max(W, H) * .6); glow.addColorStop(0, "#f0abfccc"); glow.addColorStop(.4, "#7c3aed55"); glow.addColorStop(1, "transparent"); g.fillStyle = glow; g.fillRect(-W, -H, W * 2, H * 2);
+          g.globalCompositeOperation = "source-over";
+          if (boss.complete && boss.naturalWidth) {
+            const size = Math.min(W, H) * (.12 + ease * .34) * (1 + Math.max(0, .12 - (T - S.burst)) * 2);
+            g.save(); g.beginPath(); g.arc(0, 0, size / 2, 0, 7); g.clip();
+            const gl = e < .3 ? (Math.random() - .5) * 20 : 0;
+            g.drawImage(boss, -size / 2 + gl, -size / 2, size, size);
+            if (gl) { g.globalCompositeOperation = "lighter"; g.globalAlpha = .4; g.drawImage(boss, -size / 2 - gl, -size / 2, size, size); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; }
+            g.restore();
+            g.strokeStyle = "#e879f9"; g.lineWidth = 6; g.shadowColor = "#e879f9"; g.shadowBlur = 40 + Math.sin(T * 8) * 12; g.beginPath(); g.arc(0, 0, size / 2, 0, 7); g.stroke(); g.shadowBlur = 0;
+            if (Math.random() < dt * 60) { const a = Math.random() * Math.PI * 2; parts.push({ x: cx + Math.cos(a) * size / 2, y: cy + Math.sin(a) * size / 2, vx: Math.cos(a) * 40, vy: -120 - Math.random() * 120, r: 6 + Math.random() * 8, col: Math.random() < .5 ? "#c084fc" : "#f0abfc", life: .8, max: .8 }); }
+          }
+          g.restore();
+          // the pieces of the screen: they fly out and toward you, and are gone within a second (so they never get in her way)
+          const fade = 1 - clamp01((T - S.burst) / 1.0);
+          if (fade > 0) for (const sh of shards) {
+            sh.vy += 700 * dt; sh.x += sh.vx * dt * 1.25; sh.y += sh.vy * dt * 1.25; sh.rot += sh.spin * dt; sh.sc = Math.min(2.4, sh.sc + dt * 1.6);
+            if (sh.x < -500 || sh.x > W + 500 || sh.y > H + 500) continue;
+            g.save(); g.globalAlpha = fade; g.translate(sh.x, sh.y); g.rotate(sh.rot); g.scale(sh.sc, sh.sc);
+            g.beginPath(); sh.poly.forEach(([x, y], q) => q ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
+            if (shot) { g.save(); g.clip(); g.drawImage(shot, -sh.x0, -sh.y0, W, H); g.fillStyle = "rgba(255,255,255,.06)"; g.fill(); g.restore(); g.strokeStyle = "rgba(255,250,255,.9)"; g.lineWidth = 1.4 / sh.sc; g.stroke(); g.restore(); continue; }
+            const sg = g.createLinearGradient(-60, -60, 60, 60); sg.addColorStop(0, `rgba(${30 + sh.shade * 30},${14 + sh.shade * 14},${54 + sh.shade * 40},.9)`); sg.addColorStop(.45 + sh.shade * .1, "rgba(200,180,255,.22)"); sg.addColorStop(.55 + sh.shade * .1, `rgba(${20 + sh.shade * 20},8,40,.88)`); sg.addColorStop(1, "rgba(8,3,20,.9)");
+            g.fillStyle = sg; g.fill(); g.strokeStyle = "rgba(255,250,255,.85)"; g.lineWidth = 1.6 / sh.sc; g.stroke(); g.strokeStyle = "rgba(120,220,255,.3)"; g.lineWidth = .8 / sh.sc; g.translate(1, 1); g.stroke(); g.restore();   // (see-through glass with a glint, and bright edges)
+          }
+        }
+        // lightning, rings and sparks
+        g.globalCompositeOperation = "lighter";
+        for (let k = bolts.length - 1; k >= 0; k--) { const b = bolts[k]; b.life -= dt; if (b.life <= 0) { bolts.splice(k, 1); continue; }
+          g.strokeStyle = b.col; g.lineWidth = 3; g.globalAlpha = b.life / .18; g.beginPath(); b.pts.forEach(([x, y], n) => n ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.globalAlpha = 1; }
+        for (let k = rings.length - 1; k >= 0; k--) { const r = rings[k]; r.life -= dt; if (r.life <= 0) { rings.splice(k, 1); continue; } const f = 1 - r.life / r.max;
+          g.strokeStyle = r.col; g.globalAlpha = 1 - f; g.lineWidth = r.big ? 10 * (1 - f) + 2 : 4; g.beginPath(); g.arc(r.x, r.y, r.r + f * (r.big ? Math.max(W, H) * .7 : 60), 0, 7); g.stroke(); g.globalAlpha = 1; }
+        for (let k = parts.length - 1; k >= 0; k--) { const q = parts[k]; q.life -= dt; if (q.life <= 0) { parts.splice(k, 1); continue; } q.x += q.vx * dt; q.y += q.vy * dt;
+          g.fillStyle = q.col; g.globalAlpha = q.life / q.max; g.beginPath(); g.arc(q.x, q.y, q.r * (q.life / q.max), 0, 7); g.fill(); g.globalAlpha = 1; }
+        g.globalCompositeOperation = "source-over";
+        g.restore();
+        if (flash > .01) { g.fillStyle = `rgba(255,245,255,${flash})`; g.fillRect(0, 0, W, H); flash *= .9; }
+      }
+      raf = requestAnimationFrame(frame);
     }
     // SCOUR GEAR: better scanners, swift boots and bigger hauls, bought with Dawns
     const gearBox = h("section", { class: "scgear" });
@@ -1763,12 +1979,15 @@ function startDawnClicker() {
   let dn2On = false;
   function startDawnos2() {
     if (dn2On || !C.canSummon()) return;
-    dn2On = true; C.fighting = true; foe = DN2.name; draw();
-    Dawnos2.fight({ boss: DN2, dawn: C.displayDawn(), stats: C.dnStats(), stones: STONES, sound: Music.sfx, fmt }).then(won => {
+    dn2On = true; C.fighting = true; foe = "Dawnos Returns"; draw(); Music.release(2.5);   // (her theme fades in after the summoning)
+    // the music follows the fight: her theme, then something much heavier for her final phase, then silence for the seal
+    const onPhase = p => { if (p >= 9) Music.hold(null, 1.2); else if (p >= 2) Music.hold("Dawnos Unleashed", 2.5); };
+    Dawnos2.fight({ boss: DN2, dawn: C.displayDawn(), stats: C.dnStats(), stones: STONES, sound: Music.sfx, fmt, onPhase }).then(won => {
+      Music.release(2.5);
       dn2On = false; C.fighting = false; foe = "";
       const r = C.dnOver(won); save(); draw();
       if (r === "won") {
-        Music.sfx("win"); popup(plain(DN2.winTitle), DN2.winText, [["Awesome!", null, true]], DN2.image);
+        popup(plain(DN2.winTitle), DN2.winText, [["Awesome!", null, true]], DN2.image);
         $("ask").querySelector(".row").before(h("ul", { class: "winlist" }, ...DN2.winRewards.map((t, i) => h("li", null,
           i === 1 ? h("img", { class: "wpic wround", alt: "", src: G.badges.find(b => b.id === "stones2").image }) : h("img", { class: "wpic", alt: "", src: DN2.image }), h("span", null, plain(t))))));
       } else popup(plain(DN2.loseTitle), DN2.loseText, [["Okay", null, true]], DN2.image);
@@ -2122,10 +2341,11 @@ function startDawnClicker() {
     });
   }
   function startDragon() {
-    C.fighting = true; foe = DRG.name; draw();
-    Dragon.fight({ dragon: DRG, dawn: C.displayDawn(), stats: C.dragonStats(), sound: Music.sfx, fmt,
+    // the music: your song fades out while The End forms (its own score takes over), then her theme comes in as she lands and roars
+    C.fighting = true; foe = DRG.name; Music.hold(null, 2); draw();
+    Dragon.fight({ dragon: DRG, dawn: C.displayDawn(), stats: C.dragonStats(), sound: Music.sfx, fmt, themeIn: () => Music.release(2.4),
       eatApple: () => { const ok = C.eatApple(); if (ok) save(); return ok; } }).then(won => {
-      C.fighting = false; foe = "";
+      C.fighting = false; foe = ""; Music.release(1.5);   // (in case it ended before her theme came in)
       C.dragonOver(won); save(); draw();
       if (won) {
         popup(plain(DRG.winTitle), DRG.winText, [["Awesome!", null, true]], DRG.image);
@@ -2960,6 +3180,11 @@ function startDawnClicker() {
 
   /* ---------- tabs ---------- */
   let tab = "click", drawView = () => {};
+  // While you're pressing a button in a tab, the tab doesn't rebuild under your finger: a rebuild between pressing and
+  // letting go used to swallow the click (so buying or claiming sometimes did nothing until you clicked again).
+  let pressing = false, pressT = 0;
+  addEventListener("pointerdown", e => { if (e.target.closest?.("#view")) { pressing = true; clearTimeout(pressT); pressT = setTimeout(() => { pressing = false; }, 1500); } }, true);
+  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { clearTimeout(pressT); pressT = setTimeout(() => { pressing = false; }, 0); }, true);
   /* THE TOP BAR follows the tab you're on: each mode tab shows its own numbers (the game's tabs show Compound D and David Dust) */
   const MODE_TABS = ["arcade", "store", "locker", "stocks", "event", "battle", "dev"];
   /* THE TAB BAR follows the mode you're in: the game's tabs (Click, Helpers...) in the game, and each mode's own sections in it
@@ -3119,7 +3344,7 @@ function startDawnClicker() {
     const count = Object.values(nav).filter(b => !b.hidden).length;
     $("nav").style.setProperty("--tabs", count); $("nav").classList.toggle("many", count > 5);
     document.body.classList.toggle("dawnku", ku());   // collectors turn orange like David Dust
-    drawDawnos(); drawView(); drawTemu(); if (!C.afkOn()) { checkPeace(); checkDawnos(); dawnos2Intro(); } drawAfk();
+    drawDawnos(); if (!pressing) drawView(); drawTemu(); if (!C.afkOn()) { checkPeace(); checkDawnos(); dawnos2Intro(); } drawAfk();
   }
 
   /* ---------- leaderboard ----------
