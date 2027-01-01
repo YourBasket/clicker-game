@@ -101,5 +101,30 @@ function h(tag, props, ...kids) {
   el.append(...kids.flat().filter(k => k != null && k !== false).map(title));
   return el;
 }
+/* morph(parent, kids): like parent.replaceChildren(...kids), but it updates what's already there instead of swapping it out when
+   the new content has the same shape. Used for the parts of the page that refresh many times a second (stats, HUDs), so they don't
+   flicker, images don't reload, and a button under your finger stays the same button (hover and clicks aren't lost). */
+const MORPH_ON = ["onclick", "onpointerdown", "onpointerup", "onpointerenter", "onpointerleave", "onmouseenter", "onmouseleave", "oninput", "onchange", "onkeydown", "onfocus", "onblur"];
+function morph(parent, kids) {
+  const nodes = kids.flat().filter(k => k != null && k !== false && k !== "").map(k => typeof k === "string" || typeof k === "number" ? document.createTextNode(String(k)) : k);
+  const old = [...parent.childNodes];
+  nodes.forEach((n, i) => {
+    const o = old[i];
+    if (!o) parent.appendChild(n);
+    else if (o === n) return;
+    else if (o.nodeType === n.nodeType && (o.nodeType === 3 || (o.nodeName === n.nodeName && o.nodeName !== "CANVAS" && o.nodeName !== "VIDEO" && o.dataset.k === n.dataset.k))) morphNode(o, n);   // (a different data-k: a fresh element, so its pop-in animation plays again)
+    else parent.replaceChild(n, o);
+  });
+  for (let i = nodes.length; i < old.length; i++) old[i].remove();
+}
+function morphNode(o, n) {
+  if (o.nodeType === 3) { if (o.data !== n.data) o.data = n.data; return; }
+  for (const a of [...o.attributes]) if (!n.hasAttribute(a.name)) o.removeAttribute(a.name);
+  for (const a of n.attributes) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
+  for (const k of MORPH_ON) if (o[k] !== n[k]) o[k] = n[k];
+  if ("disabled" in n && o.disabled !== n.disabled) o.disabled = n.disabled;
+  if (o.nodeName === "INPUT" && document.activeElement !== o && o.value !== n.value) o.value = n.value;
+  morph(o, [...n.childNodes]);
+}
 /* For buttons that can appear under a fast-clicking mouse: ignores the first half second. */
 function settled(fn) { const from = performance.now() + 500; return e => { if (performance.now() >= from) fn(e); }; }

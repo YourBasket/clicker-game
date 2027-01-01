@@ -655,7 +655,7 @@ function startDawnClicker() {
         if (grid) el.style.order = ok ? 0 : done ? 2 : 1;   // (Boosts: the ones you can buy right now come first, the ones you own last)
       }
       const tot = G[name].filter(C.reached).length;
-      stats.replaceChildren(...(name === "click" ? [
+      morph(stats, (name === "click" ? [
           h("div", null, h("b", { class: "gold" }, fmt(C.rate.click)), h("small", null, "Per Click")),
           h("div", null, h("b", null, fmt(levels)), h("small", null, "Upgrade Levels")),
           h("div", null, h("b", null, `${tot}`), h("small", null, "Upgrades"))]
@@ -704,10 +704,10 @@ function startDawnClicker() {
     return [[title, astats, field, extra, h("ul", { class: "servants" }, cards.map(c => c.el))], () => {
       const size = C.armySize(), key = G.army.servants.map(a => C.lv(a.id) + "/" + C.dist(a)).join();
       set(title, words().army);
-      astats.replaceChildren(
+      morph(astats, [
         h("div", null, h("small", null, "Dawn Servants"), h("b", null, fmt(size))),
         h("div", null, h("small", null, `${words().dist}s`), h("b", { class: "blue" }, fmt(G.army.servants.reduce((t, a) => t + C.dist(a), 0)))),
-        h("div", { class: "wide" }, h("small", null, "Earning"), h("b", { class: "gold" }, `${fmt(C.rate.army)} per Second`)));
+        h("div", { class: "wide" }, h("small", null, "Earning"), h("b", { class: "gold" }, `${fmt(C.rate.army)} per Second`))]);
       if (key !== drawn) {                  // shows up to 60 faces, in proportion to the real army
         drawn = key;
         const scale = Math.min(1, 60 / Math.max(1, size));
@@ -922,7 +922,7 @@ function startDawnClicker() {
       if (kind !== "all" && kind !== "featured" && !all.some(c => c.kind === kind)) kind = "featured";
       const pick = (k2, label, n) => h("button", { type: "button", class: "sx-cat" + (kind === k2 ? " on" : ""), "aria-pressed": String(kind === k2), onclick: () => { kind = k2; key = ""; draw(); } },
         h("span", null, label), n != null ? h("small", null, String(n)) : "");
-      side.replaceChildren(
+      morph(side, [
         h("div", { class: "sx-wallet" },
           h("div", { class: "sx-coin" }, coin(false), h("b", null, fmt(C.s.points)), h("small", null, G.currency)),
           h("div", { class: "sx-coin dust" }, coin(true), h("b", null, fmt(C.s.product)), h("small", null, D.dust.name)),
@@ -934,7 +934,7 @@ function startDawnClicker() {
             h("span", { class: "sx-sic" }, icon(ic)), h("span", { class: "sx-stext" }, h("b", null, label), h("small", null, plain(sub()))), left ? h("span", { class: "sx-left" }, String(left)) : "");
         })),
         h("div", { role: "group", class: "sx-cats", "aria-label": "Categories" }, pick("featured", "Today's Picks"), pick("all", "Everything", list.length),
-          ...KINDS.filter(([k2]) => all.some(c => c.kind === k2)).map(([k2, label]) => pick(k2, label, list.filter(c => c.kind === k2).length))));
+          ...KINDS.filter(([k2]) => all.some(c => c.kind === k2)).map(([k2, label]) => pick(k2, label, list.filter(c => c.kind === k2).length)))]);
       const title = SHOPS.find(x => x[0] === shop)[1];
       const head = h("div", { class: "sx-head" }, h("div", null, h("h2", null, title), h("small", null, plain(seasonal ? "Only sold this time of year, but you keep them forever" : "New picks every day"))),
         h("label", { class: "sx-hide" }, h("input", { type: "checkbox", checked: hide, onchange: e => { hide = e.target.checked; key = ""; draw(); } }), h("span", null, "Hide Owned")));
@@ -949,7 +949,7 @@ function startDawnClicker() {
           : [...(shop === "david" && kind === "all" ? [davidUpgrades()] : []), ...KINDS.map(([k2, label]) => shelf(label, shown.filter(c => c.kind === k2)))];
       }
       parts = parts.filter(Boolean);
-      main.replaceChildren(head, ...(parts.length ? parts : [h("p", { class: "sx-empty" }, plain(hide && all.length ? "You own everything here!" : "Nothing here right now."))]));
+      morph(main, [head, ...(parts.length ? parts : [h("p", { class: "sx-empty" }, plain(hide && all.length ? "You own everything here!" : "Nothing here right now."))])]);
     }];
   }
 
@@ -1109,14 +1109,14 @@ function startDawnClicker() {
         C.s.dawnos.won ? h("button", { type: "button", class: "ev-more", onclick: () => { storeStart = "seasonal"; goTo("store"); } }, "More New Dawnyears Items in the Seasonal Store →") : "");
       if (e.pass) {
         const sl = trackEl?.scrollLeft;
-        wrap.replaceChildren(hero, passSec(e));
+        morph(wrap, [hero, passSec(e)]);
         // the track starts at the first tier to claim (or the next one to reach), and otherwise stays where you scrolled it
         const go = trackEl.querySelector(".ps-tier.can") || trackEl.querySelector(".ps-tier.locked"), gi = go ? [...trackEl.children].indexOf(go) : -1;
         if (gi !== scrolled && go) { const tr = trackEl; requestAnimationFrame(() => tr.scrollTo({ left: Math.max(0, go.offsetLeft - 40), behavior: scrolled === false ? "auto" : "smooth" })); scrolled = gi; }
         else if (sl != null) trackEl.scrollLeft = sl;
         return;
       }
-      wrap.replaceChildren(hero, wallet, offBox(() => { key = ""; }), chal, shop);
+      morph(wrap, [hero, wallet, offBox(() => { key = ""; }), chal, shop]);
     }];
   }
   /* THE LOCKER: one slot at a time. On top, how you look (Dawn with your background, border and color style, and your banner with your name);
@@ -1159,16 +1159,16 @@ function startDawnClicker() {
         c ? h("span", { class: "lx-sart" }, itemArt(c)) : h("span", { class: "lx-sart all" }, icon("grid")),
         h("span", { class: "lx-stext" }, h("small", null, label.replace("Leaderboard ", "")), h("b", null, c ? c.name : `${mine.length} items`)),
         h("i", { class: "lx-n" }, String(mine.filter(x => k2 === "all" || x.kind === k2).length)));
-      side.replaceChildren(h("h3", { class: "lx-title" }, "Your Look"), preview,
+      morph(side, [h("h3", { class: "lx-title" }, "Your Look"), preview,
         h("div", { class: "lx-coll" }, h("div", null, h("b", null, "Collection"), h("span", null, `${got} of ${sellable.length}`)), h("span", { class: "lx-bar" }, h("i", { style: `width:${(pct * 100).toFixed(1)}%` }))),
         h("div", { role: "group", class: "lx-slots", "aria-label": "Slots" }, slotBtn("all", "Everything", null), ...slots.filter(([k2]) => mine.some(c => c.kind === k2)).map(([k2, label]) => slotBtn(k2, label, worn(k2))),
-          mine.some(c => c.kind === "gif") ? slotBtn("gif", "Chat GIFs", null) : ""));
+          mine.some(c => c.kind === "gif") ? slotBtn("gif", "Chat GIFs", null) : "")]);
       const shown = mine.filter(c => kind === "all" || c.kind === kind);
       const label = kind === "all" ? "Locker" : (KINDS.find(([k2]) => k2 === kind)?.[1] || "Locker");
-      main.replaceChildren(h("div", { class: "sx-head" }, h("div", null, h("h2", null, label), h("small", null, plain(kind === "gif" ? "Send these from Global Chat" : "Tap an item to put it on, tap again to take it off")))),
+      morph(main, [h("div", { class: "sx-head" }, h("div", null, h("h2", null, label), h("small", null, plain(kind === "gif" ? "Send these from Global Chat" : "Tap an item to put it on, tap again to take it off")))),
         ...KINDS.map(([k2, l2]) => shown.some(c => c.kind === k2) ? h("section", { class: "sx-sec" }, kind === "all" ? h("h3", null, l2) : "", h("div", { class: "sx-grid lx-grid" }, ...shown.filter(c => c.kind === k2).map(card))) : null).filter(Boolean),
         got ? "" : h("p", { class: "sx-empty" }, plain("You haven't bought anything yet. Find things to wear in the Store.")),
-        earnShelf());
+        earnShelf()]);
     }];
     // ITEMS TO EARN: what's still out there, and how to get it
     function earnShelf() {
@@ -1243,11 +1243,11 @@ function startDawnClicker() {
       // the numbers
       const states = D.auras.map((_, i) => C.farmState(i)), open = states.filter(x => x !== "locked").length;
       const rests = C.s.farm.filter((f, i) => states[i] === "resting").map(f => f.rest);
-      stats.replaceChildren(
+      morph(stats, [
         h("div", null, h("b", { class: "farming" }, `${states.filter(x => x === "farming").length}`), h("small", null, "Farming")),
         h("div", null, h("b", { class: "ready" }, `${states.filter(x => x === "ready").length}`), h("small", null, "Ready")),
         h("div", null, h("b", null, rests.length ? clock(Math.min(...rests)) : "—"), h("small", null, "Next Ready")),
-        h("div", null, h("b", null, `${open} / ${D.auras.length}`), h("small", null, "Auras Open")));
+        h("div", null, h("b", null, `${open} / ${D.auras.length}`), h("small", null, "Auras Open"))]);
       setPlain(hint, !owned.length ? `Recruit Dawns in the ${D.armyName} first.` : drag?.moved ? `Drop the ${drag.a.form}s on a ready aura.` : picked ? `Now tap a ready aura for the ${picked.form}s (or tap her again to cancel).` : "Drag a Dawn onto a ready aura, or tap a Dawn, then an aura.");
       // the strip of Dawns
       const tk = shown.map(a => a.id + C.lv(a.id) + "/" + C.farmSlot(a)).join() + "|" + picked?.id;
@@ -1407,9 +1407,9 @@ function startDawnClicker() {
       const back = C.v2() && !me.v2 ? h("button", { type: "button", class: "df-mini", onclick: () => { C.equipDawn("v2-"); save(); shown = -2; redraw(); C.say(`Clicking as ${C.shownDawn().name}`); } }, `Back to ${sd.name}`) : "";
       const slot = (label, x, extra, ...more) => h("div", { class: "df-slot" }, h("div", { class: "df-spic" }, photo({ image: x.image, name: x.name })),
         h("div", { class: "df-sinfo" }, h("small", null, label), h("b", null, x.name), extra ? h("span", null, plain(extra)) : "", ...more));
-      load.replaceChildren(
+      morph(load, [
         slot("Clicking As", me, me.v2 ? "This phase's Dawn" : `Lv ${C.mineLv(me.id)} · ${abilityText(me, Math.max(1, C.mineLv(me.id)))}`, back),
-        ...(disp.gift ? [slot("Displayed As", disp, "A gift Dawn: on the clicker and your profile")] : []));   // (only with a gift Dawn displayed)
+        ...(disp.gift ? [slot("Displayed As", disp, "A gift Dawn: on the clicker and your profile")] : [])]);   // (only with a gift Dawn displayed)
       load.classList.toggle("one", !disp.gift);
       // the current phase's Dawn, at the top
       const phaseOk = sd && (sd.v2 || C.mineHas(sd));
@@ -1417,13 +1417,13 @@ function startDawnClicker() {
       if (phaseOk) phaseBox.replaceChildren(h("h3", { class: "fsec" }, plain(`This Phase's Dawn: ${sd.name}`)), h("ul", { class: "df-grid" }, sd.v2 ? phaseTile(sd) : dawnTile(sd)));
       load.classList.toggle("serumcard", C.boostedDawn(me));
       const resist = C.hogsStage() && !C.s.v2.egg.won ? C.resistance() : null;
-      nums.replaceChildren(
+      morph(nums, [
         h("div", null, h("b", null, fmt(size)), h("small", null, "Dawn Servants")),
         h("div", null, h("b", { class: "blue" }, fmt(G.army.servants.reduce((t, a) => t + C.dist(a), 0))), h("small", null, `${distWord()}s`)),
         h("div", null, h("b", { class: "gold" }, fmt(C.rate.army)), h("small", null, "Earned per Second")),
-        ...(resist != null ? [h("div", null, h("b", { class: "pink" }, fmt(resist)), h("small", null, "Resistance Strength"))] : []));
-      tabs.replaceChildren(...T.map(([id, label, n]) => h("button", { type: "button", role: "tab", class: "df-tab" + (id === forceTab ? " on" : ""), "aria-selected": String(id === forceTab),
-        onclick: () => { forceTab = id; redraw(); } }, plain(label), h("span", null, String(n)))));
+        ...(resist != null ? [h("div", null, h("b", { class: "pink" }, fmt(resist)), h("small", null, "Resistance Strength"))] : [])]);
+      morph(tabs, [...T.map(([id, label, n]) => h("button", { type: "button", role: "tab", class: "df-tab" + (id === forceTab ? " on" : ""), "aria-selected": String(id === forceTab),
+        onclick: () => { forceTab = id; redraw(); } }, plain(label), h("span", null, String(n))))]);
       setPlain(info, forceTab === "servants" ? "Recruit Dawn Servants to earn Dawns for you. Each Dawn levels up from her part in your progress."
         : forceTab === "mine" ? "Your Dawns that don't serve in the Force. Click as any of them: the one you click as earns XP from your clicks."
         : forceTab === "hogs" ? `Recruit Dawnhogs, then add them to the Resistance Force to slow ${EGG.name} down. They don't earn while they're in it.`
@@ -1432,7 +1432,7 @@ function startDawnClicker() {
       const list = forceTab === "servants" ? servants.map(dawnTile)
         : forceTab === "mine" ? others.map(dawnTile)
         : forceTab === "hogs" ? hogs.map(hogTile) : forceTab === "heroes" ? heroes.map(heroTile) : gifts.map(giftTile);
-      grid.replaceChildren(...(list.length ? list : [h("li", { class: "df-empty" }, plain(forceTab === "servants" ? "No Dawn Servants yet." : "Nothing here yet."))]));
+      morph(grid, [...(list.length ? list : [h("li", { class: "df-empty" }, plain(forceTab === "servants" ? "No Dawn Servants yet." : "Nothing here yet."))])]);
     }];
     // the phase's own Dawn in Verse 2 (not one of your Dawns): click as her
     function phaseTile(x) {
@@ -3007,16 +3007,16 @@ function startDawnClicker() {
         drawLevel();
         const cap = Math.min(all, C.shaftCap());
         slider.max = String(cap); if (document.activeElement !== slider) slider.value = String(m);
-        crewTop.replaceChildren(h("div", null, h("small", null, "Miners in the Dawn Mine"), h("b", null, `${fmt(m)} of ${fmt(cap)}`), m ? h("span", { class: "gsub minesplit" }, `${fmt(C.searchers())} Searching · ${fmt(C.diggers())} Digging`) : "", h("span", { class: "gsub" }, plain(all > C.shaftCap() ? `The Dawn Mine fits ${fmt(C.shaftCap())} (you have ${fmt(all)} collectors)` : `You have ${fmt(all)} collectors`))),
-          h("div", null, h("small", null, `${G.compound.name} from the Rest`), h("b", { class: "blue" }, `${fmt(C.cdRate())} per Second`)));
+        morph(crewTop, [h("div", null, h("small", null, "Miners in the Dawn Mine"), h("b", null, `${fmt(m)} of ${fmt(cap)}`), m ? h("span", { class: "gsub minesplit" }, `${fmt(C.searchers())} Searching · ${fmt(C.diggers())} Digging`) : "", h("span", { class: "gsub" }, plain(all > C.shaftCap() ? `The Dawn Mine fits ${fmt(C.shaftCap())} (you have ${fmt(all)} collectors)` : `You have ${fmt(all)} collectors`))),
+          h("div", null, h("small", null, `${G.compound.name} from the Rest`), h("b", { class: "blue" }, `${fmt(C.cdRate())} per Second`))]);
         setPlain(crewNote, !all ? `Make ${DCR.miner}s in the ${D.armyName} first (they're your collectors), then send them down here.` : !m ? "Send some miners down to start finding ores." : waiting >= DCR.waiting ? `The mine is full: dig out what's waiting so your miners can find more.` : "");
         drawCave();
         setPlain(caveNote, waiting ? "Click an ore to send your miners to dig it out" : digging && m ? "Your miners are digging…" : digging ? "Put miners in the Dawn Mine to keep digging" : m ? "Your miners are searching…" : "");
         const sm = C.searchers(), crewF = 1 - Math.exp(-sm / DCR.crew);
-        hunt.replaceChildren(...C.oresNow().map(o => h("div", { class: "huntrow" }, pixImg(Pix.block(o.id)), h("div", null, h("b", null, o.name), h("small", null, !m ? "No miners" : !sm ? plain("Everyone's digging") : plain(`About every ${every(o.every / crewF / C.findTimes() / C.shaftLuck(o.id))}`))),
-          h("span", { class: "bar" }, h("i", { style: `width:${Math.floor(cr.found[o.id] * 100)}%;background:${o.color}` })))));
-        hotbar.replaceChildren(...C.oresNow().map(o => h("span", { class: "slot" }, pixImg(Pix.ore(o.id)), h("b", null, fmt(cr.ores[o.id])), h("small", null, o.name))),
-          h("button", { type: "button", class: "small gocraft", onclick: () => segBtns[1].click() }, pixImg(Pix.block("table")), "Crafting Table"));
+        morph(hunt, [...C.oresNow().map(o => h("div", { class: "huntrow" }, pixImg(Pix.block(o.id)), h("div", null, h("b", null, o.name), h("small", null, !m ? "No miners" : !sm ? plain("Everyone's digging") : plain(`About every ${every(o.every / crewF / C.findTimes() / C.shaftLuck(o.id))}`))),
+          h("span", { class: "bar" }, h("i", { style: `width:${Math.floor(cr.found[o.id] * 100)}%;background:${o.color}` }))))]);
+        morph(hotbar, [...C.oresNow().map(o => h("span", { class: "slot" }, pixImg(Pix.ore(o.id)), h("b", null, fmt(cr.ores[o.id])), h("small", null, o.name))),
+          h("button", { type: "button", class: "small gocraft", onclick: () => segBtns[1].click() }, pixImg(Pix.block("table")), "Crafting Table")]);
       } else drawCraft();
     }
     return [[head, sub, mineBox, craftBox], drawMine];
@@ -3081,13 +3081,13 @@ function startDawnClicker() {
     const progress = vn > 1 ? Math.floor((C.s.v2.stage + (C.s.v2.egg?.won ? 1 : 0)) / v2len * 100) : Math.floor(v1Got / v1Phases * 100);
     const drawStats = () => {
       const cum = (C.s.lvHist || []).reduce((t, x) => t + x, 0) + C.s.level;
-      stats.replaceChildren(
+      morph(stats, [
         h("div", { class: "dvcum" }, h("small", null, "Cumulative Level"), h("b", null, cum.toLocaleString("en-US"))),
         h("div", { class: "dvgrid" },
           stat("Verses Completed", String(vn - 1), "green"), stat(`Verse ${vn} Progress`, progress + "%", "gold"),
           stat("Time Played", hours(C.s.stats.time)), stat("Dawns Earned All Time", fmt(C.s.stats.earned), "gold"),
           stat("Total Clicks", fmt(C.s.stats.clicks)), stat("Dawns Collected", `${mineGot} of ${mineAll.length}`, "purple"),
-          stat("Phases Cleared", fmt(Math.max(0, phasesCleared)), "green wide")));
+          stat("Phases Cleared", fmt(Math.max(0, phasesCleared)), "green wide"))]);
     };
     drawStats();
     // a verse's stages: each one opens to show its Dawns on a line, with the boss at the end

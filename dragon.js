@@ -8,7 +8,7 @@
      a red marker shows where she'll land, so get out of the way.
    - Now and then she PERCHES on the portal in the middle. Get under her and click her to strike with your
      sword (it hits much harder than arrows). Her breath sweeps one side while she's perched: stay on the other side, or right under her.
-   - ENDERMEN show up. Don't keep your cursor on one, or it gets angry and comes for you. Click an angry one
+   - ENDERDAWNS show up. Don't keep your cursor on one, or it gets angry and comes for you. Click an angry one
      a few times (up close) to get rid of it; it drops an orb that heals you.
    - Press E (or the apple button) to eat a Glawn Apple and heal.
    Below half her health she gets angry: faster, more fireballs, shorter perches.
@@ -27,7 +27,7 @@ const Dragon = (() => {
       const cv = el("canvas", "drcanvas"); let g = cv.getContext("2d");
       root.append(cv);
       document.body.append(root);
-      const dragonPic = img(DR.image), mePic = img(dawn.image);
+      const dragonPic = img(DR.image), mePic = img(dawn.image), enderPic = img("images/v2/dawncraft/ender-dawn.jpg");
       const swordPic = img(Pix.item("sword", stats.sword?.tier || "wood")), applePic = img(Pix.item("apple"));
       let W = 0, H = 0, GY = 0, dpr = 1;
       function size() {
@@ -105,7 +105,7 @@ const Dragon = (() => {
       const who = el("p", "drwho", `The ${DR.name} is waiting.`);
       const how = el("ul", "drhow");
       for (const t of ["Move with your mouse (or A/D). Jump with Space.", "Click to shoot arrows. Break the End Crystals first: they heal her.",
-        "When she perches in the middle, get under her and click her to strike with your sword.", "Dodge her fireballs, her breath and her dives. Don't stare at the Endermen.",
+        "When she perches in the middle, get under her and click her to strike with your sword.", "Dodge her fireballs, her breath and her dives. Don't stare at the Enderdawns.",
         "Hold click to charge a power arrow: it pierces and hits three times as hard.", "Press Shift (or Dash) to dash through attacks.",
         "Click a fireball right next to you to knock it back at her.", "Press E to eat a Glawn Apple."]) how.append(el("li", null, t));
       const st = el("div", "drstats");
@@ -153,7 +153,7 @@ const Dragon = (() => {
         me.apples--; me.eat = 1.1; sound("a-chomp");
       }
       function giveUp() { if (state === "play") end(false); }
-      // a click: sword strike if she's perched right above you, a hit on an angry Enderman next to you, or an arrow
+      // a click: sword strike if she's perched right above you, a hit on an angry Enderdawn next to you, or an arrow
       function click(x, y, instant) {
         const near = Math.abs(D.x - me.x) < 170 && D.mode === "perch";
         if (near && Math.hypot(x - D.x, y - D.y) < 120) { if (me.swing <= 0) strike(); return; }   // (one swing at a time)
@@ -320,13 +320,13 @@ const Dragon = (() => {
           if (a.y > GY || a.x < -50 || a.x > W + 50) a.life = 0;
         }
         arrows = arrows.filter(a => a.life > 0);
-        // Endermen: they wander; staring at one makes it angry
+        // Enderdawns: they wander; staring at one makes it angry
         nextMan -= dt;
         if (state === "play" && nextMan <= 0 && men.filter(m => !m.gone).length < 2) { const x = rnd(60, W - 60); men.push({ x, hp: 3, angry: false, t: 0, dir: Math.random() < .5 ? -1 : 1, flash: 0 }); burst(x, GY - 60, "#c45cff", 14); sound("zap", .4); nextMan = rnd(14, 20); }
         for (const m of men) {
           if (m.gone) continue;
           m.t += dt; m.flash = Math.max(0, m.flash - dt);
-          const looked = Math.abs(mx - m.x) < 26 && my > GY - 150 && my < GY;
+          const looked = Math.abs(mx - m.x) < 26 && my > GY - 160 && my < GY;
           if (!m.angry) {
             m.x = clamp(m.x + m.dir * 40 * dt, 40, W - 40); if (Math.random() < dt * .4) m.dir *= -1;
             m.stare = looked ? (m.stare || 0) + dt : Math.max(0, (m.stare || 0) - dt);
@@ -346,7 +346,7 @@ const Dragon = (() => {
           hintAt = performance.now() + 400;
           setHint(D.mode === "perch" ? (Math.abs(me.x - D.x) < 170 ? "Strike! Click her with your sword" : "She's perched! Get under her and click her")
             : D.mode === "warn" ? "She's about to dive! Get away from the red marker"
-            : men.some(m => m.angry) ? "An angry Enderman! Click it up close"
+            : men.some(m => m.angry) ? "An angry Enderdawn! Click it up close"
             : deflects < 2 && balls.some(b => !b.back && Math.hypot(b.x - me.x, b.y - me.y) < 260) ? "Click the fireball as it reaches you to knock it back!"
             : crystalsLeft() ? "Shoot the End Crystals on the pillars: they heal her"
             : me.hp <= 6 && me.apples ? "Low health! Press E to eat a Glawn Apple" : "Shoot her as she flies, and wait for her to perch");
@@ -404,16 +404,21 @@ const Dragon = (() => {
         // her shadow, then her
         if (D.mode !== "dead") { const sh = clamp(1 - (GY - D.y) / H, .2, 1); g.fillStyle = `rgba(0,0,0,${.35 * sh})`; g.beginPath(); g.ellipse(D.x, GY + 4, 90 * sh, 12 * sh, 0, 0, Math.PI * 2); g.fill(); }
         drawDragon();
-        // Endermen
+        // Enderdawns: a tall black Ender body with Ender Dawn's face for a head (glowing pink and shaking when angry)
         for (const m of men) {
-          const x = m.x, y = GY, tw = Math.sin(m.t * 6) * 3;
+          const x = m.x, y = GY, tw = Math.sin(m.t * 6) * 3, jx = m.angry ? rnd(-1.5, 1.5) : 0, HS = 38;
           g.fillStyle = m.flash ? "#fff" : "#0c0810";
           g.fillRect(x - 3 - 8, y - 70, 6, 70 + tw); g.fillRect(x + 8 - 3, y - 70, 6, 70 - tw);
-          g.fillRect(x - 14, y - 120, 28, 52); g.fillRect(x - 15, y - 148, 30, 30);
+          g.fillRect(x - 14, y - 120, 28, 52);
           g.fillRect(x - 22, y - 118, 6, 56); g.fillRect(x + 16, y - 118, 6, 56);
-          g.fillStyle = m.angry ? "#ff4ad8" : "#d070ff"; g.fillRect(x - 12, y - 134, 9, 3); g.fillRect(x + 3, y - 134, 9, 3);
-          if (m.angry) { g.fillStyle = "#ffffff"; g.fillRect(x - 8, y - 126, 16, 6); }
-          if ((m.stare || 0) > .1 && !m.angry) { g.strokeStyle = `rgba(255,80,220,${m.stare})`; g.lineWidth = 2; g.strokeRect(x - 26, y - 154, 52, 156); }
+          // her head
+          const hx = x - HS / 2 + jx, hy = y - 120 - HS;
+          if (m.angry) { const gl = g.createRadialGradient(hx + HS / 2, hy + HS / 2, 6, hx + HS / 2, hy + HS / 2, 40); gl.addColorStop(0, "rgba(255,74,216,.55)"); gl.addColorStop(1, "rgba(255,74,216,0)"); g.fillStyle = gl; g.fillRect(hx - 22, hy - 22, HS + 44, HS + 44); }
+          if (enderPic.complete && enderPic.naturalWidth) { const s2 = enderPic.naturalWidth; g.drawImage(enderPic, s2 * .34, s2 * .03, s2 * .44, s2 * .44, hx, hy, HS, HS); }
+          else { g.fillStyle = "#0c0810"; g.fillRect(hx, hy, HS, HS); }
+          if (m.flash) { g.fillStyle = "rgba(255,255,255,.8)"; g.fillRect(hx, hy, HS, HS); }
+          g.strokeStyle = m.angry ? "#ff4ad8" : "#1c1028"; g.lineWidth = m.angry ? 3 : 2; g.strokeRect(hx, hy, HS, HS);
+          if ((m.stare || 0) > .1 && !m.angry) { g.strokeStyle = `rgba(255,80,220,${m.stare})`; g.lineWidth = 2; g.strokeRect(x - 26, y - 164, 52, 166); }
         }
         // XP orbs
         for (const o of orbs) { const gr = g.createRadialGradient(o.x, o.y, 1, o.x, o.y, 14); gr.addColorStop(0, "#f8ff9a"); gr.addColorStop(1, "rgba(120,255,60,0)"); g.fillStyle = gr; g.fillRect(o.x - 14, o.y - 14, 28, 28); }
@@ -715,7 +720,7 @@ const Dragon = (() => {
       size();
       draw(); drawHud();
       if (!calm) summon(); else themeIn();
-      Dragon.now = { D, me, crystals, men, hurtDragon, end, get balls() { return balls; } };   // (for testing)
+      Dragon.now = { D, me, crystals, hurtDragon, end, get men() { return men; }, get balls() { return balls; } };   // (for testing)
     });
   }
   const Dragon = { fight, now: null };

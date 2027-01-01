@@ -57,7 +57,13 @@ const Battle = (() => {
           card("Move and Jump", "A and D (or the arrow keys) to move, W or Space to jump, and jump again in the air. S drops through platforms"),
           card("Attack", "J or click for a Dawn Slap. Hold up for a Rising Dawn, or down in the air for a Dawn Stomp"),
           card("Dawn Smash", "K or right-click. Hold it to charge a huge hit that sends Dawns flying"),
-          card("Special and Guard", "L fires a Dawn Beam. Up + L is Dawnrise, to get back to the island. Shift guards with a Compound D shield")),
+          card("Special and Guard", "L fires a Dawn Beam. Up + L is Dawnrise, to get back to the island. Shift guards with a Compound D shield"),
+          card("Dodge", "Shift with a direction rolls, and Shift in the air is an air dodge. Nothing can hit you while you dodge"),
+          card("Dawn Burst", "Hitting fills your Dawn Meter. When it's full, press I for a giant beam that blasts your opponent. Dodge theirs!"),
+          card("Items", "Grab a Dawn Hammer for harder hits, a Glawn Apple to heal, or an Egg Bomb to throw with your attack button"),
+          card("The Dawnverse", "Watch for red marks on the island: lightning strikes there a moment later"),
+          card("Combos", "Three Dawn Slaps in a row end in a Dawn Flurry. A Rising Dawn then a Dawn Stomp is a Meteor Stomp that spikes them down"),
+          card("Dawn Abilities", "Some Dawns have their own ability (O): Dawnku's Kamehawn, Dawnsenberg's Crystal Storm, Temu Dawn's Temu Lasers and Kid Dawn's Tantrum. More Dawns get theirs soon")),
         h("div", { class: "btlpay" }, h("h3", { class: "fsec" }, "Rewards"),
           h("div", { class: "btlpaygrid" }, ...[["Win a Fight", BT().duel.dust.win], ["Beat a Bot Dawn", BT().duel.dust.winBot], ["Each Knockout (vs Players)", BT().duel.dust.ko]].filter(([, s]) => s > 0).map(([n, s]) =>
             h("div", null, h("small", null, n), h("b", null, plain(`${fmt(s * C.casUnit())} David Dust`))))),
@@ -69,7 +75,7 @@ const Battle = (() => {
         h("div", { class: "btlwep" }, h("canvas", { class: "btlwepart", width: 120, height: 80, "data-k": id }), h("b", null, GUNS[id]?.[0] || (id === "med" ? "Dawn Brew" : "Compound D")), h("small", null, plain(t))))));
       else body.replaceChildren(h("div", { class: "btlrec" }, ...[["Battle Level", String(L.level)], ["Matches", fmt(b.played)], ["Wins", fmt(b.wins)], ["Knockouts", fmt(b.kills)],
         ["Best Place", b.best ? `#${b.best}` : "—"], ["Super Dawn Bros Fights", fmt(b.duels)], ["Super Dawn Bros Wins", fmt(b.duelWins)], ["Super Dawn Bros Knockouts", fmt(b.duelKos)], ["David Dust Won", fmt(b.dust)]].map(([n, v]) => h("div", null, h("b", null, v), h("small", null, n)))));
-      body.querySelectorAll(".btlwepart").forEach(cv => drawLootArt(cv.getContext("2d"), cv.dataset.k, 60, 40, 1.6));
+      body.querySelectorAll(".btlwepart").forEach(cv => paneArt(cv));
     }];
   }
   const card = (t, d) => h("div", { class: "btlcard" }, h("b", null, t), h("small", null, plain(d)));
@@ -286,8 +292,8 @@ const Battle = (() => {
     // the weapon, pointing where she aims
     const gc = GUNS[d.g]?.[1] || "#ccc";
     g.save(); g.translate(x, y); g.rotate(aim);
-    if (d.g === "fists") { g.fillStyle = "#f2c9a8"; g.beginPath(); g.arc(R + 6, 10, 7, 0, 7); g.arc(R + 6, -10, 7, 0, 7); g.fill(); }
-    else { const len = { sniper: 44, rifle: 36, launcher: 38, scatter: 30, blaster: 26 }[d.g] || 28; g.fillStyle = "#1a1626"; g.fillRect(R - 4, -6, len, 12); g.fillStyle = gc; g.fillRect(R - 4, -3, len - 6, 6); }
+    if (d.g === "fists") { g.translate(R + 2, 0); drawGun(g, "fists", performance.now()); }
+    else { g.translate(R - 8, 0); if (Math.abs(aim) > Math.PI / 2) g.scale(1, -1); drawGun(g, d.g, performance.now()); }   // (flipped when she aims left, so it's never upside down)
     g.restore();
     // her picture, in a ring
     g.save(); g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.closePath(); g.fillStyle = "#2a1f45"; g.fill(); g.clip();
@@ -298,6 +304,72 @@ const Battle = (() => {
     // health and name
     g.fillStyle = "#0008"; g.fillRect(x - 26, y - R - 16, 52, 7); g.fillStyle = d.hp > 50 ? "#7dffa8" : d.hp > 25 ? "#ffd34a" : "#ff5a6a"; g.fillRect(x - 26, y - R - 16, 52 * d.hp / 100, 7);
     g.font = "700 13px system-ui, sans-serif"; g.textAlign = "center"; g.fillStyle = "#fff"; g.shadowColor = "#000"; g.shadowBlur = 4; g.fillText(mine ? "You" : d.n, x, y - R - 22); g.shadowBlur = 0;
+  }
+  // the weapons, drawn pointing right from the grip: each one its own Dawn tech, with glowing energy parts
+  function drawGun(c, k, t) {
+    const glow = (col, b = 12) => { c.shadowColor = col; c.shadowBlur = b; }, nog = () => { c.shadowBlur = 0; };
+    const pulse = .6 + .4 * Math.sin(t / 180);
+    c.save(); c.lineJoin = "round";
+    if (k === "fists") {   // Dawn Knuckles: golden gauntlets with a glowing D
+      for (const y of [-10, 10]) { c.save(); c.translate(0, y);
+        const gg = c.createLinearGradient(-6, -8, 10, 8); gg.addColorStop(0, "#fff3b0"); gg.addColorStop(1, "#c98a00");
+        glow("#ffd34a", 10 * pulse); c.fillStyle = gg; c.beginPath(); c.roundRect(-7, -8, 16, 16, 5); c.fill(); nog();
+        c.fillStyle = "#8a5a00"; for (let f = 0; f < 3; f++) c.fillRect(7, -6 + f * 4.5, 3, 3);
+        c.fillStyle = "#7a3cc4"; c.font = "900 8px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("D", 1, .5); c.restore(); }
+    } else if (k === "blaster") {   // Dawn Blaster: a sleek white pistol with a glowing coil and an emitter ring
+      c.fillStyle = "#4a3f78"; c.beginPath(); c.roundRect(2, 2, 9, 14, 3); c.fill();
+      const bg = c.createLinearGradient(0, -8, 0, 6); bg.addColorStop(0, "#ffffff"); bg.addColorStop(1, "#c9c2e0");
+      c.fillStyle = bg; c.beginPath(); c.moveTo(0, -7); c.lineTo(28, -7); c.quadraticCurveTo(34, -4, 30, 3); c.lineTo(0, 4); c.closePath(); c.fill();
+      glow("#ffd34a", 14 * pulse); c.fillStyle = `rgba(255,211,74,${.7 + .3 * pulse})`; for (let i = 0; i < 4; i++) c.fillRect(6 + i * 5, -5, 3, 7); nog();
+      c.strokeStyle = "#7a3cc4"; c.lineWidth = 2; c.beginPath(); c.moveTo(1, -7); c.lineTo(27, -7); c.stroke();
+      glow("#ffd34a", 16); c.strokeStyle = "#ffe27a"; c.lineWidth = 2.5; c.beginPath(); c.ellipse(33, -2, 2.5, 5, 0, 0, 7); c.stroke(); nog();
+    } else if (k === "scatter") {   // David Dust Scatter: a chunky gun with a gold drum of glittering shards and a wide muzzle
+      c.fillStyle = "#6b4a2a"; c.beginPath(); c.roundRect(0, 2, 10, 14, 3); c.fill();
+      c.fillStyle = "#4a3a7a"; c.beginPath(); c.roundRect(0, -8, 40, 12, 3); c.fill();
+      c.fillStyle = "#6a58a0"; c.beginPath(); c.moveTo(38, -10); c.lineTo(50, -14); c.lineTo(50, 8); c.lineTo(38, 6); c.closePath(); c.fill();
+      const dg = c.createRadialGradient(18, 4, 2, 18, 4, 11); dg.addColorStop(0, "#fff3b0"); dg.addColorStop(1, "#d98a00"); glow("#ff9a2e", 10); c.fillStyle = dg; c.beginPath(); c.arc(18, 5, 10, 0, 7); c.fill(); nog();
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + t / 400; c.fillStyle = i % 2 ? "#ffffff" : "#ff9a2e"; c.beginPath(); c.arc(18 + Math.cos(a) * 6, 5 + Math.sin(a) * 6, 1.6, 0, 7); c.fill(); }
+      glow("#ff9a2e", 12 * pulse); c.fillStyle = "#ffb84a"; for (const y of [-9, -3, 3]) c.fillRect(48, y, 3, 3); nog();
+    } else if (k === "rifle") {   // Dawnchine Gun: a long dark rifle with glowing green vents, a magazine and a muzzle brake
+      c.fillStyle = "#3d3366"; c.beginPath(); c.moveTo(-6, -2); c.lineTo(4, -6); c.lineTo(4, 6); c.lineTo(-6, 8); c.closePath(); c.fill();
+      c.fillStyle = "#4a3f78"; c.beginPath(); c.roundRect(2, -6, 44, 11, 2); c.fill();
+      c.fillStyle = "#5d528e"; c.fillRect(46, -3, 14, 5); c.fillStyle = "#3d3366"; c.fillRect(58, -5, 6, 9);
+      c.fillStyle = "#3d3366"; c.save(); c.translate(20, 5); c.rotate(.2); c.fillRect(0, 0, 8, 13); c.restore();
+      c.fillStyle = "#6e62a0"; c.fillRect(10, -9, 24, 3);
+      glow("#7dffa8", 12 * pulse); c.fillStyle = `rgba(125,255,168,${.6 + .4 * pulse})`; for (let i = 0; i < 5; i++) c.fillRect(8 + i * 7, -3, 4, 4); nog();
+    } else if (k === "sniper") {   // Dawnsenberg's Long Shot: a very long barrel, a big scope with a glinting lens, gold trim and a bipod
+      c.fillStyle = "#4a3a7a"; c.beginPath(); c.moveTo(-8, 0); c.lineTo(6, -5); c.lineTo(6, 6); c.lineTo(-8, 9); c.closePath(); c.fill();
+      c.fillStyle = "#564a8a"; c.beginPath(); c.roundRect(4, -5, 34, 10, 2); c.fill();
+      c.fillStyle = "#6e62a0"; c.fillRect(38, -2.5, 38, 5); c.fillStyle = "#ffd34a"; c.fillRect(38, -3, 3, 6); c.fillRect(56, -3, 2, 6); c.fillRect(72, -3.5, 5, 7);
+      c.fillStyle = "#3d3366"; c.beginPath(); c.roundRect(12, -14, 24, 8, 3); c.fill(); c.fillRect(20, -7, 3, 3);
+      glow("#7dd3fc", 14 * pulse); c.fillStyle = "#7dd3fc"; c.beginPath(); c.ellipse(36, -10, 2.2, 4, 0, 0, 7); c.fill(); nog();
+      c.strokeStyle = "#6e62a0"; c.lineWidth = 2; c.beginPath(); c.moveTo(42, 2); c.lineTo(38, 12); c.moveTo(42, 2); c.lineTo(48, 12); c.stroke();
+      c.strokeStyle = `rgba(125,211,252,${.25 * pulse})`; c.lineWidth = 1; c.beginPath(); c.moveTo(77, 0); c.lineTo(140, 0); c.stroke();
+    } else if (k === "launcher") {   // David Stone Launcher: a bulky tube with a glowing David Stone in its chamber window
+      c.fillStyle = "#3d3366"; c.beginPath(); c.roundRect(4, 4, 8, 12, 3); c.fill();
+      const tg = c.createLinearGradient(0, -10, 0, 10); tg.addColorStop(0, "#5a4a8a"); tg.addColorStop(1, "#4a3a7a");
+      c.fillStyle = tg; c.beginPath(); c.roundRect(-4, -10, 52, 20, 6); c.fill();
+      c.fillStyle = "#3d3366"; c.fillRect(46, -12, 10, 24); c.fillStyle = "#ffd34a"; c.fillRect(-4, -10, 4, 20); c.fillRect(42, -10, 3, 20);
+      c.fillStyle = "#1a1430"; c.beginPath(); c.roundRect(16, -6, 18, 12, 3); c.fill();
+      glow("#c084fc", 16 * pulse); c.fillStyle = "#c084fc"; c.beginPath(); c.moveTo(25, -5); c.lineTo(31, 0); c.lineTo(25, 5); c.lineTo(19, 0); c.closePath(); c.fill(); nog();
+      c.fillStyle = "#ffffff99"; c.beginPath(); c.moveTo(25, -4); c.lineTo(27, -1); c.lineTo(25, 0); c.closePath(); c.fill();
+    }
+    c.restore();
+  }
+  // the Weapons page: each weapon big, on a glow of its own color (it keeps gently glowing)
+  function paneArt(cv) {
+    const k = cv.dataset.k, c = cv.getContext("2d"), W2 = cv.width, H2 = cv.height;
+    if (k === "med" || k === "shield") return drawLootArt(c, k, W2 / 2, H2 / 2, 1.6);
+    const draw2 = () => {
+      if (!cv.isConnected) return;
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W2, H2);
+      const col = GUNS[k]?.[1] || "#fff", gl = c.createRadialGradient(W2 / 2, H2 / 2, 4, W2 / 2, H2 / 2, W2 * .55); gl.addColorStop(0, col + "55"); gl.addColorStop(1, col + "00");
+      c.fillStyle = gl; c.fillRect(0, 0, W2, H2);
+      const w0 = { sniper: 78, rifle: 66, launcher: 58, scatter: 52, blaster: 36, fists: 20 }[k] || 50, sc = Math.min((W2 - 16) / w0, 2.2);
+      c.translate(W2 / 2 - (k === "fists" ? 2 : w0 / 2) * sc, H2 / 2 + 2); c.scale(sc, sc); c.rotate(k === "fists" ? 0 : -.12); drawGun(c, k, performance.now());
+      requestAnimationFrame(draw2);
+    };
+    draw2();
   }
   function drawLootArt(c, k, x, y, s) {
     c.save(); c.translate(x, y); c.scale(s, s);
@@ -310,9 +382,8 @@ const Battle = (() => {
       c.fillStyle = "#94a3b8"; c.fillRect(-6, -18, 12, 5); c.shadowColor = "#38bdf8"; c.shadowBlur = 12; c.strokeStyle = "#7dd3fc"; c.lineWidth = 1.5; c.beginPath(); c.roundRect(-8, -15, 16, 30, 7); c.stroke(); c.shadowBlur = 0;
     }
     else { const col = GUNS[k]?.[1] || "#fff", len = { sniper: 40, rifle: 34, launcher: 34, scatter: 28, blaster: 24, fists: 16 }[k] || 26; c.rotate(-0.4);
-      if (k === "fists") { c.fillStyle = "#f2c9a8"; c.beginPath(); c.ellipse(0, 0, 11, 14, 0, 0, 7); c.fill(); for (let f = 0; f < 4; f++) { c.beginPath(); c.ellipse(-7 + f * 4.6, -14, 2.4, 6, 0, 0, 7); c.fill(); } }   // (a Dawn Slap: an open hand)
-      else { c.fillStyle = "#1a1626"; c.fillRect(-len / 2, -6, len, 12); c.fillStyle = col; c.fillRect(-len / 2 + 3, -3, len - 6, 6); c.fillStyle = "#1a1626"; c.fillRect(-len / 2 + 4, 4, 7, 10);
-        c.fillStyle = "#f2b100"; c.beginPath(); c.roundRect(len / 2 - 10, -9, 9, 9, 2); c.fill(); c.fillStyle = "#3a1d6e"; c.font = "900 7px system-ui"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("D", len / 2 - 5.5, -4.2); }
+      if (k !== "fists") { const sc0 = { sniper: .56, rifle: .62, launcher: .66, scatter: .72, blaster: .9 }[k] || .7, w0 = { sniper: 76, rifle: 64, launcher: 58, scatter: 50, blaster: 38 }[k] || 50; c.save(); c.scale(sc0, sc0); c.translate(-w0 / 2, 2); drawGun(c, k, performance.now()); c.restore(); }
+      else { c.save(); c.translate(-6, 0); drawGun(c, "fists", performance.now()); c.restore(); }
       c.shadowColor = col; c.shadowBlur = 12; c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 24, 0, 7); c.rotate(0.4); c.stroke(); }
     c.restore();
   }
@@ -344,7 +415,7 @@ const Battle = (() => {
       M.over.r?.levels ? h("p", null, plain(`Battle Level ${M.over.r.level}! +${fmt(M.over.r.levelDust)} David Dust`)) : "",
       h("div", { class: "row" }, h("button", { type: "button", onclick: () => close() }, "Back"), h("button", { class: "main", type: "button", onclick: async () => { close(); await start(); } }, "Play Again")))
       : M.lost ? h("div", { class: "btlend" }, h("b", null, "Lost Connection"), h("p", null, plain("The battle can't be reached right now.")), h("div", { class: "row" }, h("button", { class: "main", type: "button", onclick: close }, "Back"))) : "";
-    hud.replaceChildren(top, feed, bars, end);
+    morph(hud, [top, feed, bars, end]);
   }
 
   function init(api) { host = api; C = api.C; Bros.init(api, picOf); }

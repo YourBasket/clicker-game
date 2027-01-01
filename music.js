@@ -617,12 +617,14 @@ const Music = (() => {
   }
 
   /* ---------- playing live ---------- */
+  const AHEAD = 1.5;
   function tick() {
     if (!ctx || ctx.state !== "running") return;
     fading = fading.filter(f => f.until > ctx.currentTime);
     for (const p of cur ? [cur, ...fading] : fading) {
       if (p.t < ctx.currentTime) p.t = ctx.currentTime + .05;   // fell behind
-      while (p.t < ctx.currentTime + .2 && (!p.until || p.t < p.until)) { play(ctx, p.bus, p.s, p.step++, p.t); p.t += p.s.step; }
+      // (notes are queued 1.5 seconds ahead, so the song keeps going even if the page is busy for a moment, like while you click fast)
+      while (p.t < ctx.currentTime + AHEAD && (!p.until || p.t < p.until)) { play(ctx, p.bus, p.s, p.step++, p.t); p.t += p.s.step; }
     }
   }
   function stop() {
