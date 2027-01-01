@@ -3327,3 +3327,5 @@ body.summoning #chatCol, body.summoning .toasts { visibility: hidden; }
 .brsabil.ready { color: #7dd3fc; text-shadow: 0 0 8px #38bdf8; }
 .brsb-abil { display: none; }
 .haskit .brsb-abil { display: inline-flex; }
+/* the stock list: with more companies it scrolls instead of stretching the page */
+@media (min-width: 901px) { .stkgrid { align-items: start; } .stklist { max-height: 640px; overflow-y: auto; scrollbar-width: thin; } }

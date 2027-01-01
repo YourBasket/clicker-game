@@ -194,9 +194,7 @@ const Music = (() => {
     limit.threshold.value = -10; limit.ratio.value = 12; limit.attack.value = .003; limit.release.value = .25;
     bus.gain.value = .9; bus.connect(limit); limit.connect(sfxBus);
     const t0 = ctx.currentTime + .03, len = powerUp(ctx, bus, i, t0);
-    if (cur) {   // the song gets quieter while the power-up plays
-      const g = cur.bus.gain; g.cancelScheduledValues(t0); g.setTargetAtTime(.3, t0, .08); g.setTargetAtTime(1, t0 + len - .6, .4);
-    }
+    duck(t0, len - .6);   // the song gets quieter while the power-up plays
     setTimeout(() => limit.disconnect(), (len + 1) * 1000);
   }
 
@@ -612,8 +610,26 @@ const Music = (() => {
     limit.threshold.value = -10; limit.ratio.value = 12; limit.attack.value = .003; limit.release.value = .25;
     bus.gain.value = .9; bus.connect(limit); limit.connect(sfxBus);
     const t0 = ctx.currentTime + .02, len = SFX[kind](ctx, bus, t0, arg);
-    if (cur && len > 1) { const g = cur.bus.gain; g.cancelScheduledValues(t0); g.setTargetAtTime(.3, t0, .08); g.setTargetAtTime(1, t0 + len - .5, .4); }
+    if (len > 1) duck(t0, len - .5);
     setTimeout(() => limit.disconnect(), (len + 1) * 1000);
+  }
+
+  // the song dips while a long sound plays, and comes back up once the LAST of them is over (sounds that overlap can't leave it quiet)
+  let duckEnd = 0;
+  function duck(t0, len) {
+    if (!cur) return;
+    duckEnd = Math.max(duckEnd, t0 + len);
+    const g = cur.bus.gain; g.cancelScheduledValues(t0); g.setValueAtTime(Math.max(.0001, g.value), t0); g.setTargetAtTime(.3, t0, .08); g.setTargetAtTime(1, duckEnd, .4);
+  }
+  // a safety check every second: if the browser paused the sound (another app took the speakers, headphones reconnected...)
+  // or the song was somehow left quiet, it's put right
+  function watch() {
+    if (!ctx || !on || document.hidden) return;
+    if (ctx.state !== "running" && ctx.state !== "closed") { ctx.resume().then(sync, () => {}); return; }
+    sync();
+    if (cur && !fading.includes(cur) && ctx.currentTime > duckEnd + 2 && cur.bus.gain.value < .95 && ctx.currentTime - cur.born > 2) {
+      const g = cur.bus.gain; g.cancelScheduledValues(ctx.currentTime); g.setValueAtTime(Math.max(.0001, g.value), ctx.currentTime); g.linearRampToValueAtTime(1, ctx.currentTime + .8);
+    }
   }
 
   /* ---------- playing live ---------- */
@@ -647,7 +663,7 @@ const Music = (() => {
     const bus = ctx.createGain();
     bus.gain.setValueAtTime(0, ctx.currentTime); bus.gain.linearRampToValueAtTime(1, ctx.currentTime + .4);
     bus.connect(musicBus);
-    cur = { s, bus, step: 0, t: ctx.currentTime + .05 };
+    cur = { s, bus, step: 0, t: ctx.currentTime + .05, born: ctx.currentTime }; duckEnd = 0;
   }
   function unlock() {
     if (!on) return;
@@ -657,7 +673,7 @@ const Music = (() => {
       ctx = new AC(); master = ctx.createGain(); master.connect(ctx.destination);
       musicBus = ctx.createGain(); sfxBus = ctx.createGain(); musicBus.connect(master); sfxBus.connect(master);
       setGains();
-      setInterval(tick, 25);
+      setInterval(tick, 25); setInterval(watch, 1000);
     }
     if (ctx.state !== "running") ctx.resume().then(sync, () => {});
     sync();

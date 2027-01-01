@@ -3183,7 +3183,8 @@ function startDawnClicker() {
   // letting go used to swallow the click (so buying or claiming sometimes did nothing until you clicked again).
   let pressing = false, pressT = 0;
   addEventListener("pointerdown", e => { if (e.target.closest?.("#view")) { pressing = true; clearTimeout(pressT); pressT = setTimeout(() => { pressing = false; }, 1500); } }, true);
-  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { clearTimeout(pressT); pressT = setTimeout(() => { pressing = false; }, 0); }, true);
+  // (let go right away, before the click runs, so what you bought or claimed shows the moment you click, even clicking fast)
+  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { clearTimeout(pressT); pressing = false; }, true);
   /* THE TOP BAR follows the tab you're on: each mode tab shows its own numbers (the game's tabs show Compound D and David Dust) */
   const MODE_TABS = ["arcade", "store", "locker", "stocks", "event", "battle", "dev"];
   /* THE TAB BAR follows the mode you're in: the game's tabs (Click, Helpers...) in the game, and each mode's own sections in it
@@ -4585,9 +4586,10 @@ function startDawnClicker() {
   const LK = G.lucky, rand = ([a, b]) => (a + Math.random() * (b - a)) * 1000;
   let luckyAt = Date.now() + rand(LK.every), lucky = null;
   function luckyCheck() {
-    const chip = $("luckyChip"), b = C.s.lucky.left && LK.boosts.find(x => x.id === C.s.lucky.id);
-    chip.hidden = !b;
-    if (b) set(chip, `${LK.name}: ${b.text} x${b.times} · ${Math.ceil(C.s.lucky.left)}s`);
+    // every boost running right now (they stack), each kind with how many, its total boost and the time until the next one runs out
+    const chip = $("luckyChip"), on = LK.boosts.map(b => { const L = C.s.lucky.list.filter(x => x.id === b.id); return L.length && { b, n: L.length, left: Math.min(...L.map(x => x.left)) }; }).filter(Boolean);
+    chip.hidden = !on.length;
+    if (on.length) set(chip, `${LK.name}: ` + on.map(({ b, n, left }) => `${b.text} x${fmt(C.luckyTimes(b.id))}${n > 1 ? ` (${n} stacked)` : ""} · ${Math.ceil(left)}s`).join("  ·  "));
     if (lucky || Date.now() < luckyAt) return;
     const busy = document.hidden || document.querySelector("dialog[open]") || !$("cine").hidden || !$("arena").hidden || C.fighting || snapping || Dust.active || $("gauntletfx");
     if (busy) { luckyAt = Date.now() + 5000; return; }
@@ -4601,7 +4603,8 @@ function startDawnClicker() {
       clearTimeout(leave);
       const b = C.catchLucky(); save(); draw();
       Music.sfx("slot", 4);
-      C.say(`${LK.name}! ${b.text} x${b.times} for ${LK.seconds} seconds`);
+      const n = C.s.lucky.list.filter(x => x.id === b.id).length;
+      C.say(`${LK.name}! ${b.text} x${b.times} for ${LK.seconds} seconds${n > 1 ? ` (${n} stacked: x${fmt(C.luckyTimes(b.id))})` : ""}`);
       el.classList.add("got"); setTimeout(gone, 500);
     };
     stage.append(el); lucky = el;

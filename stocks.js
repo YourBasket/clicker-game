@@ -15,7 +15,23 @@ const Stocks = (() => {
     { sym: "MINE", name: "Dawncraft Mining", about: "Iron, gold and diamonds, dug out one ore at a time.", vol: 1.3, base: 22, color: "#5fe04a" },
     { sym: "TEMU", name: "Temu Dawn Imports", about: "Cheap, everywhere, and never what it looks like.", vol: 1.6, base: 9.5, color: "#ff5a8a" },
     { sym: "DNOS", name: "Dawnos Gauntlet", about: "Six stones, one snap. The wildest stock on the board.", vol: 2, base: 240, color: "#a57bff" },
+    // newer companies (added at the end so the older ones keep their prices); "after" hides a company until you reach what it's about
+    { sym: "DJAK", name: "Dawnjack Casino", about: "Dawnjack, slots and poker nights. The house always wins… usually.", vol: 1.4, base: 48, color: "#ffd23a",
+      good: ["{n} packs every table for poker night", "A record jackpot puts {n} in the spotlight"], bad: ["A lucky streak drains {n}'s vault", "{n} runs out of Dawn Tokens"] },
+    { sym: "WARS", name: "Dawn Wars Arena", about: "Blasters, scatters and snipers for the Battle royale.", vol: 1.5, base: 31, color: "#ff6b3a",
+      good: ["{n} sells out its new sniper", "{n} hosts its biggest Battle yet"], bad: ["{n}'s launchers jam mid-match", "A storm closes {n} early"] },
+    { sym: "BROS", name: "Super Dawn Bros Inc.", about: "Platforms, combos and Dawn Bursts. Jumps when the fighters do.", vol: 1.7, base: 17, color: "#3ad1a0",
+      good: ["{n} unveils a new Dawn Ability", "A Meteor Stomp goes viral for {n}"], bad: ["{n} misses its Dawn Burst", "A bomb item blows up in {n}'s face"] },
+    { sym: "ENDR", name: "End Realm Holdings", about: "Obsidian portals and end crystals. Soars whenever she flies.", vol: 1.9, base: 72, color: "#c23aff", after: "v2:10",
+      good: ["{n} opens a new portal", "{n} lights every end crystal at once"], bad: ["Enderdawns steal {n}'s blocks", "{n} loses a crystal tower"] },
+    { sym: "HOGS", name: "Dawnhogs Academy", about: "Wands, houses and spells, taught to one Dawn class at a time.", vol: 1.1, base: 56, color: "#e0a83a", after: "v2:11",
+      good: ["{n} wins the house cup", "{n} enrolls its biggest class ever"], bad: ["A spell goes wrong at {n}", "{n} loses points from every house"] },
+    { sym: "EGGD", name: "Dr. Egg Dawn Labs", about: "Strange experiments with a lot of power behind them. Cracks easily.", vol: 2.2, base: 13, color: "#f2f0d8", after: "v2:15",
+      good: ["{n}'s latest experiment actually works", "{n}'s aura readings go off the charts"], bad: ["An experiment cracks open at {n}", "{n}'s lab shatters overnight"] },
+    { sym: "ADWN", name: "Adawngers Initiative", about: "Shields, suits and hammers. Rises every time a hero joins.", vol: 1.3, base: 190, color: "#3a6bff", after: "v2:16",
+      good: ["A new hero joins the {n}", "{n} saves the day again"], bad: ["The {n} argue in public", "{n}'s tower needs repairs"] },
   ];
+  const shown = () => LIST.filter(x => !x.after || C.lookOpen({ after: x.after }));
   const bySym = Object.fromEntries(LIST.map((x, i) => [x.sym, { ...x, seed: 7919 * (i + 3) }]));
   // the waves: how long each one takes (seconds) and how big it is
   const WAVES = [[4, .002], [30, .006], [300, .014], [1800, .03], [7200, .05], [43200, .08], [259200, .12]];
@@ -61,10 +77,10 @@ const Stocks = (() => {
   // ---------- the news ----------
   const GOOD = ["{n} smashes its targets", "{n} unveils a brand new Dawn", "Investors pile into {n}", "{n} signs a huge deal with David", "{n} doubles its David Dust output", "Analysts upgrade {n} to Must Own", "{n} wins Dawn of the Year", "{n} opens a second headquarters"];
   const BAD = ["{n} misses its targets", "Temu Dawn undercuts {n}", "{n} recalls a whole batch", "Rumors swirl around {n}", "{n} loses its biggest customer", "Analysts downgrade {n}", "{n}'s boss quits without warning", "A Dawn Force audit finds problems at {n}"];
-  function headline(n) { const list = n.up ? GOOD : BAD; return list[Math.floor(n.pick * list.length)].replace("{n}", bySym[n.sym].name); }
+  function headline(n) { const st = bySym[n.sym], list = [...(n.up ? GOOD : BAD), ...((n.up ? st.good : st.bad) || []), ...((n.up ? st.good : st.bad) || [])]; return list[Math.floor(n.pick * list.length)].replace("{n}", bySym[n.sym].name); }
   function recentNews(hours = 6) {
     const t = now(), out = [];
-    for (const st of Object.values(bySym)) for (let j = Math.floor(t / NEWS_EVERY) - Math.ceil(hours * 3600 / NEWS_EVERY); j <= Math.floor(t / NEWS_EVERY); j++) { const n = newsAt(st, j); if (n && n.t <= t) out.push(n); }
+    for (const st of shown().map(x => bySym[x.sym])) for (let j = Math.floor(t / NEWS_EVERY) - Math.ceil(hours * 3600 / NEWS_EVERY); j <= Math.floor(t / NEWS_EVERY); j++) { const n = newsAt(st, j); if (n && n.t <= t) out.push(n); }
     return out.sort((a, b) => b.t - a.t);
   }
 
@@ -120,7 +136,7 @@ const Stocks = (() => {
     g.clearRect(0, 0, w, h);
     g.font = `${11 * d}px Inter, sans-serif`; g.fillStyle = "#a89ec9"; g.strokeStyle = "#ffffff12"; g.lineWidth = d;
     for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(R, y); g.stroke(); g.fillText(money(v), R + 8 * d, y + 4 * d); }
-    for (let k = 0; k <= 4; k++) { const t = pts[Math.round(k * N / 4)][0], x = X(Math.round(k * N / 4)); g.textAlign = k === 0 ? "left" : k === 4 ? "right" : "center"; g.fillText(when(t, span), x, h - 6 * d); }
+    for (let k = 0; k <= 4; k++) { if (w / d < 520 && k % 2) continue; const t = pts[Math.round(k * N / 4)][0], x = X(Math.round(k * N / 4)); g.textAlign = k === 0 ? "left" : k === 4 ? "right" : "center"; g.fillText(when(t, span), x, h - 6 * d); }
     g.textAlign = "left";
     const avg = held(sym) > 0 ? (S().cost[sym] || 0) / held(sym) : 0;   // what you paid per share, if it's on the chart
     if (avg > lo && avg < hi) { g.setLineDash([5 * d, 5 * d]); g.strokeStyle = "#f4b13a99"; g.beginPath(); g.moveTo(L, Y(avg)); g.lineTo(R, Y(avg)); g.stroke(); g.setLineDash([]); g.fillStyle = "#f4b13a"; g.fillText("You paid", L + 4 * d, Y(avg) - 5 * d); }
@@ -148,7 +164,8 @@ const Stocks = (() => {
   function view() {
     const wallet = h("div", { class: "stkwallet" }), top = h("div", { class: "storetop" },
       h("div", { class: "shophead" }, h("h2", null, "Dawn Stock Exchange", h("span", { class: "stklive" }, h("i"), "Live")), wallet));
-    const rows = LIST.map(x => {
+    if (!shown().some(x => x.sym === pick)) pick = "DAWN";
+    const rows = shown().map(x => {
       const cv = h("canvas", { class: "stkspark", "aria-hidden": "true" }), pr = h("b"), ch = h("small");
       const b = h("button", { type: "button", class: "stkrow", style: `--sc:${x.color}`, onclick: () => { pick = x.sym; paint(true); if (innerWidth <= 900) { window.__dcScrollUntil = performance.now() + 1200; main.scrollIntoView({ behavior: "smooth", block: "start" }); } } },
         h("span", { class: "stksym" }, h("i"), h("span", null, h("b", null, x.sym), h("small", null, x.name))), cv, h("span", { class: "stkpx" }, pr, ch));

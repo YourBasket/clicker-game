@@ -210,7 +210,8 @@ const Core = (() => {
         pass: e.pass && Array.isArray(x.pass) ? [...new Set(x.pass.filter(k => Number.isInteger(k) && k >= 0 && k < e.pass.tiers.length))] : [] };   // (pass tiers claimed)
     }
     const lk = d.lucky && typeof d.lucky === "object" ? d.lucky : {};
-    n.lucky = G.lucky.boosts.some(b => b.id === lk.id) ? { id: lk.id, left: Math.min(G.lucky.seconds, num(lk.left)) } : { id: "", left: 0 };
+    // CPS Dawn boosts stack: each one you catch is its own boost with its own timer (older saves had just one)
+    n.lucky = { list: (Array.isArray(lk.list) ? lk.list : lk.id ? [lk] : []).filter(b => b && G.lucky.boosts.some(x => x.id === b.id) && num(b.left) > 0).slice(0, 30).map(b => ({ id: b.id, left: Math.min(G.lucky.seconds, num(b.left)) })) };
     return n;
   }
   const lv = id => s.levels[id] || 0;
@@ -642,18 +643,20 @@ const Core = (() => {
   // CPS Dawn's boost (30 seconds)
   const LK = G.lucky;
   // after Soldier Dawn is beaten, Compound D also makes CPS Dawn's boosts stronger
-  const luckyTimes = id => s.lucky?.left && s.lucky.id === id ? LK.boosts.find(b => b.id === id).times * ab("luckyPower") * (beaten() ? 1 + Math.log10(1 + s.verse.cd) / SD.luckyPower : 1) : 1;
+  // (boosts stack: two of the same kind add together, so two x7 boosts make x14)
+  const luckyOne = id => LK.boosts.find(b => b.id === id).times * ab("luckyPower") * (beaten() ? 1 + Math.log10(1 + s.verse.cd) / SD.luckyPower : 1);
+  const luckyTimes = id => { const n = (s.lucky?.list || []).filter(b => b.id === id && b.left > 0).length; return n ? n * luckyOne(id) : 1; };
   // how much more often CPS Dawn shows up: more with more Compound D (and Dawns with the "lucky" ability)
   const luckyOften = () => verse() ? 1 + Math.log10(1 + s.verse.cd) / (beaten() ? SD.luckyEvery : 8) + (ab("lucky") - 1) : 1;
   function catchLucky() {
     const b = LK.boosts[Math.floor(Math.random() * LK.boosts.length)];
-    s.lucky = { id: b.id, left: LK.seconds }; calc(); 
+    s.lucky.list.push({ id: b.id, left: LK.seconds }); calc();
     return b;
   }
   function luckyTick(dt) {
-    if (!s.lucky.left) return;
-    s.lucky.left = Math.max(0, s.lucky.left - dt);
-    if (!s.lucky.left) { s.lucky.id = ""; calc(); }
+    const L = s.lucky.list; if (!L.length) return;
+    L.forEach(b => { b.left = Math.max(0, b.left - dt); });
+    if (L.some(b => !b.left)) { s.lucky.list = L.filter(b => b.left > 0); calc(); }
   }
   function boonTick(dt) {
     if (!s.boon.left) return;
@@ -894,7 +897,7 @@ const Core = (() => {
     for (const u of [...G.click, ...G.helpers, ...G.boosts, ...G.army.servants, ...G.davidUps]) s.levels[u.id] = 0;
     for (const a of G.army.servants) s.distributors[a.id] = 0;
     s.farm = s.farm.map(() => ({ who: "", left: 0, rest: 0 }));
-    s.boon = { id: "", left: 0 }; s.lucky = { id: "", left: 0 };
+    s.boon = { id: "", left: 0 }; s.lucky = { list: [] };
     s.mine.on = "";
   }
   function verseUp() {
@@ -1795,6 +1798,6 @@ const Core = (() => {
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
   return Object.assign(C, { devGift, devBoost, devSale, duelResult, depthNow, depthLayer, depthLuck, digDeeper, battleLevel, battleResult, casinoLevel, casinoXp, casinoReward, dayKey, casUnit, cstat, wheelLevel, wheelCost, wheelReady, canSpinWheel, wheelPrizes, wheelLooks, spinWheel, slotBet, canSlot, slotPays, slotSpin, mineBonus, afkCan, afkOn, setAfk, setAfkOpt, afkTick, passOf, passXp, tierCost, tierAt, passTier, passReady, passValue, passClaim, passClaimAll, passSweep, heroed, v2Info, heroTick, scourOpen, regionOpen, heroHelp, scanWide, scourAll, scourShare, gearLv, tripHaul, gearCost, canGear, buyGear, stonesTimes, signalOf, stoneIn, stoneGot, regionDone, scourPower, tripSecs, tripScans, scourFree, canScour, startScour, heatAt, scan, foundStone, stoneDig, stoneNeed, stonePowered, stonePart, chargeStone, allStones, dnAt, dnWait, canSummon, dnOver, dnStats, evOpensAt, evIsOpen, evOn, evx, evData, couponsOf, evOff, canBuyOff, buyOff, evStat, evCanSee, evProg, evGoal, evDone, evClaimed, evReady, evClaim, displayDawn, displayGift, crafting, collectorsAll, miners, minerShare, setMiners, digging, diggers, searchers, hasItem, ownedItems, bestOf, worn, wornAll, wearGear, craftSecs, tables, tableOf, helpOf, tableSpeed, setHelper, tableCost, canBuyTable, buyTable, orePrice, sellOre, beingCrafted, rareFind, oresNow, hogsStage, eggHolds, resistance, eggSlow, eggRate, eggLeft, energyDrainFor, setResist, resOf, pourCD, ballFind, canHunt, huntOdds, sendHunt, endHunt, makeWish, canFightEgg, eggOver, eggComes, startVerse2, findTimes, digTimes, gearAll, gearClick, hitsFor, digSecs, dig, canCraft, craft, apple, dragonStats, dragonAt, dragonWait, canFightDragon, eatApple, dragonOver, costFor, affordable, buyMany, v2At, v2, held, charged, v2Dawn, verseGoals, verseOpen, verseReady, verseGives, verseUp, chargeCost, siloCap, makeEnergy, chargeSlots, chargingNow, chargeState, canCharge, charge, stationMax, stationOf, chargeK, chargeLv, fillStation, emptyStation, unstation, pour, canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
-    cdRate, mineRate, luckyOften, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, stagePart, canStageUp, shaftLevel, shaftCap, shaftLuck, shaftUpCost, canShaftUp, shaftUp, shaftNeed, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+    cdRate, mineRate, luckyOften, luckyTimes, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, stagePart, canStageUp, shaftLevel, shaftCap, shaftLuck, shaftUpCost, canShaftUp, shaftUp, shaftNeed, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
 })();
 if (typeof module !== "undefined") module.exports = Core;
