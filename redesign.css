@@ -3439,3 +3439,57 @@ body.summoning #chatCol, body.summoning .toasts { visibility: hidden; }
 .sx2-cats .sx-cat.on { background: #efeaff; color: #09061a; border-color: transparent; }
 .sx2-cats .sx-cat small { font-size: 11px; opacity: .7; }
 .sx.sx2 .sx-main { min-width: 0; }
+
+/* ---------- Battle: Refight Past Bosses ---------- */
+.rfhero { align-items: center; }
+.rfcount { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 140px; padding: 18px; border-radius: 18px; background: #ffffff08; border: 1px solid var(--line); }
+.rfcount b { font-size: 34px; font-family: var(--head); } .rfcount small { color: var(--muted); }
+.rfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 14px; }
+.rfcard { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+.rfcard img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
+.rftext { display: flex; flex-direction: column; } .rftext small { color: var(--muted); font-size: 12px; } .rftext b { font-size: 17px; }
+.rfcard .main { min-height: 44px; }
+.rfcard.locked { opacity: .7; }
+.rfq { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; background: #ffffff08; font-size: 44px; font-weight: 800; color: var(--muted); }
+.rflock { font-size: 13px; color: var(--muted); }
+
+/* ---------- THE CRAFTING TABLE: recipe book, a real 3x3 table you drag materials onto, your materials ---------- */
+.bench { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.bbookwrap { flex: 1 1 260px; max-width: 320px; display: flex; flex-direction: column; gap: 8px; background: #2a1f14; border: 2px solid #5a3e22; border-radius: 16px; padding: 12px; box-shadow: inset 0 0 0 2px #00000033; }
+.bbookwrap .fsec { margin: 0 0 4px; color: #f3d9a8; }
+.bbook { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; scrollbar-width: thin; }
+.bgroup { display: flex; flex-direction: column; gap: 4px; } .bgroup > small { color: #c9a774; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.brec { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px; border-radius: 10px; border: 1px solid transparent; background: #00000026; color: #f6e7c8; text-align: left; font-size: 13px; }
+.brec img { width: 28px; height: 28px; image-rendering: pixelated; }
+.brec span { flex: 1; min-width: 0; }
+.brec em { font-style: normal; font-size: 11px; font-weight: 700; color: #c9a774; }
+.brec em.bneed { color: #ffd27a; } .brec em.bcan { color: #7dffa8; }
+.brec.on { border-color: #ffd27a; background: #ffd27a22; } .brec.got { opacity: .7; } .brec.later { opacity: .55; }
+.binfo { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px dashed #5a3e22; color: #f6e7c8; font-size: 13px; }
+.binfo small { color: #d9bf91; }
+.bmain { flex: 999 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.bmain .fsec { margin: 0; }
+.bwork { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px; border-radius: 16px; background: #8b6a45; border: 4px solid #5a3e22; box-shadow: inset 0 -6px 0 #00000033; }
+.btable { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); gap: 6px; padding: 8px; background: #3b2a18; border-radius: 8px; }
+.bcell { width: 64px; height: 64px; padding: 6px; border-radius: 4px; border: 2px solid #1e150c; background: #8d8d8d; box-shadow: inset 3px 3px 0 #555, inset -3px -3px 0 #c6c6c6; display: grid; place-items: center; touch-action: none; }
+.bcell img { width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.bcell.hint img { opacity: .3; }
+.bcell.over { outline: 3px solid #ffd27a; outline-offset: -3px; }
+.barrow { font-size: 34px; color: #f3d9a8; font-weight: 800; }
+.bout { flex: 1 1 200px; min-width: 180px; }
+.bres { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 12px; border-radius: 10px; background: #3b2a18; color: #f6e7c8; }
+.bres img { width: 64px; height: 64px; image-rendering: pixelated; }
+.bres small { color: #d9bf91; font-size: 12px; }
+.bres .craftbtn { margin-top: 6px; min-height: 44px; min-width: 140px; }
+.bres.empty .bq { font-size: 40px; font-weight: 800; color: #8b6a45; }
+.brow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; } .brow small { color: var(--muted); }
+.btray { display: flex; flex-wrap: wrap; gap: 8px; }
+.bmat { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 12px 6px 6px; border-radius: 12px; border: 2px solid #ffffff1c; background: #ffffff08; color: var(--ink); touch-action: none; cursor: grab; }
+.bmat img { width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; }
+.bmat b { font-size: 16px; } .bmat small { color: var(--muted); font-size: 12px; }
+.bmat.on { border-color: #ffd27a; background: #ffd27a1f; } .bmat.out { opacity: .4; cursor: not-allowed; }
+.bghost { position: fixed; z-index: 9999; width: 48px; height: 48px; margin: -24px 0 0 -24px; pointer-events: none; image-rendering: pixelated; filter: drop-shadow(0 6px 10px #000a); }
+@media (max-width: 520px) { .btable { grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 54px); } .bcell { width: 54px; height: 54px; } }
+.binfo .cgrid { width: 108px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.binfo .cgrid .cg { aspect-ratio: 1; background: #8d8d8d; border: 1px solid #1e150c; }
+.bench { margin: 4px 0 8px; }

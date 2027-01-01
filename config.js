@@ -378,14 +378,18 @@ const GAME = {
     // PHASE UP in Verse 2 needs the Dawns you've earned in the phase, and ORES, which are spent: "ores" for each phase (from the
     // first; the last one keeps going if there are more phases). Compound D isn't needed here: it goes to the Power Chamber.
     // ("hogs": The Dawnhogs' own Dawn costs, from Dawnic on)
-    stageUp: { dawns: 4e20, dawnsGrowth: 7, cd: 3.6e9, cdGrowth: 4.6, hogs: { dawns: 2.5e38, dawnsGrowth: 1.25 }, heroes: { times: 3, growth: 2.2 },   // (retuned Jan 2027 with a Verse 2 play sim, from a real Verse-Up, playing actively: Dawncraft takes about 6½ hours, The Dawnhogs about 4 and The Adawngers about 8½)
-      ores: [{ iron: 4 }, { iron: 6 }, { iron: 8, gold: 2 }, { iron: 10, gold: 3 }, { iron: 12, gold: 5 }, { iron: 14, gold: 6, diamond: 1 },
-        { iron: 16, gold: 8, diamond: 2 }, { iron: 18, gold: 10, diamond: 3 }, { iron: 20, gold: 12, diamond: 4 }, { iron: 24, gold: 14, diamond: 5 },
+    stageUp: { dawns: 4e20, dawnsGrowth: 7, cd: 3.6e9, cdGrowth: 4.6, hogs: { dawns: 2.5e38, dawnsGrowth: 1.25 }, heroes: { times: 3, growth: 2.2 },   // (retuned Jan 2027 with a Verse 2 play sim, from a real Verse-Up, playing actively: Dawncraft takes about 5 hours, The Dawnhogs about 3½ and The Adawngers about 9½. Ores count when they're collected during a phase, and aren't spent)
+      /* CRAFTED GEAR NEEDED TO PHASE UP (after the Ender Dragdawn): to move on from a phase (by its number, counting from 0),
+         you need to have crafted this item. So the Dawnium gear isn't just nice to have: it's how you get through The Dawnhogs
+         and The Adawngers. */
+      craft: { 11: "pick-dawnium", 12: "sword-dawnium", 13: "helmet-dawnium", 14: "boots-dawnium", 16: "legs-dawnium", 18: "chest-dawnium" },
+      ores: [{ iron: 6 }, { iron: 9 }, { iron: 12, gold: 3 }, { iron: 15, gold: 5 }, { iron: 18, gold: 8 }, { iron: 21, gold: 9, diamond: 2 },
+        { iron: 24, gold: 12, diamond: 3 }, { iron: 27, gold: 15, diamond: 5 }, { iron: 30, gold: 18, diamond: 6 }, { iron: 36, gold: 21, diamond: 8 },
         // The Dawnhogs (the first one, into Dawnic, once the Ender Dragdawn is beaten)
-        { iron: 26, gold: 16, diamond: 6 }, { gold: 28, diamond: 11, dawnium: 3 }, { gold: 35, diamond: 15, dawnium: 8 }, { gold: 42, diamond: 20, dawnium: 11 }, { gold: 49, diamond: 24, dawnium: 14 },
+        { iron: 39, gold: 24, diamond: 9 }, { gold: 42, diamond: 17, dawnium: 5 }, { gold: 53, diamond: 23, dawnium: 12 }, { gold: 63, diamond: 30, dawnium: 17 }, { gold: 74, diamond: 36, dawnium: 21 },
         // The Adawngers (the first one, into Dawn Rogers, once Dr. Egg Dawn is beaten)
-        { gold: 36, diamond: 18, dawnium: 11 }, { gold: 41, diamond: 21, dawnium: 13 }, { gold: 45, diamond: 23, dawnium: 14 }, { gold: 50, diamond: 26, dawnium: 16 },
-        { gold: 54, diamond: 29, dawnium: 18 }, { gold: 61, diamond: 32, dawnium: 20 }, { gold: 68, diamond: 36, dawnium: 23 }] },
+        { gold: 54, diamond: 27, dawnium: 17 }, { gold: 62, diamond: 32, dawnium: 20 }, { gold: 68, diamond: 35, dawnium: 21 }, { gold: 75, diamond: 39, dawnium: 24 },
+        { gold: 81, diamond: 44, dawnium: 27 }, { gold: 92, diamond: 48, dawnium: 30 }, { gold: 102, diamond: 54, dawnium: 35 }] },
     suppress: { start: 0.2 },
     // VERSE 2, STAGE 1: DAWNCRAFT. Its 11 Dawns, in order (the pictures are in images/v2/dawncraft).
     // After the last one, beat the Ender Dragdawn (see "dawncraft" below) to clear the stage.
@@ -614,6 +618,14 @@ const GAME = {
       { id: "chest-diamond",   kind: "chestplate", tier: "diamond", name: "Dawmond Chestplate",   cost: { diamond: 8 }, armor: 8, earn: .08 },
       { id: "legs-diamond",    kind: "leggings",   tier: "diamond", name: "Dawmond Leggings",     cost: { diamond: 7 }, armor: 6, earn: .06 },
       { id: "boots-diamond",   kind: "boots",      tier: "diamond", name: "Dawmond Boots",        cost: { diamond: 4 }, armor: 3, earn: .03 },
+      /* DAWNIUM GEAR: made from Dawnium (it turns up after the Ender Dragdawn) and Dawmond. The best tools, weapons and armor:
+         more Dawns and clicks for the rest of Verse 2, more ores, and much better odds against Dr. Egg Dawn. */
+      { id: "pick-dawnium", kind: "pickaxe", tier: "dawnium", name: "Dawnium Pickaxe", cost: { dawnium: 3, diamond: 2 }, find: 2.8, dig: 3.5, stage2: true },
+      { id: "sword-dawnium", kind: "sword", tier: "dawnium", name: "Dawnium Sword", cost: { dawnium: 2, diamond: 2 }, clicks: 1.8, damage: 14, hearts: 3, stage2: true },
+      { id: "helmet-dawnium", kind: "helmet", tier: "dawnium", name: "Dawnium Helmet", cost: { dawnium: 5, diamond: 1 }, armor: 4, earn: 0.12, stage2: true },
+      { id: "chest-dawnium", kind: "chestplate", tier: "dawnium", name: "Dawnium Chestplate", cost: { dawnium: 8, diamond: 1 }, armor: 10, earn: 0.2, stage2: true },
+      { id: "legs-dawnium", kind: "leggings", tier: "dawnium", name: "Dawnium Leggings", cost: { dawnium: 7, diamond: 1 }, armor: 8, earn: 0.16, stage2: true },
+      { id: "boots-dawnium", kind: "boots", tier: "dawnium", name: "Dawnium Boots", cost: { dawnium: 4, diamond: 1 }, armor: 4, earn: 0.1, stage2: true },
       { id: "apple", kind: "apple", tier: "gold", name: "Glawn Apple", cost: { gold: 4 }, heal: 4, most: 5 },
       // THE DAWNHOGS: Compound D made from Dawnium. Pour it into the Power Chamber to fill it back up ("fill" of a full chamber each)
       { id: "cd", kind: "cd", tier: "dawnium", name: "Compound D", cost: { dawnium: 4 }, fill: 0.015, most: 12, stage2: true },

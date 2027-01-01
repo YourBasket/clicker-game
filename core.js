@@ -124,7 +124,7 @@ const Core = (() => {
       injected: (n => V.stages.some(x => x.name === n) ? n : "")({ "Dawns Milk": "Dawn's Milk", "Donnie Butcher": "Donny Butcher" }[vd.injected] || vd.injected), beaten: vd.beaten === true, fight: vd.fight === true, gate: vd.gate === true, gateAt: num(vd.gateAt), gateTry: vd.gateTry === true, early: vd.early === true, cap: Number.isInteger(vd.cap) ? vd.cap : -1, intro: vd.intro === true,
       // PHASE UP progress: Dawns and Compound D earned since this phase began. Spending never takes it back.
       // (older saves start from what they have now, so nobody's progress goes down)
-      prog: vd.prog && typeof vd.prog === "object" ? { dawns: num(vd.prog.dawns), cd: num(vd.prog.cd) } : { dawns: num(d.points), cd: num(vd.cd) } };
+      prog: vd.prog && typeof vd.prog === "object" ? { dawns: num(vd.prog.dawns), cd: num(vd.prog.cd), ores: cleanOres(vd.prog.ores, d) } : { dawns: num(d.points), cd: num(vd.cd), ores: cleanOres(null, d) } };
     // every Dawn boosted by Compound D (the one that beat Soldier Dawn, then each one injected after), and one waiting on a fight
     const rename = x => ({ "Dawns Milk": "Dawn's Milk", "Donnie Butcher": "Donny Butcher" }[x] || x), isStage = x => V.stages.some(y => y.name === x);
     n.verse.boosted = (Array.isArray(vd.boosted) ? vd.boosted : []).map(rename).filter((x, i, a) => isStage(x) && a.indexOf(x) === i);
@@ -757,12 +757,18 @@ const Core = (() => {
   const lastStage = V.stages.length - 1;
   // (in Verse 2, Dawn's stage is a Verse 2 stage)
   // in Verse 2, Phase Up costs ores (spent) instead of Compound D
+  // PHASE UP COUNTS ORES COLLECTED IN THIS PHASE (like Dawns): what you have doesn't matter and nothing is spent.
+  // (Saves from before this: the ores you had count as collected, so no one goes backward.)
+  function cleanOres(o, d) { const out = {}; for (const x of DC.ores) { const v = o && typeof o === "object" ? o[x.id] : d?.v2?.craft?.ores?.[x.id]; out[x.id] = Math.max(0, Math.floor(num(v))); } return out; }
+  const progOre = (o, n) => { if (v2() && n > 0 && s.verse.prog.ores) s.verse.prog.ores[o] = (s.verse.prog.ores[o] || 0) + n; };
+  // the crafted item needed to move on from this phase (after the Ender Dragdawn), if any
+  const stageCraft = () => { if (!v2()) return null; const id = V2.stageUp.craft?.[s.v2.stage]; return id && itemOf(id) ? id : null; };
   const stageOres = () => { if (!v2()) return null; const L = V2.stageUp.ores || []; return L[Math.min(s.v2.stage, L.length - 1)] || null; };
   const stageCost = () => { const U = v2() ? V2.stageUp : V.stageUp, k = v2() ? s.v2.stage : s.verse.stage, off = ab("stage");
     const P3 = V2.parts[2], hk = P3 && k >= P3.from ? V2.parts[1].to : k;
     let hog = v2() && U.hogs && k >= V2.parts[1].from ? U.hogs.dawns * U.hogs.dawnsGrowth ** (hk - V2.parts[1].from) : 0;   // (The Dawnhogs)
     if (hog && hk !== k && U.heroes) hog *= U.heroes.times * U.heroes.growth ** (k - P3.from);   // (The Adawngers: steeper)
-    return { dawns: (hog || U.dawns * U.dawnsGrowth ** k) / off, cd: U.cd * U.cdGrowth ** k / off, ores: stageOres() }; };
+    return { dawns: (hog || U.dawns * U.dawnsGrowth ** k) / off, cd: U.cd * U.cdGrowth ** k / off, ores: stageOres(), craft: stageCraft() }; };
   // THE DAWNLANDER FIGHT: Dawn can't move on from the gate stage (Donny Butcher) until she beats Dawnlander
   const atGate = () => verse() && !v2() && s.verse.stage === V.gate.at && !s.verse.gate;
   // your strength in that fight: the Dawn you're clicking as, and her level
@@ -788,16 +794,17 @@ const Core = (() => {
   // Every new phase starts counting from zero
   const progDawns = n => { if (verse() && n > 0) s.verse.prog.dawns = safe(s.verse.prog.dawns + n, s.verse.prog.dawns); };
   const stagePart = () => { const c = stageCost();
-    if (c.ores) { const have = s.v2.craft?.ores || {}; return Math.min(1, s.verse.prog.dawns / c.dawns, ...Object.entries(c.ores).map(([o, n]) => (have[o] || 0) / n)); }
+    if (c.ores) { const got = s.verse.prog.ores || {}; return Math.min(1, s.verse.prog.dawns / c.dawns, ...Object.entries(c.ores).map(([o, n]) => (got[o] || 0) / n), c.craft && !hasItem(c.craft) ? 0.99 : 1); }
     return Math.min(1, s.verse.prog.dawns / c.dawns, s.verse.prog.cd / c.cd); };
   const canStageUp = () => { if (!verse() || (v2() ? s.v2.stage >= V2.stages.length - 1 : s.verse.stage >= lastStage) || atGate()) return false;
     if (v2() && ((s.v2.stage === V2.parts[0].to && !s.v2.craft.won) || s.v2.egg?.due || (s.v2.stage === V2.parts[1].to && !s.v2.egg?.won))) return false;   // (beat the Ender Dragdawn first; and not while Dr. Egg Dawn is coming)
+    if (stageCraft() && !hasItem(stageCraft())) return false;   // (craft the gear this phase needs first)
     return stagePart() >= 1 && shaftLevel() >= shaftNeed(); };
-  const takeProg = () => { s.verse.prog.dawns = 0; s.verse.prog.cd = 0; };
+  const takeProg = () => { s.verse.prog.dawns = 0; s.verse.prog.cd = 0; s.verse.prog.ores = cleanOres({}); };
   function stageUp() {
     if (!canStageUp()) return false;
     // the new phase's Dawn is equipped, whoever you were clicking as
-    if (v2()) { const c = stageCost(); if (c.ores) for (const [o, n] of Object.entries(c.ores)) s.v2.craft.ores[o] -= n;   // (the ores are spent)
+    if (v2()) {   // (nothing is spent: the ores only had to be collected during the phase)
       if (V2.stages[s.v2.stage].hero) s.v2.hero = Math.max(s.v2.hero, s.v2.stage);   // (she transformed on the way, at the latest now)
       takeProg(); s.v2.stage++; s.mine.on = ""; evStat("phases"); calc();
       if (V2.parts[2] && s.v2.stage === V2.parts[2].from) C.onAdawngers?.(V2.parts[2]);   // Stage 3 begins: the Dawnverse is collapsing
@@ -914,7 +921,7 @@ const Core = (() => {
     const fresh = clean({ vn: 2, dawnos: { won: true }, evolved: true, temu: "beaten" }).v2;
     s.vn = 2; s.v2 = { dn: cleanDn(), hero: -1, stage: 0, energy, silo: 0, charges: {}, stations: CH.slots.map(() => ({ e: 0, dawn: null, left: 0, part: null })), intro: s.v2?.intro === true && energy === 0, craft: fresh.craft, egg: fresh.egg, res: fresh.res };
     s.points = 0; s.level = 1; s.xp = 0; s.rebuild = 0;
-    s.verse.cd = 0; s.verse.syr = 0; s.verse.pending = ""; s.verse.angry = false; s.verse.prog = { dawns: 0, cd: 0 };
+    s.verse.cd = 0; s.verse.syr = 0; s.verse.pending = ""; s.verse.angry = false; s.verse.prog = { dawns: 0, cd: 0, ores: cleanOres({}) };
     for (const u of [...G.click, ...G.helpers, ...G.boosts, ...G.army.servants, ...G.davidUps]) s.levels[u.id] = 0;
     for (const a of G.army.servants) s.distributors[a.id] = 0;
     s.farm = s.farm.map(() => ({ who: "", left: 0, rest: 0 }));
@@ -989,7 +996,7 @@ const Core = (() => {
     for (const w of [...cr.waiting]) {
       if (!w.dig) continue;
       w.left -= dt;
-      if (w.left <= 0) { const k = cr.waiting.indexOf(w); cr.waiting.splice(k, 1); cr.ores[w.ore]++; cr.dug[w.ore] = (cr.dug[w.ore] || 0) + 1; evStat("dug"); C.onDug?.(DC.ores.find(o => o.id === w.ore)); digDeeper(w.ore); rareFind(w.ore); mineBonus(); stoneDig(); }
+      if (w.left <= 0) { const k = cr.waiting.indexOf(w); cr.waiting.splice(k, 1); cr.ores[w.ore]++; progOre(w.ore, 1); cr.dug[w.ore] = (cr.dug[w.ore] || 0) + 1; evStat("dug"); C.onDug?.(DC.ores.find(o => o.id === w.ore)); digDeeper(w.ore); rareFind(w.ore); mineBonus(); stoneDig(); }
     }
     const crew = 1 - Math.exp(-searchers() / DC.crew);   // (only the miners not busy digging)
     for (const o of DC.ores) {
@@ -1448,7 +1455,7 @@ const Core = (() => {
     T.t += dt;
     if (T.t >= T.total) {
       const H = T.haul || { ores: {}, dawns: 0 };
-      for (const [o, n] of Object.entries(H.ores)) if (s.v2.craft.ores[o] != null) s.v2.craft.ores[o] += n;
+      for (const [o, n] of Object.entries(H.ores)) if (s.v2.craft.ores[o] != null) { s.v2.craft.ores[o] += n; progOre(o, n); }
       s.points = safe(s.points + H.dawns, s.points);
       if (H.dust > 0) s.product = safe(s.product + H.dust, s.product);
       if (H.cd > 0) s.verse.cd = safe(s.verse.cd + cdIn(H.cd), s.verse.cd);
@@ -1633,7 +1640,7 @@ const Core = (() => {
   function click() { s.stats.clicks++; evStat("clicks"); s.stats.earned = safe(s.stats.earned + rate.click, s.stats.earned); progDawns(rate.click); s.points = safe(s.points + rate.click, s.points); addXp(1 + rate.click); if (verse()) mineXp(shownDawn()?.id, MD.clickXp); return rate.click; }
   // The Adawngers: once her phase is halfway done, the phase's Dawn transforms into her hero form (the game shows it with C.onHero)
   function heroTick() {
-    if (!v2() || !V2.stages[s.v2.stage]?.hero || s.v2.hero >= s.v2.stage || stagePart() < 0.5) return;
+    if (!v2() || !V2.stages[s.v2.stage]?.hero || s.v2.hero >= s.v2.stage || s.verse.prog.dawns / stageCost().dawns < 0.5) return;   // (halfway there on Dawns)
     s.v2.hero = s.v2.stage; calc(); C.onHero?.(V2.stages[s.v2.stage]);
   }
   function tick(dt) {
@@ -1867,7 +1874,7 @@ const Core = (() => {
     s.signed = true;
   };
   const E = { devGift, devBoost, devSale, duelResult, depthNow, depthLayer, depthLuck, digDeeper, battleLevel, battleResult, casinoLevel, casinoXp, casinoReward, dayKey, casUnit, cstat, wheelLevel, wheelCost, wheelReady, canSpinWheel, wheelPrizes, wheelLooks, spinWheel, slotBet, canSlot, slotPays, slotSpin, mineBonus, afkCan, afkOn, setAfk, setAfkOpt, afkTick, passOf, passXp, tierCost, tierAt, passTier, passReady, passValue, passClaim, passClaimAll, passSweep, heroed, v2Info, heroTick, scourOpen, regionOpen, heroHelp, scanWide, scourAll, scourShare, gearLv, tripHaul, gearCost, canGear, buyGear, stonesTimes, signalOf, stoneIn, stoneGot, regionDone, scourPower, tripSecs, tripScans, scourFree, canScour, startScour, heatAt, scan, foundStone, stoneDig, stoneNeed, stonePowered, stonePart, chargeStone, allStones, dnAt, dnWait, canSummon, dnOver, dnStats, evOpensAt, evIsOpen, evOn, evx, evData, couponsOf, evOff, canBuyOff, buyOff, evStat, evCanSee, evProg, evGoal, evDone, evClaimed, evReady, evClaim, displayDawn, displayGift, crafting, collectorsAll, miners, minerShare, setMiners, digging, diggers, searchers, hasItem, ownedItems, bestOf, worn, wornAll, wearGear, craftSecs, tables, tableOf, helpOf, tableSpeed, setHelper, tableCost, canBuyTable, buyTable, orePrice, sellOre, beingCrafted, rareFind, oresNow, hogsStage, eggHolds, resistance, eggSlow, eggRate, eggLeft, energyDrainFor, setResist, resOf, pourCD, ballFind, canHunt, huntOdds, sendHunt, endHunt, makeWish, canFightEgg, eggOver, eggComes, startVerse2, findTimes, digTimes, gearAll, gearClick, hitsFor, digSecs, dig, canCraft, craft, apple, dragonStats, dragonAt, dragonWait, canFightDragon, eatApple, dragonOver, costFor, affordable, buyMany, v2At, v2, held, charged, v2Dawn, verseGoals, verseOpen, verseReady, verseGives, verseUp, chargeCost, siloCap, makeEnergy, chargeSlots, chargingNow, chargeState, canCharge, charge, stationMax, stationOf, chargeK, chargeLv, fillStation, emptyStation, unstation, pour, canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
-    cdRate, mineRate, luckyOften, luckyTimes, minersOf, freeOf, cdRoom, pfpChoices, pfp, setPfp, pframe, setPframe, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, stagePart, canStageUp, shaftLevel, shaftCap, shaftLuck, shaftUpCost, canShaftUp, shaftUp, shaftNeed, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt, signed };
+    cdRate, mineRate, luckyOften, luckyTimes, minersOf, freeOf, cdRoom, stageCraft, pfpChoices, pfp, setPfp, pframe, setPframe, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, stagePart, canStageUp, shaftLevel, shaftCap, shaftLuck, shaftUpCost, canShaftUp, shaftUp, shaftNeed, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt, signed };
   // every function the rest of the game uses goes through the guard, and none of them can be replaced
   for (const [k, f] of Object.entries(E)) if (ON) Object.defineProperty(C, k, { value: k === "fmt" ? f : guarded(f), writable: false, configurable: false, enumerable: true }); else C[k] = f;
   if (ON) keepNow();

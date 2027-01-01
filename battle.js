@@ -19,14 +19,14 @@ const Battle = (() => {
 
   // ---------- the Battle tab ----------
   let pane = "play";
-  const PANES = [["play", "Dawn Wars"], ["bros", "Super Dawn Bros"], ["weapons", "Weapons"], ["records", "Your Records"]];
+  const PANES = [["play", "Dawn Wars"], ["bros", "Super Dawn Bros"], ["bosses", "Refight Bosses"], ["weapons", "Weapons"], ["records", "Your Records"]];
   function view() {
     const top = h("div", { class: "storetop btltop" }), body = h("div", { class: "storebody btlbody" });
     const lvl = h("div", { class: "btllvl" });
     top.append(h("div", { class: "shophead" }, h("h2", null, h("i", { class: "btllogo" }), "Battle"), lvl));
     let key = "";
     return [[top, body], () => {
-      const b = C.s.battle, L = C.battleLevel(), k = [pane, b.xp, b.played, host.online()].join("|");
+      const b = C.s.battle, L = C.battleLevel(), k = [pane, b.xp, b.played, host.online(), pane === "bosses" ? host.bosses().map(x => x.beaten ? 1 : 0).join("") + C.fighting : ""].join("|");
       if (k === key) return; key = k;
       lvl.replaceChildren(h("span", { class: "btllvlnum" }, h("small", null, "Battle"), h("b", null, String(L.level))),
         h("span", { class: "caslvlbar" }, h("small", null, L.need ? plain(`${fmt(Math.floor(L.into))} / ${fmt(L.need)} Battle XP`) : "Top Level"), h("i", null, h("u", { style: `width:${L.need ? L.into / L.need * 100 : 100}%` }))));
@@ -44,6 +44,18 @@ const Battle = (() => {
           h("div", { class: "btlpaygrid" }, ...[["Win", BT().dust.win], ["2nd Place", BT().dust.second], ["3rd Place", BT().dust.third], ["Each Knockout", BT().dust.kill]].filter(([, s]) => s > 0).map(([n, s]) =>
             h("div", null, h("small", null, n), h("b", null, plain(`${fmt(s * C.casUnit())} David Dust`))))),
           h("p", { class: "caswnote" }, plain("David Dust is only for winning, placing in the top 3 and knocking Dawns out. Every match earns Battle XP for your own Battle Level, and each new level is a bonus of David Dust."))));
+      // REFIGHT PAST BOSSES: every boss you've beaten in the game, to fight again just for fun (nothing counts)
+      else if (pane === "bosses") { const list = host.bosses(), got = list.filter(x => x.beaten);
+        body.replaceChildren(
+          h("div", { class: "btlhero rfhero" }, h("div", { class: "btlhtext" }, h("small", null, "Refight Past Bosses"), h("b", null, "Fight Them All Again"),
+            h("p", null, plain("Every boss you've beaten in the game, with her whole entrance, music and fight. It's just for fun: no rewards, and nothing to lose, so go all out."))),
+            h("div", { class: "rfcount" }, h("b", null, `${got.length} / ${list.length}`), h("small", null, "Beaten"))),
+          h("div", { class: "rfgrid" }, ...list.map(x => x.beaten
+            ? h("div", { class: "rfcard" }, h("img", { src: x.image, alt: "" }), h("div", { class: "rftext" }, h("small", null, plain(x.where)), h("b", null, plain(x.name))),
+                h("button", { type: "button", class: "main", "aria-disabled": String(!!C.fighting), onclick: () => host.refight(x.id) }, "Fight Again"))
+            : h("div", { class: "rfcard locked" }, h("span", { class: "rfq", "aria-hidden": "true" }, "?"), h("div", { class: "rftext" }, h("small", null, plain(x.where)), h("b", null, "Not Beaten Yet")),
+                h("span", { class: "rflock" }, "Beat her in the game first")))));
+      }
       else if (pane === "bros") body.replaceChildren(
         h("div", { class: "btlhero brshero" },
           h("div", { class: "btlhtext" }, h("small", null, "1v1 Fighting"), h("b", null, "Super Dawn Bros"),

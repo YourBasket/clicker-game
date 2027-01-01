@@ -366,11 +366,12 @@ function startDawnClicker() {
     $("nextBar").style.width = part * 100 + "%";
     // in Dawncraft the mine has to keep up: if it's below the level this phase needs, that's what the button says
     const needMine = C.shaftNeed() > C.shaftLevel();
-    const oreBits = c.ores ? Object.entries(c.ores).map(([o, n]) => `${Math.min(C.s.v2.craft.ores[o] || 0, n)} / ${n} ${G.dawncraft.ores.find(x => x.id === o).name}`) : [`${fmt(Math.min(pg.cd, c.cd))} / ${fmt(c.cd)} ${G.compound.name}`];
+    const oreBits = c.ores ? [...Object.entries(c.ores).map(([o, n]) => `${Math.min(pg.ores?.[o] || 0, n)} / ${n} ${G.dawncraft.ores.find(x => x.id === o).name} collected`), ...(c.craft ? [`${C.hasItem(c.craft) ? "✓" : "Craft the"} ${G.dawncraft.items.find(i => i.id === c.craft).name}`] : [])] : [`${fmt(Math.min(pg.cd, c.cd))} / ${fmt(c.cd)} ${G.compound.name}`];
     setPlain(cost, [`${fmt(Math.min(pg.dawns, c.dawns))} / ${fmt(c.dawns)} ${G.currency}`, ...oreBits,
       ...((C.crafting() && C.shaftNeed()) || needMine ? [`Dawn Mine Lv ${Math.min(C.shaftLevel(), C.shaftNeed())} / ${C.shaftNeed()}`] : [])].join(" · "));
-    setPlain(btn, needMine && part >= 1 ? "Upgrade Dawn Mine" : "Phase Up");
-    const go = can || (needMine && part >= 1);   // (Upgrade Mine takes you to the Mine)
+    const needGear = c.craft && !C.hasItem(c.craft) && part >= .99;
+    setPlain(btn, needMine && part >= 1 ? "Upgrade Dawn Mine" : needGear ? "Craft Gear" : "Phase Up");
+    const go = can || (needMine && part >= 1) || needGear;   // (Upgrade Mine and Craft Gear take you to the Mine)
     btn.classList.toggle("ready", go); btn.setAttribute("aria-disabled", !go);
   }
   // The store looks (after Dawnos): color style and border on her picture, and the site's background.
@@ -2259,10 +2260,11 @@ function startDawnClicker() {
       { const cap = C.siloCap(), sv = C.s.v2.silo, part = Math.min(1, sv / cap), full = sv >= cap;
         liquid.style.height = (part * 100).toFixed(1) + "%"; silo.classList.toggle("full", full);
         silo.setAttribute("aria-label", `Silo ${Math.floor(part * 100)}% full`);
-        const rate = C.cdRate(), sk = [Math.floor(part * 200), full, Math.floor(Math.log10(1 + rate) * 10), C.eggHolds()].join();
+        const rate = C.cdRate(), bank = Math.floor(C.s.verse.cd), sk = [Math.floor(part * 200), full, Math.floor(Math.log10(1 + rate) * 10), C.eggHolds(), Math.floor(Math.log10(1 + bank) * 20)].join();
         if (siloText.dataset.k !== sk) { siloText.dataset.k = sk;
           siloText.replaceChildren(h("small", null, `Silo of ${CDC.name}`), h("b", null, `${fmt(Math.floor(sv))} / ${fmt(cap)}`),
             h("span", { class: "gsub" }, plain(full ? `Full: no ${CDC.name} is coming in. Make energy to make room` : `Filling at ${fmt(rate)} per second`)),
+            ...(bank >= 1 ? [h("span", { class: "gsub" }, plain(`${fmt(bank)} more ${CDC.name} waiting to flow in`))] : []),
             ...(C.eggHolds() && sv >= 1 ? [h("span", { class: "gsub eggwarn" }, plain(`Each press makes one station's worth and drains ${(C.energyDrainFor(Math.min(sv * CH.energyPer, C.stationMax())) * 100).toFixed(1)}% of the chamber`))] : [])); }
         makeBtn.setAttribute("aria-disabled", String(sv < 1));
         const ck = [Math.floor(Math.log10(1 + en) * 40), energyPicked].join();
@@ -2410,6 +2412,59 @@ function startDawnClicker() {
           i === 1 ? h("img", { class: "wpic wround", alt: "", src: G.badges.find(b => b.id === "dragon").image }) : h("img", { class: "wpic", alt: "", src: DRG.image }), h("span", null, plain(r))))));
       } else popup(plain(DRG.loseTitle), DRG.loseText, [["Okay"], ["Go to the Crafting Table", () => open("mine"), true]], DRG.image);
     });
+  }
+  /* REFIGHT PAST BOSSES (in Battle): fight any boss you beat in the game again, with her whole entrance, music and fight, just
+     for fun. Nothing you do in a refight counts: no rewards, nothing lost, your Glawn Apples aren't used up. */
+  const BOSSES = () => {
+    const v2 = C.s.vn > 1, V2 = C.s.v2 || {};
+    return [
+      { id: "temu", name: G.temu.name, image: G.temu.image, where: "Verse 1", beaten: C.s.temu === "beaten" || C.s.evolved || v2 },
+      { id: "dawnos", name: G.dawnos.name, image: G.dawnos.image, where: "Verse 1", beaten: C.s.dawnos.won || v2 },
+      { id: "soldier", name: G.soldier.name, image: G.soldier.image, where: "The Dawnverse", beaten: !!C.s.verse?.beaten || v2 },
+      { id: "lander", name: G.dawnverse.gate.name, image: G.dawnverse.gate.image, where: "The Dawnverse", beaten: !!C.s.verse?.gate || v2 || (C.s.dawnos.won && C.s.verse.stage > (G.dawnverse.gate.stage ?? 99)) },
+      { id: "dragon", name: G.dawncraft.dragon.name, image: G.dawncraft.dragon.image, where: "Verse 2", beaten: !!V2.craft?.won },
+      { id: "egg", name: G.egg.name, image: G.egg.image, where: "Verse 2", beaten: !!V2.egg?.won },
+      { id: "dawnos2", name: G.dawnos2.name, image: G.dawnos2.image, where: "Verse 2", beaten: !!V2.dn?.won }];
+  };
+  function refight(id) {
+    const b = BOSSES().find(x => x.id === id);
+    if (!b || !b.beaten || C.fighting || inFight || !$("arena").hidden) return;
+    const done = won => {
+      C.fighting = false; foe = ""; inFight = false; Music.release(1.5); draw();
+      popup(plain(won ? `You beat ${b.name} again!` : `${b.name} won this time`), won ? "A clean rematch. It was only a refight, so there's nothing to collect, but you proved it wasn't luck." : "It was only a refight, so you didn't lose anything. Try again whenever you like.",
+        [["Back to Battle", null, true], ["Fight Again", () => refight(id)]], b.image);
+    };
+    let apples = C.dragonStats?.().apples || 0;
+    const practiceApple = () => { if (apples <= 0) return false; apples--; return true; };   // (your real Glawn Apples aren't used up)
+    C.fighting = true; foe = b.name; inFight = true; draw();
+    if (id === "temu") return temuFight($("fight"), won => done(won));
+    if (id === "dawnos") {
+      const ultra = D.auras[D.auras.length - 1], X2 = G.dawnos;
+      return dawnosBattle($("arena"), { boss: X2, slow: false, player: { image: ultra.image, aura: ultra.aura }, sound: k => Music.sfx(k), capture: () => Promise.reject(),
+        quitText: "It's only a refight: nothing is lost.", fight: { playerHealth: X2.fight.playerHealth, damage: X2.fight.damage },
+        onHit: () => null, summary: () => ["No one: it's only a refight"] }, won => done(won));
+    }
+    if (id === "soldier") {
+      const me = C.soldierStats();
+      return Soldier.fight({ soldier: SD, dawn: VS[VS.length - 1], hit: me.hit, playerHp: me.hp, level: me.level, pissed: true, onImpact: () => setTimeout(() => Music.release(.3), 450), sound: Music.sfx, fmt,
+        quitText: "It's only a refight: nothing is lost." }).then(done);
+    }
+    if (id === "lander") {
+      const GT = G.dawnverse.gate, me = C.gateStats();
+      return Mini.fight({ boss: GT, dawn: me.dawn || VS[Math.min(C.s.verse.stage, VS.length - 1)], level: me.level, hearts: me.hearts, dmg: me.dmg, sound: Music.sfx, stakes: "It's only a refight: nothing to lose." }).then(done);
+    }
+    if (id === "dragon") { Music.hold(null, 2); return Dragon.fight({ dragon: DRG, dawn: C.displayDawn(), stats: C.dragonStats(), sound: Music.sfx, fmt, themeIn: () => Music.release(2.4), eatApple: practiceApple }).then(done); }
+    if (id === "egg") {
+      Music.hold(null, 1.5);
+      const hogs = HOGS.filter(a => C.resOf(a) > 0).map(a => ({ name: a.form, image: formOf(a).image, n: C.resOf(a) }));
+      return Egg.fight({ egg: EGG, dawn: C.displayDawn(), stats: C.dragonStats(), hogs, wish: false, sound: Music.sfx, fmt, themeIn: () => Music.release(2.4), eatApple: practiceApple }).then(done);
+    }
+    if (id === "dawnos2") {
+      Music.release(2.5);
+      const onPhase = p => { if (p >= 9) Music.hold(null, 1.2); else if (p >= 2) Music.hold("Dawnos Unleashed", 2.5); };
+      return Dawnos2.fight({ boss: DN2, dawn: C.displayDawn(), stats: C.dnStats(), stones: STONES, sound: Music.sfx, fmt, onPhase }).then(done);
+    }
+    done(false);
   }
   function tryGate() {
     if (!C.atGate() || inFight) return;
@@ -2797,7 +2852,9 @@ function startDawnClicker() {
     draw();
   };
   const RECIPE = { pickaxe: ["XXX", ".S.", ".S."], sword: [".X.", ".X.", ".S."], helmet: ["XXX", "X.X", "..."], chestplate: ["X.X", "XXX", "XXX"],
-    leggings: ["XXX", "X.X", "X.X"], boots: ["...", "X.X", "X.X"], apple: [".X.", "XAX", ".X."], cd: ["...", "XXX", "..."] };
+    leggings: ["XXX", "X.X", "X.X"], boots: ["...", "X.X", "X.X"], apple: [".X.", "XAX", ".X."], cd: [".X.", "XXX", "..."] };
+  // Dawnium gear: the usual shape in Dawnium (X), with Dawmond (D) worked in
+  const DAWNIUM_PAT = { pickaxe: ["XXX", "DSD", ".S."], sword: [".X.", "DXD", ".S."], helmet: ["XXX", "XDX", "..."], chestplate: ["XDX", "XXX", "XXX"], leggings: ["XXX", "XDX", "X.X"], boots: ["...", "XDX", "X.X"] };
   function mineView() {
     let mode = "mine", caveKey = "", craftKey = "";
     const tag = h("span", { class: "digtag" });
@@ -2921,12 +2978,11 @@ function startDawnClicker() {
       });
     }
     // --- the crafting table ---
-    const gear = h("div", { class: "gearcard" }), recipes = h("div", { class: "recipes" });
+    const gear = h("div", { class: "gearcard" }), recipes = h("div", { class: "bench" });
     const craftBox = h("div", { class: "craftbox", hidden: true }, gear, recipes);
     const costChips = it => Object.entries(it.cost).map(([o, n]) => h("span", { class: "cost" + (C.s.v2.craft.ores[o] >= n ? "" : " short") }, pixImg(Pix.ore(o)), `${n}`));
-    function grid(it) {
-      const ore = Object.keys(it.cost)[0], cellsOf = (RECIPE[it.kind] || RECIPE.helmet).join("");
-      return h("div", { class: "cgrid", "aria-hidden": "true" }, ...[...cellsOf].map(ch => h("span", { class: "cg" }, ch === "X" ? pixImg(Pix.ore(ore)) : ch === "S" ? pixImg(Pix.item("stick")) : ch === "A" ? pixImg(Pix.item("apple", "red")) : "")));
+    function grid(it) {   // a recipe's shape, small
+      return h("div", { class: "cgrid", "aria-hidden": "true" }, ...PAT(it).map(m => h("span", { class: "cg" }, m ? pixImg(matPic(m)) : "")));
     }
     const effect = it => it.kind === "pickaxe" ? `Ores found x${it.find} faster, dug out x${it.dig} faster`
       : it.kind === "sword" ? `Clicks earn x${it.clicks} · Fight: ${it.damage} damage, +${it.hearts} heart${it.hearts > 1 ? "s" : ""}`
@@ -2937,10 +2993,93 @@ function startDawnClicker() {
     const SLOT_NAMES = { sword: "Sword", helmet: "Helmet", chestplate: "Chestplate", leggings: "Leggings", boots: "Boots" };
     const slotsRow = h("div", { class: "eqrow" }), inv = h("div", { class: "invgrid" }), tablesBox = h("div", { class: "tables" }), sellBox = h("div", { class: "sellbox" });
     let pickHelper = null, sellWhat = "dawns", sellN = {};
-    gear.after(h("section", { class: "rgroup" }, h("h3", { class: "fsec" }, "What You're Wearing"), slotsRow, h("h3", { class: "fsec" }, "Inventory"), inv),
+    recipes.after(h("section", { class: "rgroup" }, h("h3", { class: "fsec" }, "What You're Wearing"), slotsRow, h("h3", { class: "fsec" }, "Inventory"), inv),   // (the crafting table comes first, then these)
       h("section", { class: "rgroup" }, h("h3", { class: "fsec" }, "Crafting Tables"), tablesBox),
       h("section", { class: "rgroup" }, h("h3", { class: "fsec" }, "Sell Ores"), sellBox));
     const wearIt = it => { if (!C.wearGear(it.id)) return; Music.sfx("chip"); C.say(`You put on the ${it.name}`); craftKey = ""; save(); draw(); };
+    /* THE CRAFTING TABLE: a real 3x3 table. Drag ores (and sticks, and apples) from your materials into its squares in the shape
+       of a recipe; when they make something, it shows on the right, and Craft starts it at a free table. The RECIPE BOOK shows
+       every recipe's shape (pick one and its shape shows faintly on the table). Tap works too: tap a material, then a square. */
+    const FREE = { stick: "Stick", apple: "Apple" };
+    const matPic = m => m === "stick" ? Pix.item("stick") : m === "apple" ? Pix.item("apple", "red") : Pix.ore(m);
+    const matName = m => FREE[m] || G.dawncraft.ores.find(x => x.id === m)?.name || m;
+    const PAT = it => { const base = (it.tier === "dawnium" && DAWNIUM_PAT[it.kind]) || RECIPE[it.kind] || RECIPE.helmet, [x, d] = Object.keys(it.cost);
+      return [...base.join("")].map(ch => ch === "X" ? x : ch === "D" ? d : ch === "S" ? "stick" : ch === "A" ? "apple" : ""); };
+    let bcells = Array(9).fill(""), pickMat = "", bookId = "", bookKey = "";
+    const used = m => bcells.filter(c => c === m).length;
+    const left = m => FREE[m] ? Infinity : (C.s.v2.craft.ores[m] || 0) - used(m);
+    const made = () => DCR.items.find(it => PAT(it).every((m, i) => m === bcells[i])) || null;
+    const bookList = h("div", { class: "bbook" }), bookInfo = h("div", { class: "binfo" }), tray = h("div", { class: "btray", role: "group", "aria-label": "Your materials" });
+    const table = h("div", { class: "btable", role: "group", "aria-label": "Crafting table, 3 by 3" }), out = h("div", { class: "bout" });
+    const cellEls = bcells.map((_, i) => h("button", { type: "button", class: "bcell", "data-i": String(i), "aria-label": `Square ${i + 1}` }));
+    table.append(...cellEls);
+    recipes.append(
+      h("aside", { class: "bbookwrap" }, h("h3", { class: "fsec" }, "Recipe Book"), bookList, bookInfo),
+      h("div", { class: "bmain" }, h("h3", { class: "fsec" }, "Crafting Table"),
+        h("div", { class: "bwork" }, table, h("span", { class: "barrow", "aria-hidden": "true" }, "→"), out),
+        h("div", { class: "brow" }, h("small", null, "Drag materials onto the table in a recipe's shape. Drag one off, or tap it, to take it back."),
+          h("button", { type: "button", class: "small", onclick: () => { bcells = bcells.map(() => ""); Music.sfx("chip"); updBench(); } }, "Clear Table")),
+        h("h3", { class: "fsec" }, "Your Materials"), tray));
+    function put(i, m) {
+      if (!m) return;
+      if (left(m) < 1) return C.say(`You don't have any more ${matName(m)}`);
+      bcells[i] = m; Music.sfx("chip");
+    }
+    function drag(e, m, from) {   // drag a material (from your materials, or from a square) with a mouse or a finger
+      if (e.button > 0) return;
+      e.preventDefault();
+      const ghost = h("img", { class: "bghost", src: matPic(m), alt: "" }), x0 = e.clientX, y0 = e.clientY; let moved = false;
+      const at = ev => { ghost.style.left = ev.clientX + "px"; ghost.style.top = ev.clientY + "px"; };
+      const move = ev => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6 && !moved) { moved = true; document.body.append(ghost); } at(ev);
+        cellEls.forEach(c => c.classList.toggle("over", moved && c === document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".bcell"))); };
+      const up = ev => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); ghost.remove(); cellEls.forEach(c => c.classList.remove("over"));
+        if (!moved) { if (from != null) { bcells[from] = ""; Music.sfx("chip"); } else pickMat = pickMat === m ? "" : m; return updBench(); }   // (a tap)
+        const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".bcell"), to = el ? +el.dataset.i : -1;
+        if (from != null) bcells[from] = "";
+        if (to >= 0) put(to, m); else if (from != null) Music.sfx("chip");
+        updBench(); };
+      at(e); addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+    }
+    cellEls.forEach((el, i) => {
+      el.onpointerdown = e => { if (bcells[i]) drag(e, bcells[i], i); };
+      el.onclick = e => { if (bcells[i] && e.detail !== 0) return;   // (mouse and finger: handled by the drag; this is a tap on an empty square, or the keyboard)
+        if (bcells[i] && !pickMat) { bcells[i] = ""; Music.sfx("chip"); } else if (pickMat) put(i, pickMat); updBench(); };
+    });
+    function updBench() {
+      const cr = C.s.v2.craft, it = made(), hint = bookId ? PAT(DCR.items.find(x => x.id === bookId)) : null;
+      bcells = bcells.map(m => m && !FREE[m] && (cr.ores[m] || 0) < 1 ? "" : m);   // (ores you don't have anymore come off)
+      cellEls.forEach((el, i) => { const m = bcells[i], k = [m, hint?.[i] || ""].join();
+        if (el.dataset.k !== k) { el.dataset.k = k; el.classList.toggle("hint", !m && !!hint?.[i]); el.replaceChildren(m ? pixImg(matPic(m)) : hint?.[i] ? pixImg(matPic(hint[i])) : "");
+          el.setAttribute("aria-label", `Square ${i + 1}: ${m ? matName(m) : hint?.[i] ? `empty (the recipe puts ${matName(hint[i])} here)` : "empty"}`); } });
+      // what the table makes
+      const stack = it && (it.kind === "apple" || it.kind === "cd"), got = it && !stack && C.hasItem(it.id), can = it && C.canCraft(it.id), why = !it ? "" : got ? "You already have it" : C.beingCrafted(it.id) && !stack ? "Already being crafted"
+        : it.stage2 && !C.hogsStage() ? "After the Ender Dragdawn" : !C.tables().some(t => !t.job) ? "Every table is busy" : !can ? (it.kind === "apple" ? `You can carry ${it.most} at most` : it.kind === "cd" ? `You can hold ${it.most} at most` : "Can't craft it yet") : "";
+      const ok = [it?.id, can, why].join();
+      if (out.dataset.k !== ok) { out.dataset.k = ok;
+        out.replaceChildren(it ? h("div", { class: "bres" }, pixImg(Pix.item(it.kind, it.tier)), h("b", null, plain(it.name)), h("small", null, plain(effect(it))), h("small", null, plain(`Takes ${clock(C.craftSecs(it))}`)),
+          h("button", { type: "button", class: "main craftbtn", "aria-disabled": String(!can), onclick: () => {
+            if (!C.craft(it.id)) return C.say(why || "You can't craft that right now");
+            bcells = bcells.map(() => ""); Music.sfx("slot", 2); C.say(`Crafting ${stack ? "a" : "the"} ${it.name}`); craftKey = ""; save(); draw(); } }, can ? "Craft" : why))
+          : h("div", { class: "bres empty" }, h("span", { class: "bq", "aria-hidden": "true" }, "?"), h("small", null, "Put materials in a recipe's shape"))); }
+      // your materials: what's left after what's on the table
+      const mats = [...C.oresNow().map(o => o.id), "stick", "apple"], tk = [mats.map(m => m + left(m)).join(), pickMat].join();
+      if (tray.dataset.k !== tk) { tray.dataset.k = tk;
+        tray.replaceChildren(...mats.map(m => h("button", { type: "button", class: "bmat" + (pickMat === m ? " on" : "") + (left(m) < 1 ? " out" : ""), "aria-pressed": String(pickMat === m), "aria-label": `${matName(m)}${FREE[m] ? "" : `, ${left(m)} left`}`,
+          onpointerdown: e => { if (left(m) >= 1) drag(e, m, null); }, onclick: e => { if (e.detail === 0) { pickMat = pickMat === m ? "" : m; updBench(); } } },
+          pixImg(matPic(m)), h("b", null, FREE[m] ? "∞" : fmt(left(m))), h("small", null, plain(matName(m)))))); }
+      // the recipe book
+      const need = C.stageCraft?.(), groups = [["Tools", ["pickaxe"]], ["Weapons", ["sword"]], ["Armor", ["helmet", "chestplate", "leggings", "boots"]], ["Food", ["apple"]], ...(C.hogsStage() ? [[G.compound.name, ["cd"]]] : [])];
+      const bk = [bookId, need, DCR.items.map(x => (C.hasItem(x.id) ? 1 : 0) + (C.canCraft(x.id) ? 2 : 0)).join(""), C.hogsStage()].join("|");
+      if (bookKey !== bk) { bookKey = bk;
+        morph(bookList, groups.map(([title, kinds]) => h("section", { class: "bgroup", "data-k": title }, h("small", null, title),
+          ...DCR.items.filter(x => kinds.includes(x.kind)).map(x => { const st = x.kind === "apple" || x.kind === "cd", have = !st && C.hasItem(x.id), later = x.stage2 && !C.hogsStage();
+            return h("button", { type: "button", class: "brec" + (bookId === x.id ? " on" : "") + (have ? " got" : "") + (later ? " later" : ""), "aria-pressed": String(bookId === x.id), onclick: () => { bookId = bookId === x.id ? "" : x.id; updBench(); } },
+              pixImg(Pix.item(x.kind, x.tier)), h("span", null, plain(x.name)), need === x.id && !have ? h("em", { class: "bneed" }, "Needed to Phase Up") : have ? h("em", null, "✓") : later ? h("em", null, "Later") : C.canCraft(x.id) ? h("em", { class: "bcan" }, "Can Craft") : ""); }))));
+        const x = DCR.items.find(y => y.id === bookId);
+        morph(bookInfo, x ? [h("b", null, plain(x.name)), h("small", null, plain(effect(x))), grid(x), h("span", { class: "costs" }, ...costChips(x)),
+          h("small", null, plain(x.stage2 && !C.hogsStage() ? "Unlocks after the Ender Dragdawn" : "Its shape shows faintly on the table: drag your materials onto it."))] : [h("small", null, "Pick a recipe to see its shape.")]);
+      }
+    }
     function drawGear() {
       const cr = C.s.v2.craft;
       slotsRow.replaceChildren(...G.dawncraft.slots.map(k => {
@@ -3038,22 +3177,7 @@ function startDawnClicker() {
         h("div", { class: "hotbar small" }, ...C.oresNow().map(o => h("span", { class: "slot" }, pixImg(Pix.ore(o.id)), h("b", null, fmt(cr.ores[o.id])), h("small", null, o.name))), h("span", { class: "slot" }, pixImg(Pix.item("apple")), h("b", null, String(cr.apples)), h("small", null, "Apples"))));
       drawGear();
       const free = C.tables().findIndex(t => !t.job);
-      const groups = [["Tools", ["pickaxe"]], ["Weapons", ["sword"]], ["Armor", ["helmet", "chestplate", "leggings", "boots"]], ["Food", ["apple"]], ...(C.hogsStage() ? [[G.compound.name, ["cd"]]] : [])];
-      const stack = it => it.kind === "apple" || it.kind === "cd";
-      recipes.replaceChildren(...groups.map(([title, kinds]) => h("section", { class: "rgroup" }, h("h3", { class: "fsec" }, title),
-        h("div", { class: "rlist" }, ...DCR.items.filter(it => kinds.includes(it.kind)).map(it => {
-          const got = !stack(it) && C.hasItem(it.id), now = C.beingCrafted(it.id) && !stack(it), can = C.canCraft(it.id), secs = C.craftSecs(it);
-          return h("div", { class: "recipe" + (got ? " got" : "") + (can ? " can" : "") },
-            h("div", { class: "rtop" }, grid(it), h("span", { class: "arrow", "aria-hidden": "true" }, "→"), h("span", { class: "rresult" }, pixImg(Pix.item(it.kind, it.tier)))),
-            h("b", null, it.name), h("span", { class: "what" }, plain(effect(it))), h("span", { class: "rtime" }, plain(`${clock(secs)}`)),
-            h("div", { class: "rfoot" }, h("span", { class: "costs" }, ...costChips(it)),
-              got ? h("span", { class: "crafted" }, "✓ Crafted") : now ? h("span", { class: "crafted busy" }, "Crafting…")
-                : h("button", { type: "button", class: "craftbtn", "aria-disabled": String(!can), onclick: () => {
-                  if (!C.craft(it.id)) return C.say(free < 0 ? "Every crafting table is busy. Wait for one, or build another" : it.kind === "apple" && cr.apples >= it.most ? `You can carry ${it.most} Glawn Apples at most` : it.kind === "cd" && C.s.v2.egg.vials >= it.most ? `You can hold ${it.most} ${it.name} at most. Pour it into the ${G.chamber.name}` : `You need more ore for the ${it.name}`);
-                  const ti = C.tables().findIndex(t => t.job?.id === it.id && t.job.left === t.job.total);
-                  Music.sfx("slot", 2); C.say(`Crafting ${stack(it) ? "a" : "the"} ${it.name} at Crafting Table ${(ti < 0 ? 0 : ti) + 1}`); craftKey = tKey = ""; save(); draw();
-                } }, "Craft")));
-        })))));
+      updBench();
     }
     function drawMine() {
       const cr = C.s.v2.craft, all = C.collectorsAll(), m = C.miners(), waiting = cr.waiting.filter(w => !w.dig).length, digging = cr.waiting.length - waiting;
@@ -3283,7 +3407,8 @@ function startDawnClicker() {
     if (C.shaftNeed() > C.shaftLevel() && C.stagePart() >= 1) return open("mine");   // the mine needs upgrading first
     if (C.atGate()) return tryGate();
     const to = C.stageUp();
-    if (!to) { const c = C.stageCost(); return C.say(`Phase Up needs ${fmt(c.dawns)} ${G.currency} and ${c.ores ? Object.entries(c.ores).map(([o, n]) => `${n} ${G.dawncraft.ores.find(x => x.id === o).name}`).join(", ").replace(/, ([^,]*)$/, " and $1") : `${fmt(c.cd)} ${G.compound.name}`}`); }
+    if (!to) { const c = C.stageCost(); if (c.craft && !C.hasItem(c.craft) && C.stagePart() >= .99) { open("mine"); return C.say(`Craft the ${G.dawncraft.items.find(i => i.id === c.craft).name} at the Crafting Table to Phase Up`); }
+      return C.say(`Phase Up needs ${fmt(c.dawns)} ${G.currency} and ${c.ores ? Object.entries(c.ores).map(([o, n]) => `${n} ${G.dawncraft.ores.find(x => x.id === o).name}`).join(", ").replace(/, ([^,]*)$/, " and $1") + " collected during this phase" : `${fmt(c.cd)} ${G.compound.name}`}${c.craft ? `, and the ${G.dawncraft.items.find(i => i.id === c.craft).name}` : ""}`); }
     Music.sfx("arrive"); save(); shown = -2; draw();
     C.say(`Dawn phased up to ${to}!`);
   };
@@ -3362,7 +3487,7 @@ function startDawnClicker() {
     $("dustChip").hidden = !C.s.dawnos.won;
     drawModeChips();
     // Compound D: under Dawns while it's the thing you're building up (after Dawnos, in Verse 1); in Verse 2 it's spent on phases and the Power Chamber, so it moves up top
-    $("cdChip").hidden = !(C.s.dawnos.won && C.v2()) || MODE_TABS.includes(tab);   // (a mode tab has its own numbers up top)
+    $("cdChip").hidden = true;   // (Compound D isn't in the top bar: it's only for the Power Chamber, so it's shown there, in the silo)
     if (MODE_TABS.includes(tab)) $("dustChip").hidden = true;
     if (C.s.dawnos.won && C.v2()) { setPlain($("cdAmt"), fmt(Math.floor(C.s.verse.cd))); $("cdChip").title = `${G.compound.name}: ${fmt(C.cdRate())} per second, XP x${C.xpTimes().toFixed(1)}`; }
     if (C.s.dawnos.won) { setPlain($("dustAmt"), fmt(Math.floor(C.s.product))); $("dustChip").title = `${D.dust.name}: ${fmt(C.productRate())} per second, for the Store`; }
@@ -3471,7 +3596,7 @@ function startDawnClicker() {
   // the Casino tab (casino.js): the Daily Wheel, Dawn Slots, the Arcade and the card tables
   Casino.init({ C, save, draw: () => draw(), say: t => C.say(t), sfx: n => Music.sfx(n), itemArt, popup: (t, x, rows) => popup(t, rows ? earnedBox(x, rows) : x, [["Nice!", null, true]]), openLocker: () => goTo("locker") });
   // Battle (battle.js): Dawn Wars, against other players and bot Dawns, on the Pi
-  Battle.init({ C, save, draw: () => draw(), say: t => C.say(t), sfx: n => Music.sfx(n), online: () => !!(lbOn && me.token && me.name),
+  Battle.init({ C, save, draw: () => draw(), say: t => C.say(t), sfx: n => Music.sfx(n), online: () => !!(lbOn && me.token && me.name), bosses: BOSSES, refight,
     myPic: () => C.displayDawn()?.image || "",
     call: async (path, body) => { const r = await fetch(LB.url + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: me.token, ...body }) });
       const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "The battle can't be reached right now"); return d; } });
