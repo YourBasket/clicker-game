@@ -870,7 +870,7 @@ function startDawnClicker() {
   const coin = dust => h("i", { class: "coinicon" + (dust ? " dustc" : ""), "aria-hidden": "true" });
   const playBtn = (c, cls) => h("button", { type: "button", class: cls, "aria-label": `Play ${c.name}`, title: "Hear it", onclick: e => { e.stopPropagation(); listen(c); } }, "▶");
   function storeView() {
-    const S = G.store, side = h("aside", { class: "sx-side" }), main = h("div", { class: "sx-main" }), wrap = h("div", { class: "sx" }, side, main);
+    const S = G.store, side = h("div", { class: "sx2-bar" }), main = h("div", { class: "sx-main" }), wrap = h("div", { class: "sx sx2" }, side, main);   // (one column: the bar, then the items)
     let shop = storeStart || "shop", kind = storeStart ? "all" : "featured", hide = false, key = ""; storeStart = "";
     MODE_BAR.store = { items: () => SHOPS.map(([id, label]) => [id, label]), cur: () => shop, pick: id => { shop = id; kind = "featured"; key = ""; drawView(); } };
     const SHOPS = [["shop", "Shop", () => "Buy with " + G.currency, "bag"], ["david", "David Store", () => "Buy with " + D.dust.name, "star"], ["seasonal", "Seasonal", () => "This time of year", "sun"]];
@@ -926,17 +926,11 @@ function startDawnClicker() {
       const pick = (k2, label, n) => h("button", { type: "button", class: "sx-cat" + (kind === k2 ? " on" : ""), "aria-pressed": String(kind === k2), onclick: () => { kind = k2; key = ""; draw(); } },
         h("span", null, label), n != null ? h("small", null, String(n)) : "");
       morph(side, [
-        h("div", { class: "sx-wallet" },
-          h("div", { class: "sx-coin" }, coin(false), h("b", null, fmt(C.s.points)), h("small", null, G.currency)),
-          h("div", { class: "sx-coin dust" }, coin(true), h("b", null, fmt(C.s.product)), h("small", null, D.dust.name)),
-          C.evOn() ? h("button", { type: "button", class: "sx-coin coupon", onclick: () => open("event"), title: "Earn more on the event page" }, ticket(), h("b", null, String(C.couponsOf(C.evOn().id))), h("small", null, "Shop Coupons")) : "",
+        h("div", { class: "sx2-wallet" },
+          // (your Dawns and David Dust are in the top bar)
+          C.evOn() ? h("button", { type: "button", class: "sx2-coin coupon", onclick: () => open("event"), title: "Earn more on the event page" }, ticket(), h("b", null, String(C.couponsOf(C.evOn().id))), h("small", null, "Coupons")) : "",
           offBox(() => { key = ""; })),
-        h("div", { role: "group", class: "sx-shops", "aria-label": "Stores" }, SHOPS.map(([id, label, sub, ic]) => {
-          const n = inShop(id), left = n.filter(c => !C.owns(c.id)).length;
-          return h("button", { type: "button", class: `sx-shop ${id}${shop === id ? " on" : ""}`, "aria-pressed": String(shop === id), onclick: () => { shop = id; kind = "featured"; key = ""; draw(); } },
-            h("span", { class: "sx-sic" }, icon(ic)), h("span", { class: "sx-stext" }, h("b", null, label), h("small", null, plain(sub()))), left ? h("span", { class: "sx-left" }, String(left)) : "");
-        })),
-        h("div", { role: "group", class: "sx-cats", "aria-label": "Categories" }, pick("featured", "Today's Picks"), pick("all", "Everything", list.length),
+        h("div", { role: "group", class: "sx2-cats", "aria-label": "Categories" }, pick("featured", "Today's Picks"), pick("all", "Everything", list.length),
           ...KINDS.filter(([k2]) => all.some(c => c.kind === k2)).map(([k2, label]) => pick(k2, label, list.filter(c => c.kind === k2).length)))]);
       const title = SHOPS.find(x => x[0] === shop)[1];
       const head = h("div", { class: "sx-head" }, h("div", null, h("h2", null, title), h("small", null, plain(seasonal ? "Only sold this time of year, but you keep them forever" : "New picks every day"))),
@@ -1124,63 +1118,127 @@ function startDawnClicker() {
   }
   /* THE LOCKER: one slot at a time. On top, how you look (Dawn with your background, border and color style, and your banner with your name);
      under it a row of slot tabs; under that, just that slot's items. Tap one to wear it, tap it again to take it off. */
+  /* THE LOCKER: two parts.
+     PROFILE: your profile card as other players see it. Click a part of it (the banner, your picture, its frame, your name, your
+     GIF, your badges, your stats) and its choices open beside it, so it's obvious what you're changing.
+     EQUIPMENT: what you wear in the game, in groups (Your Dawn, Sound, Card Tables, Chat). Pick a slot, then an item for it. */
+  let lockerMode = "profile", lockerPart = "picture", lockerKind = "", lockerJump = false;
   function lockerView() {
-    const side = h("aside", { class: "lx-side" }), main = h("div", { class: "lx-main" }), wrap = h("div", { class: "lx" }, side, main);
-    let kind = "all", key = "";
-    const slots = KINDS.filter(([k]) => k !== "gif" && k !== "skin");
-    MODE_BAR.locker = { items: () => [["all", "Everything"], ...KINDS.filter(([k]) => k !== "skin" && COSMETICS.list.some(c => c.kind === k && !c.free && C.owns(c.id)))], cur: () => kind, pick: id => { kind = id; key = ""; drawView(); } };   // (the kinds you own something of)
+    const wrap = h("div", { class: "lk" });
+    let key = "";
+    MODE_BAR.locker = { items: () => [["profile", "Profile"], ["gear", "Equipment"]], cur: () => lockerMode, pick: id => { lockerMode = id; key = ""; drawView(); } };
     const worn = k2 => COSMETICS.get(C.s.look.equip[k2]) || COSMETICS.get(C.plainLook(k2));
-    function card(c) {
-      const gif = c.kind === "gif", on = !gif && C.s.look.equip[c.kind] === c.id, plainOne = c.id === C.plainLook(c.kind);
-      return h("div", { class: `lx-card${on ? " on" : ""}${c.kind === "banner" ? " wide" : ""}${gif ? " gif" : ""}` },
-        h("button", { type: "button", class: "lx-hit", "aria-pressed": gif ? null : String(on), "aria-label": `${c.name}${gif ? ", in your chat" : on ? ", equipped" : ""}`,
-          title: gif ? "Send it from the chat" : on ? (plainOne ? "Equipped" : "Tap to take it off") : "Tap to put it on",
-          onclick: () => { if (gif || (on && plainOne)) return; if (on) C.unequip(c.kind); else C.equip(c.id); lookChanged(c); } },
-          h("span", { class: "lx-art" }, itemArt(c)),
-          h("span", { class: "lx-info" }, h("b", null, c.name),
-            gif ? h("span", { class: "lx-st chat" }, "In Your Chat")
-              : on ? h("span", { class: "lx-st on" }, h("span", { class: "lx-yes" }, "✓ Equipped"), plainOne ? "" : h("span", { class: "lx-off" }, "Take Off"))
-              : h("span", { class: "lx-st" }, "Equip"))),
-        c.kind === "music" ? playBtn(c, "sx-play") : "");
+    const GROUPS = [["Your Dawn", ["border", "style", "bg", "fx", "cursor"]], ["Sound", ["music"]], ["Card Tables", ["hand", "handacc", "felt", "deck"]], ["Chat", ["gif"]]];
+    const KN = Object.fromEntries(KINDS);
+    const mineOf = k2 => COSMETICS.list.filter(c => c.kind === k2 && (c.free || C.owns(c.id)));
+    const redraw = () => { key = ""; draw(); };
+    const changed = () => { save(); profileSoon(); redraw(); };
+
+    // ---------- PROFILE ----------
+    const PARTS = [["banner", "Banner", "The band across the top of your card, and behind your spot on the leaderboard."],
+      ["picture", "Picture", "Any Dawn you've cleared, any Dawn you own, or a gift Dawn."],
+      ["frame", "Frame", "The ring around your picture. It's only for your profile: your Dawn's border is in Equipment."],
+      ["name", "Name", "Your leaderboard name."],
+      ["gif", "Profile GIF", "A chat GIF shown on your card."],
+      ["stats", "Stats", "Which stats other players see, and their order."],
+      ["badges", "Badges", "The badges you've earned, shown on your card."]];
+    function profileCard() {
+      const pr = myProfile(), pic = C.pfp() || C.shownDawn(), fr = C.pframe(), bn = myBanner();
+      const spot = (part, cls, ...kids) => h("button", { type: "button", class: `lk-spot ${cls}${lockerPart === part ? " on" : ""}`, "aria-pressed": String(lockerPart === part),
+        "aria-label": `Change your ${PARTS.find(([k]) => k === part)[1].toLowerCase()}`, onclick: () => { lockerPart = part; lockerJump = true; redraw(); } }, ...kids, h("span", { class: "lk-tag" }, PARTS.find(([k]) => k === part)[1]));
+      const frame = fr && fr !== "border-none" ? ` borderart ${fr}` : "";
+      const earned = G.badges.filter(bd => C.s.badges.includes(bd.id));
+      const rows = rowOrder(C.s.porder).filter(pShown).map(k => [PROWS.find(([x]) => x === k)[1], k === "stage" ? pr.stage : k === "clicking" ? pr.clicking : k === "collectors" ? fmt(pr.collectors || 0) : k === "items" ? fmt(pr.items || 0) : fmt(pr.gifs || 0)]);
+      return h("div", { class: "lk-card" },
+        spot("banner", "lk-band", bn === "banner-none" ? h("span", { class: "lk-noband" }, "No banner · click to pick one") : banner(bn)),
+        h("div", { class: "lk-who" },
+          h("div", { class: "lk-picwrap" },
+            spot("picture", "lk-pic", h("span", { class: "ppic" + frame }, photo({ image: pic.image, name: pic.name }))),
+            spot("frame", "lk-frame", h("span", { class: "lk-ring" }))),
+          spot("name", "lk-name", h("b", null, raw(me.name || "Pick a Name")), h("small", null, `Level ${C.s.level.toLocaleString("en-US")}${C.s.vn > 1 ? ` · Verse ${C.s.vn}` : ""}`))),
+        spot("gif", "lk-gif", C.s.pgif ? h("img", { src: `images/gifs/${C.s.pgif}.gif`, alt: "" }) : h("span", { class: "lk-empty" }, "No profile GIF")),
+        spot("stats", "lk-stats", rows.length ? h("dl", null, ...rows.flatMap(([k, v]) => [h("dt", null, k), h("dd", null, plain(String(v)))])) : h("span", { class: "lk-empty" }, "No stats shown")),
+        spot("badges", "lk-badges", pShown("badges") && earned.length ? h("span", { class: "lk-coins" }, ...earned.slice(0, 12).map(bd => h("img", { src: bd.image, alt: bd.name, title: bd.name })), earned.length > 12 ? h("small", null, `+${earned.length - 12}`) : "") : h("span", { class: "lk-empty" }, earned.length ? "Badges hidden" : "No badges yet")));
     }
+    const opt = (on, onclick, art, label, sub) => h("button", { type: "button", class: "lk-opt" + (on ? " on" : ""), "aria-pressed": String(on), onclick }, h("span", { class: "lk-oart" }, art), h("span", { class: "lk-otext" }, h("b", null, plain(label)), sub ? h("small", null, plain(sub)) : ""));
+    function partPanel() {
+      const [, title, about] = PARTS.find(([k]) => k === lockerPart);
+      let body;
+      if (lockerPart === "banner") {
+        const list = [COSMETICS.get("banner-none"), ...mineOf("banner").filter(c => c.id !== "banner-none")].filter(Boolean);
+        body = h("div", { class: "lk-opts wide" }, ...list.map(c => opt(myBanner() === c.id, () => { if (c.id === "banner-none") C.unequip("banner"); else C.equip(c.id); lookChanged(c); profileSoon(); redraw(); }, itemArt(c), c.id === "banner-none" ? "No Banner" : c.name)));
+      } else if (lockerPart === "picture") {
+        const all = C.pfpChoices(), groups = [...new Set(all.map(x => x.from))];
+        body = h("div", null, opt(!C.pfp(), () => { C.setPfp(""); changed(); }, photo({ image: C.shownDawn().image, name: C.shownDawn().name }), "The Dawn You're Clicking As", "Changes when you switch Dawns"),
+          ...groups.map(g => h("section", { class: "lk-group" }, h("h4", null, plain(g), h("small", null, String(all.filter(x => x.from === g).length))),
+            h("div", { class: "lk-opts pics" }, ...all.filter(x => x.from === g).map(x => h("button", { type: "button", class: "lk-picopt" + (C.s.look.pfp === x.name ? " on" : ""), "aria-pressed": String(C.s.look.pfp === x.name), title: x.name, onclick: () => { C.setPfp(x.name); changed(); } },
+              photo({ image: x.image, name: x.name }), h("small", null, plain(x.name))))))));
+      } else if (lockerPart === "frame") {
+        const list = [COSMETICS.get("border-none"), ...mineOf("border").filter(c => c.id !== "border-none")].filter(Boolean);
+        body = h("div", { class: "lk-opts" }, ...list.map(c => opt(C.pframe() === c.id, () => { C.setPframe(c.id); changed(); }, itemArt(c, (C.pfp() || C.shownDawn()).image), c.id === "border-none" ? "No Frame" : c.name)));
+      } else if (lockerPart === "name") {
+        const wait = nameWait(), days = Math.ceil(wait / 86400);
+        body = h("div", { class: "lk-namebox" }, h("b", null, raw(me.name || "No name yet")), h("p", null, plain(wait > 0 ? `You can change it again in ${days} day${days === 1 ? "" : "s"}.` : "You can change it once every 7 days.")),
+          h("button", { type: "button", class: "small main", onclick: () => openSettings() }, me.name ? "Change Name" : "Pick a Name"));
+      } else if (lockerPart === "gif") {
+        const gifs = window.ChatGifs ? window.ChatGifs.mine() : [];
+        body = h("div", { class: "lk-opts gifs" }, h("button", { type: "button", class: "lk-gifopt none" + (!C.s.pgif ? " on" : ""), "aria-pressed": String(!C.s.pgif), onclick: () => { C.s.pgif = ""; changed(); } }, "None"),
+          ...gifs.map(([id, name]) => h("button", { type: "button", class: "lk-gifopt" + (C.s.pgif === id ? " on" : ""), "aria-pressed": String(C.s.pgif === id), title: name, "aria-label": name, onclick: () => { C.s.pgif = id; changed(); } }, h("img", { src: `images/gifs/${id}.gif`, alt: "", loading: "lazy" }))));
+      } else if (lockerPart === "stats") {
+        const order = rowOrder(C.s.porder), move = (i, j) => { if (j < 0 || j >= order.length) return; const o = [...order]; o.splice(j, 0, o.splice(i, 1)[0]); C.s.porder = o; changed(); };
+        const flip = (k, on) => { C.s.phide = on ? C.s.phide.filter(x => x !== k) : [...C.s.phide, k]; changed(); };
+        body = h("div", null, h("h4", { class: "lk-h4" }, "Shown on Your Card"),
+          h("div", { class: "lk-toggles" }, ...PSTATS.filter(([k]) => k !== "badges").map(([k, label]) => h("label", { class: "pv-toggle" }, h("span", null, plain(label)), h("input", { type: "checkbox", role: "switch", checked: pShown(k), onchange: e => flip(k, e.target.checked) })))),
+          h("h4", { class: "lk-h4" }, "Order of the List"),
+          h("ol", { class: "lk-order" }, ...order.map((k, i) => h("li", { class: pShown(k) ? "" : "off" }, h("span", null, plain(PROWS.find(([x]) => x === k)[1])),
+            h("button", { type: "button", class: "pv-arrow", "aria-label": "Move up", disabled: i === 0, onclick: () => move(i, i - 1) }, "↑"),
+            h("button", { type: "button", class: "pv-arrow", "aria-label": "Move down", disabled: i === order.length - 1, onclick: () => move(i, i + 1) }, "↓")))),
+          h("p", { class: "lk-note" }, plain("Your name, rank, level and Dawns are always shown.")));
+      } else {
+        const earned = G.badges.filter(bd => C.s.badges.includes(bd.id));
+        body = h("div", null, h("label", { class: "pv-toggle" }, h("span", null, "Show My Badges"), h("input", { type: "checkbox", role: "switch", checked: pShown("badges"), onchange: e => { C.s.phide = e.target.checked ? C.s.phide.filter(x => x !== "badges") : [...C.s.phide, "badges"]; changed(); } })),
+          h("div", { class: "lk-opts badges" }, ...G.badges.map(bd => { const got = earned.includes(bd); return h("div", { class: "lk-badge" + (got ? "" : " locked"), title: bd.how }, h("img", { src: bd.image, alt: "" }), h("b", null, plain(bd.name)), h("small", null, plain(got ? "Earned" : bd.how))); })));
+      }
+      return h("section", { class: "lk-panel" }, h("div", { class: "lk-phead" }, h("small", null, "Editing"), h("h3", null, title), h("p", null, plain(about))),
+        h("div", { role: "group", class: "lk-parts", "aria-label": "Parts of your profile" }, ...PARTS.map(([k, label]) => h("button", { type: "button", class: "lk-part" + (k === lockerPart ? " on" : ""), "aria-pressed": String(k === lockerPart), onclick: () => { lockerPart = k; redraw(); } }, label))),
+        body);
+    }
+
+    // ---------- EQUIPMENT ----------
+    function gear() {
+      const groups = GROUPS.map(([g, ks]) => [g, ks.filter(k2 => KN[k2] && (mineOf(k2).length || (G.earnLooks || []).some(e => COSMETICS.get(e.look)?.kind === k2)))]).filter(([, ks]) => ks.length);
+      const kinds = groups.flatMap(([, ks]) => ks);
+      if (!kinds.includes(lockerKind)) lockerKind = kinds[0] || "";
+      const slot = k2 => { const c = k2 === "gif" ? null : worn(k2), n = mineOf(k2).length;
+        return h("button", { type: "button", class: "lk-slot" + (k2 === lockerKind ? " on" : ""), "aria-pressed": String(k2 === lockerKind), onclick: () => { lockerKind = k2; redraw(); } },
+          h("span", { class: "lk-sart" }, c ? itemArt(c) : icon("grid")), h("span", { class: "lk-stext" }, h("small", null, plain(KIND1[k2] || KN[k2])), h("b", null, plain(k2 === "gif" ? `${n} GIF${n === 1 ? "" : "s"}` : c?.name || "None"))), h("i", null, String(n))); };
+      const card = c => { const gif = c.kind === "gif", on = !gif && C.s.look.equip[c.kind] === c.id, plainOne = c.id === C.plainLook(c.kind);
+        return h("div", { class: `lx-card${on ? " on" : ""}${gif ? " gif" : ""}` },
+          h("button", { type: "button", class: "lx-hit", "aria-pressed": gif ? null : String(on), "aria-label": `${c.name}${gif ? ", in your chat" : on ? ", equipped" : ""}`,
+            onclick: () => { if (gif || (on && plainOne)) return; if (on) C.unequip(c.kind); else C.equip(c.id); lookChanged(c); redraw(); } },
+            h("span", { class: "lx-art" }, itemArt(c)),
+            h("span", { class: "lx-info" }, h("b", null, c.name), gif ? h("span", { class: "lx-st chat" }, "In Your Chat") : on ? h("span", { class: "lx-st on" }, h("span", { class: "lx-yes" }, "✓ Equipped")) : h("span", { class: "lx-st" }, "Equip"))),
+          c.kind === "music" ? playBtn(c, "sx-play") : ""); };
+      const earn = (G.earnLooks || []).filter(e => !C.owns(e.look) && COSMETICS.get(e.look)?.kind === lockerKind);
+      return [h("div", { class: "lk-groups" }, ...groups.map(([g, ks]) => h("section", { class: "lk-sgroup" }, h("h4", null, g), h("div", { class: "lk-slots" }, ...ks.map(slot))))),
+        lockerKind ? h("section", { class: "lk-items" }, h("div", { class: "lk-ihead" }, h("h3", null, plain(KN[lockerKind])), h("small", null, plain(lockerKind === "gif" ? "Send these from Global Chat" : "Tap one to put it on"))),
+          h("div", { class: "sx-grid lx-grid" }, ...mineOf(lockerKind).map(card)),
+          earn.length ? h("div", { class: "lk-earn" }, h("h4", null, "Earn These"), h("div", { class: "sx-grid lx-grid" }, ...earn.map(e => { const c = COSMETICS.get(e.look);
+            return h("div", { class: "lx-card locked" }, h("span", { class: "lx-hit" }, h("span", { class: "lx-art" }, itemArt(c)), h("span", { class: "lx-info" }, h("b", null, c.name), h("small", null, plain(e.how))))); }))) : "") : h("p", { class: "sx-empty" }, "Find things to wear in the Store.")];
+    }
+
     return [[wrap], () => {
-      const k = [kind, C.s.look.owned.length, JSON.stringify(C.s.look.equip), C.displayDawn().id].join("|");
+      const k = [lockerMode, lockerPart, lockerKind, C.s.look.owned.length, JSON.stringify(C.s.look.equip), C.s.look.pfp, C.s.look.pframe, C.s.pgif, C.s.phide.join(), (C.s.porder || []).join(), me.name, C.shownDawn().id, C.s.badges.length, C.s.level].join("|");
       if (k === key) return;
       key = k;
-      const mine = COSMETICS.list.filter(c => (c.free || C.owns(c.id)) && c.kind !== "skin");
-      if (kind !== "all" && !mine.some(c => c.kind === kind)) kind = "all";
-      const sellable = COSMETICS.list.filter(c => !c.free && !c.gift && c.kind !== "skin" && (C.lookOpen(c) || C.owns(c.id)));
-      const got = sellable.filter(c => C.owns(c.id)).length, pct = sellable.length ? got / sellable.length : 0;
-      const d = C.displayDawn(), bn = worn("banner"), cur = worn("cursor"), fx = worn("fx"), mus = worn("music");
-      // the preview: Dawn on your background, with your border and color style
-      const preview = h("div", { class: "lx-prev" },
-        h("span", { class: "rart bgart lx-bg", "data-bg": worn("bg")?.id || "bg-none" },
-          h("span", { class: `lx-pic clicker ${worn("style")?.id || ""} ${worn("border")?.id || ""}` }, photo({ image: d.image || G.multiverse.image, name: d.name }))),
-        h("div", { class: "lx-bnrow" }, banner(myBanner()), h("b", { class: "lx-bnname" }, raw(me.name || "You")), h("small", null, bn && bn.id !== "banner-none" ? bn.name : "No Banner")),
-        h("div", { class: "lx-gear" }, [[cur, "Cursor"], [fx, "Effect"], [mus, "Music"]].map(([c, label]) => h("span", null, h("small", null, label), h("b", null, c?.name || "None")))));
-      const slotBtn = (k2, label, c) => h("button", { type: "button", class: "lx-slot" + (kind === k2 ? " on" : ""), "aria-pressed": String(kind === k2), onclick: () => { kind = kind === k2 ? "all" : k2; key = ""; draw(); } },
-        c ? h("span", { class: "lx-sart" }, itemArt(c)) : h("span", { class: "lx-sart all" }, icon("grid")),
-        h("span", { class: "lx-stext" }, h("small", null, label.replace("Leaderboard ", "")), h("b", null, c ? c.name : `${mine.length} items`)),
-        h("i", { class: "lx-n" }, String(mine.filter(x => k2 === "all" || x.kind === k2).length)));
-      morph(side, [h("h3", { class: "lx-title" }, "Your Look"), preview,
-        h("div", { class: "lx-coll" }, h("div", null, h("b", null, "Collection"), h("span", null, `${got} of ${sellable.length}`)), h("span", { class: "lx-bar" }, h("i", { style: `width:${(pct * 100).toFixed(1)}%` }))),
-        h("div", { role: "group", class: "lx-slots", "aria-label": "Slots" }, slotBtn("all", "Everything", null), ...slots.filter(([k2]) => mine.some(c => c.kind === k2)).map(([k2, label]) => slotBtn(k2, label, worn(k2))),
-          mine.some(c => c.kind === "gif") ? slotBtn("gif", "Chat GIFs", null) : "")]);
-      const shown = mine.filter(c => kind === "all" || c.kind === kind);
-      const label = kind === "all" ? "Locker" : (KINDS.find(([k2]) => k2 === kind)?.[1] || "Locker");
-      morph(main, [h("div", { class: "sx-head" }, h("div", null, h("h2", null, label), h("small", null, plain(kind === "gif" ? "Send these from Global Chat" : "Tap an item to put it on, tap again to take it off")))),
-        ...KINDS.map(([k2, l2]) => shown.some(c => c.kind === k2) ? h("section", { class: "sx-sec" }, kind === "all" ? h("h3", null, l2) : "", h("div", { class: "sx-grid lx-grid" }, ...shown.filter(c => c.kind === k2).map(card))) : null).filter(Boolean),
-        got ? "" : h("p", { class: "sx-empty" }, plain("You haven't bought anything yet. Find things to wear in the Store.")),
-        earnShelf()]);
+      const sellable = COSMETICS.list.filter(c => !c.free && !c.gift && c.kind !== "skin" && (C.lookOpen(c) || C.owns(c.id))), got = sellable.filter(c => C.owns(c.id)).length;
+      morph(wrap, [
+        h("div", { class: "lk-top" }, h("div", null, h("h2", null, lockerMode === "profile" ? "Your Profile" : "Equipment"), h("small", null, plain(lockerMode === "profile" ? "How other players see you. Click any part to change it." : `What you wear in the game · ${got} of ${sellable.length} Store items collected`)))),   // (Profile and Equipment are picked in the bar at the top)
+        lockerMode === "profile" ? h("div", { class: "lk-prof" }, h("div", { class: "lk-left" }, profileCard()), partPanel())
+          : h("div", { class: "lk-gear" }, ...gear())]);
+      // on a phone the choices are under the card: after tapping a part of it, go to them
+      if (lockerJump) { lockerJump = false; if (matchMedia("(max-width: 900px)").matches) { window.__dcScrollUntil = performance.now() + 900; wrap.querySelector(".lk-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }); } }
     }];
-    // ITEMS TO EARN: what's still out there, and how to get it
-    function earnShelf() {
-      const left = (G.earnLooks || []).filter(e => !C.owns(e.look) && COSMETICS.get(e.look) && (kind === "all" || COSMETICS.get(e.look).kind === kind));
-      return left.length ? h("section", { class: "sx-sec lx-earn" }, h("h3", null, "Earn These", h("small", null, plain("You can't buy these: do what each one says and it's yours"))),
-        h("div", { class: "sx-grid lx-grid" }, ...left.map(e => { const c = COSMETICS.get(e.look);
-          return h("div", { class: "lx-card locked" + (c.kind === "banner" ? " wide" : "") }, h("span", { class: "lx-hit" }, h("span", { class: "lx-art" }, itemArt(c)),
-            h("span", { class: "lx-info" }, h("b", null, c.name), h("small", null, plain(e.how))))); }))) : "";
-    }
   }
 
   function farmView() {
@@ -1393,12 +1451,11 @@ function startDawnClicker() {
     return [[title, sub, load, nums, phaseBox, tabs, info, grid], () => {
       set(title, D.armyName);
       const size = C.armySize(), me = C.shownDawn(), disp = C.displayDawn(), sd = C.stageDawn();
-      const gifts = G.mydawns.dawns.filter(x => x.gift && C.mineHas(x));
       const mine = G.mydawns.dawns.filter(x => C.mineHas(x) && !x.gift);
       const servants = mine.filter(x => servantOf(x) && x !== sd), others = mine.filter(x => !servantOf(x) && x !== sd);
       const hogs = C.hogsStage() ? HOGS.filter(a => C.canServe(a) || C.lv(a.id)) : [];
       const heroes = C.v2() ? HEROES.filter(a => C.canServe(a) || C.lv(a.id)) : [];
-      const T = [["servants", "Servants", servants.length], ["mine", "My Dawns", others.length], ...(hogs.length ? [["hogs", "The Dawnhogs", hogs.length]] : []), ...(heroes.length ? [["heroes", "The Adawngers", heroes.length]] : []), ...(gifts.length ? [["gifts", "Gifts", gifts.length]] : [])];
+      const T = [["servants", "Servants", servants.length], ["mine", "My Dawns", others.length], ...(hogs.length ? [["hogs", "The Dawnhogs", hogs.length]] : []), ...(heroes.length ? [["heroes", "The Adawngers", heroes.length]] : [])];
       if (!T.some(([k]) => k === forceTab)) forceTab = "servants";
       const k = [forceTab, me.id, disp.id, sd?.id, size, C.v2() && C.s.v2.stage, JSON.stringify(C.s.v2?.res || {}), Math.floor(Math.log10(1 + C.rate.army) * 5), Math.floor(Math.log10(1 + C.s.points) * 4),
         G.mydawns.dawns.map(x => [C.mineHas(x), C.mineLv(x.id), Math.floor(C.s.mine.xp[x.id] / C.mineNeed(x.id) * 25), C.v2() && C.charged(x)].join()).join("|"),
@@ -1411,9 +1468,8 @@ function startDawnClicker() {
       const slot = (label, x, extra, ...more) => h("div", { class: "df-slot" }, h("div", { class: "df-spic" }, photo({ image: x.image, name: x.name })),
         h("div", { class: "df-sinfo" }, h("small", null, label), h("b", null, x.name), extra ? h("span", null, plain(extra)) : "", ...more));
       morph(load, [
-        slot("Clicking As", me, me.v2 ? "This phase's Dawn" : `Lv ${C.mineLv(me.id)} · ${abilityText(me, Math.max(1, C.mineLv(me.id)))}`, back),
-        ...(disp.gift ? [slot("Displayed As", disp, "A gift Dawn: on the clicker and your profile")] : [])]);   // (only with a gift Dawn displayed)
-      load.classList.toggle("one", !disp.gift);
+        slot("Clicking As", me, me.v2 ? "This phase's Dawn" : `Lv ${C.mineLv(me.id)} · ${abilityText(me, Math.max(1, C.mineLv(me.id)))}`, back)]);
+      load.classList.add("one");   // (gift Dawns are profile pictures now: see the Locker)
       // the current phase's Dawn, at the top
       const phaseOk = sd && (sd.v2 || C.mineHas(sd));
       phaseBox.hidden = !phaseOk;
@@ -1430,11 +1486,10 @@ function startDawnClicker() {
       setPlain(info, forceTab === "servants" ? "Recruit Dawn Servants to earn Dawns for you. Each Dawn levels up from her part in your progress."
         : forceTab === "mine" ? "Your Dawns that don't serve in the Force. Click as any of them: the one you click as earns XP from your clicks."
         : forceTab === "hogs" ? `Recruit Dawnhogs, then add them to the Resistance Force to slow ${EGG.name} down. They don't earn while they're in it.`
-        : forceTab === "heroes" ? "Recruit the Adawngers to earn Dawns for you."
-        : "Gift Dawns are only for show: display one as your Dawn while you click as any Dawn.");
+        : "Recruit the Adawngers to earn Dawns for you.");
       const list = forceTab === "servants" ? servants.map(dawnTile)
         : forceTab === "mine" ? others.map(dawnTile)
-        : forceTab === "hogs" ? hogs.map(hogTile) : forceTab === "heroes" ? heroes.map(heroTile) : gifts.map(giftTile);
+        : forceTab === "hogs" ? hogs.map(hogTile) : heroes.map(heroTile);
       morph(grid, [...(list.length ? list : [h("li", { class: "df-empty" }, plain(forceTab === "servants" ? "No Dawn Servants yet." : "Nothing here yet."))])]);
     }];
     // the phase's own Dawn in Verse 2 (not one of your Dawns): click as her
@@ -3928,17 +3983,24 @@ function startDawnClicker() {
   function allProfile() {
     const won = C.s.dawnos.won, who = won ? C.shownDawn() : C.form().now;
     const gifs = C.s.look.owned.filter(id => COSMETICS.get(id)?.kind === "gif").length;
-    return { ...(won ? { verse: C.s.vn } : {}), ...(verseLevels().length ? { vlevels: verseLevels(), legacy: verseLevels()[0] } : {}), stage: won ? stg().name : C.form().now.name, clicking: who?.name || "Dawn", ...(won && C.displayDawn().id !== who?.id ? { shows: C.displayDawn().name } : {}), sec: Math.floor(C.rate.sec), force: C.armySize(),
+    return { ...(won ? { verse: C.s.vn } : {}), ...(verseLevels().length ? { vlevels: verseLevels(), legacy: verseLevels()[0] } : {}), stage: won ? stg().name : C.form().now.name, clicking: who?.name || "Dawn", ...(C.pfp() && C.pfp().name !== who?.name ? { shows: C.pfp().name } : {}), sec: Math.floor(C.rate.sec), force: C.armySize(),
       clicks: C.s.stats.clicks, time: Math.floor(C.s.stats.time), earned: Math.floor(C.s.stats.earned),   // (only for the Global Stats totals: never on a profile)
       collectors: G.army.servants.reduce((t, a) => t + C.dist(a), 0), items: C.s.look.owned.filter(id => !COSMETICS.get(id)?.free).length - gifs, gifs,
-      ...(C.s.look.equip.border && C.s.look.equip.border !== "border-none" ? { border: C.s.look.equip.border } : {}),
+      ...(C.pframe() && C.pframe() !== "border-none" ? { border: C.pframe() } : {}),   // (the profile's own frame)
       ...(C.s.badges.length ? { badges: [...C.s.badges] } : {}),
       ...(won ? { casinolv: C.casinoLevel().level, battlelv: C.battleLevel().level } : {}), ...(C.s.guard ? { guard: C.s.guard } : {}),   // (anti-cheat: times the game caught itself being edited)   // (your levels in the Casino and Battle: cards on your profile)
       ...(C.s.verse.wins > 1 ? { sdwins: C.s.verse.wins } : {}),   // Soldier Dawn beaten more than once: shown on her badge   // (the Dawnos and Soldier Dawn flags below are for older games)
       ...(won ? { dawnos: true } : {}), ...(C.beaten() ? { soldier: true } : {}) };
   }
   // a player's mini profile: tap their row on the leaderboard
-  const dawnPic = name => G.verse2.stages.some(x => x.name === name) ? (G.verse2.stages.find(x => x.name === name).image || G.verse2.placeholder) : (name = { "Normal Dawn": "Dawn", "Donnie Butcher": "Donny Butcher" }[name] || name, G.mydawns.dawns.find(x => x.name === name)?.image) || G.forms.find(f => f.name === name)?.image || G.forms[0].image;
+  // a Dawn's picture from her name: any form, phase, Dawn or gift Dawn (profile pictures can be any of them)
+  let picMap = null;
+  const dawnPic = name => {
+    if (!picMap) { picMap = new Map(); const put = x => x && x.name && x.image && !picMap.has(x.name) && picMap.set(x.name, x.image);
+      G.verse2.stages.forEach(x => { put(x); if (x.hero) put({ name: x.hero.name, image: x.hero.image || x.image }); }); G.mydawns.dawns.forEach(put); G.forms.forEach(put); put(G.dawnku); G.dawnverse.stages.forEach(put); }
+    name = { "Normal Dawn": "Dawn", "Donnie Butcher": "Donny Butcher" }[name] || name;
+    return picMap.get(name) || G.mydawns.dawns.find(x => x.name === name)?.image || G.forms[0].image;   // (gift Dawns added later are looked up too)
+  };
   const ago = t => { const s = Math.max(0, Date.now() / 1000 - t); return s < 90 ? "just now" : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`; };
   function showProfile(p, mine, quiet, solo, into) {   // (solo: opened from My Profile, so closing it closes the leaderboard too; into: drawn in that box instead, like the top of the Locker)
     const el = boardEl; if (into) into.replaceChildren(); else el.querySelector(".profile")?.remove();
@@ -3989,7 +4051,7 @@ function startDawnClicker() {
         h("div", { class: "pv-coins", role: "list" }, ...earned.map(b => h("span", { class: "pv-coin", role: "listitem", tabindex: "0", title: `${b.name}: ${b.how}${times(b) ? ` (x${times(b)})` : ""}` },
           h("img", { src: b.image, alt: b.name }), times(b) ? h("b", null, `x${times(b)}`) : "")))) : "",
       h("p", { class: "pv-foot" }, plain([joined, !mine && p.seen ? `Seen ${ago(p.seen)}` : ""].filter(Boolean).join("  ·  "))),
-      mine ? h("button", { type: "button", class: "pv-editbtn", onclick: () => { view.hidden = true; editor.hidden = false; } }, "Edit Profile") : "");
+      mine ? h("button", { type: "button", class: "pv-editbtn", onclick: () => { shut(); showBoard(false); lockerMode = "profile"; goTo("locker"); } }, "Edit Profile") : "");   // (your profile is edited in the Locker)
     if (into) {   // in the page (the Locker): you on the left, your details on the right
       const left = h("div", { class: "pv-left" }), right = h("div", { class: "pv-right" });
       for (const c of [...view.children]) if (!c.classList.contains("pv-band")) (/pv-(verses|modes|gif|rows|badges)/.test(c.className) ? right : left).append(c);
