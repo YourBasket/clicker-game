@@ -876,7 +876,7 @@ const Core = (() => {
   }
   function verseTick(dt) {
     if (!verse()) return;
-    const n = cdRate() * dt;
+    const n = cdIn(cdRate() * dt);   // (in Verse 2 only what the silo has room for: none once it's full)
     s.verse.cd = safe(s.verse.cd + n, s.verse.cd);
     s.verse.prog.cd = safe(s.verse.prog.cd + n, s.verse.prog.cd);
     if (v2()) { chamberTick(dt); mineTick(dt); eggTick(dt); huntTick(dt); if (crafting()) craftTick(dt); if (s.v2.craft.rest > 0) s.v2.craft.rest = Math.max(0, s.v2.craft.rest - dt); }
@@ -1451,7 +1451,7 @@ const Core = (() => {
       for (const [o, n] of Object.entries(H.ores)) if (s.v2.craft.ores[o] != null) s.v2.craft.ores[o] += n;
       s.points = safe(s.points + H.dawns, s.points);
       if (H.dust > 0) s.product = safe(s.product + H.dust, s.product);
-      if (H.cd > 0) s.verse.cd = safe(s.verse.cd + H.cd, s.verse.cd);
+      if (H.cd > 0) s.verse.cd = safe(s.verse.cd + cdIn(H.cd), s.verse.cd);
       if (H.tokens > 0) s.arcade.tokens = Math.min(9999, s.arcade.tokens + H.tokens);
       dn().ready = { region: T.region, scans: T.scans, wide: true }; dn().trip = null; calc(); C.onScourBack?.(SC.regions[T.region], H);
     }
@@ -1528,6 +1528,10 @@ const Core = (() => {
     dn().losses++; dn().rest = Date.now() + DN.rest * 1000; return "lost";
   }
   // THE SILO: how much Compound D it holds, and Compound D flowing into it
+  /* A FULL SILO STOPS COMPOUND D: once you have the silo (Verse 2), Compound D only comes in while the silo has room for it.
+     When it's full, nothing more is earned until you make energy. (Compound D you already had still flows in as room opens.) */
+  const cdRoom = () => v2() ? Math.max(0, siloCap() - s.v2.silo - s.verse.cd) : Infinity;
+  const cdIn = n => Math.min(n, cdRoom());
   const siloCap = () => { const have = MD.dawns.filter(x => mineHas(x) && !x.gift); return CH.silo * Math.max(CH.cost, ...have.map(chargeCost)); };
   function chamberTick(dt) {
     let changed = false;
@@ -1863,7 +1867,7 @@ const Core = (() => {
     s.signed = true;
   };
   const E = { devGift, devBoost, devSale, duelResult, depthNow, depthLayer, depthLuck, digDeeper, battleLevel, battleResult, casinoLevel, casinoXp, casinoReward, dayKey, casUnit, cstat, wheelLevel, wheelCost, wheelReady, canSpinWheel, wheelPrizes, wheelLooks, spinWheel, slotBet, canSlot, slotPays, slotSpin, mineBonus, afkCan, afkOn, setAfk, setAfkOpt, afkTick, passOf, passXp, tierCost, tierAt, passTier, passReady, passValue, passClaim, passClaimAll, passSweep, heroed, v2Info, heroTick, scourOpen, regionOpen, heroHelp, scanWide, scourAll, scourShare, gearLv, tripHaul, gearCost, canGear, buyGear, stonesTimes, signalOf, stoneIn, stoneGot, regionDone, scourPower, tripSecs, tripScans, scourFree, canScour, startScour, heatAt, scan, foundStone, stoneDig, stoneNeed, stonePowered, stonePart, chargeStone, allStones, dnAt, dnWait, canSummon, dnOver, dnStats, evOpensAt, evIsOpen, evOn, evx, evData, couponsOf, evOff, canBuyOff, buyOff, evStat, evCanSee, evProg, evGoal, evDone, evClaimed, evReady, evClaim, displayDawn, displayGift, crafting, collectorsAll, miners, minerShare, setMiners, digging, diggers, searchers, hasItem, ownedItems, bestOf, worn, wornAll, wearGear, craftSecs, tables, tableOf, helpOf, tableSpeed, setHelper, tableCost, canBuyTable, buyTable, orePrice, sellOre, beingCrafted, rareFind, oresNow, hogsStage, eggHolds, resistance, eggSlow, eggRate, eggLeft, energyDrainFor, setResist, resOf, pourCD, ballFind, canHunt, huntOdds, sendHunt, endHunt, makeWish, canFightEgg, eggOver, eggComes, startVerse2, findTimes, digTimes, gearAll, gearClick, hitsFor, digSecs, dig, canCraft, craft, apple, dragonStats, dragonAt, dragonWait, canFightDragon, eatApple, dragonOver, costFor, affordable, buyMany, v2At, v2, held, charged, v2Dawn, verseGoals, verseOpen, verseReady, verseGives, verseUp, chargeCost, siloCap, makeEnergy, chargeSlots, chargingNow, chargeState, canCharge, charge, stationMax, stationOf, chargeK, chargeLv, fillStation, emptyStation, unstation, pour, canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
-    cdRate, mineRate, luckyOften, luckyTimes, minersOf, freeOf, pfpChoices, pfp, setPfp, pframe, setPframe, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, stagePart, canStageUp, shaftLevel, shaftCap, shaftLuck, shaftUpCost, canShaftUp, shaftUp, shaftNeed, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt, signed };
+    cdRate, mineRate, luckyOften, luckyTimes, minersOf, freeOf, cdRoom, pfpChoices, pfp, setPfp, pframe, setPframe, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, stagePart, canStageUp, shaftLevel, shaftCap, shaftLuck, shaftUpCost, canShaftUp, shaftUp, shaftNeed, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt, signed };
   // every function the rest of the game uses goes through the guard, and none of them can be replaced
   for (const [k, f] of Object.entries(E)) if (ON) Object.defineProperty(C, k, { value: k === "fmt" ? f : guarded(f), writable: false, configurable: false, enumerable: true }); else C[k] = f;
   if (ON) keepNow();

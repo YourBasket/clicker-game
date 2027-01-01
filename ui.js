@@ -1168,7 +1168,7 @@ function startDawnClicker() {
         const list = [COSMETICS.get("banner-none"), ...mineOf("banner").filter(c => c.id !== "banner-none")].filter(Boolean);
         body = h("div", { class: "lk-opts wide" }, ...list.map(c => opt(myBanner() === c.id, () => { if (c.id === "banner-none") C.unequip("banner"); else C.equip(c.id); lookChanged(c); profileSoon(); redraw(); }, itemArt(c), c.id === "banner-none" ? "No Banner" : c.name)));
       } else if (lockerPart === "picture") {
-        const all = C.pfpChoices(), groups = [...new Set(all.map(x => x.from))];
+        const all = C.pfpChoices(), groups = [...new Set(all.map(x => x.from))].sort((a, b) => (b === "Gift Dawns") - (a === "Gift Dawns"));   // (gift Dawns first)
         body = h("div", null, opt(!C.pfp(), () => { C.setPfp(""); changed(); }, photo({ image: C.shownDawn().image, name: C.shownDawn().name }), "The Dawn You're Clicking As", "Changes when you switch Dawns"),
           ...groups.map(g => h("section", { class: "lk-group" }, h("h4", null, plain(g), h("small", null, String(all.filter(x => x.from === g).length))),
             h("div", { class: "lk-opts pics" }, ...all.filter(x => x.from === g).map(x => h("button", { type: "button", class: "lk-picopt" + (C.s.look.pfp === x.name ? " on" : ""), "aria-pressed": String(C.s.look.pfp === x.name), title: x.name, onclick: () => { C.setPfp(x.name); changed(); } },
@@ -1228,7 +1228,7 @@ function startDawnClicker() {
     }
 
     return [[wrap], () => {
-      const k = [lockerMode, lockerPart, lockerKind, C.s.look.owned.length, JSON.stringify(C.s.look.equip), C.s.look.pfp, C.s.look.pframe, C.s.pgif, C.s.phide.join(), (C.s.porder || []).join(), me.name, C.shownDawn().id, C.s.badges.length, C.s.level].join("|");
+      const k = [lockerMode, lockerPart, lockerKind, C.s.look.owned.length, JSON.stringify(C.s.look.equip), C.s.look.pfp, C.s.look.pframe, C.s.pgif, C.s.phide.join(), (C.s.porder || []).join(), me.name, C.shownDawn().id, C.s.badges.length, C.s.level, (C.s.gifts || []).join(), G.mydawns.dawns.length, C.s.v2?.stage, C.s.verse.stage].join("|");   // (a gift Dawn you just opened shows up right away)
       if (k === key) return;
       key = k;
       const sellable = COSMETICS.list.filter(c => !c.free && !c.gift && c.kind !== "skin" && (C.lookOpen(c) || C.owns(c.id))), got = sellable.filter(c => C.owns(c.id)).length;
@@ -1375,7 +1375,7 @@ function startDawnClicker() {
   /* ---------- THE DAWN FORCE (after Dawnos) ----------
      At the top, your loadout: the Dawn you're clicking as (her level, ability and XP) and the Dawn you're displayed as (a gift Dawn,
      or the same one), with the Force's numbers under them. Then tabs: Servants (Dawns you can recruit into the Force), My Dawns
-     (your other Dawns), The Dawnhogs (Verse 2, Stage 2: they go to the Resistance Force) and Gifts (gift Dawns, only for show).
+     (your other Dawns) and The Dawnhogs (Verse 2, Stage 2: they go to the Resistance Force). Gift Dawns are profile pictures, in the Locker.
      Each Dawn is a tile. */
   let forceTab = "servants";
   function forceView() {
@@ -2262,7 +2262,7 @@ function startDawnClicker() {
         const rate = C.cdRate(), sk = [Math.floor(part * 200), full, Math.floor(Math.log10(1 + rate) * 10), C.eggHolds()].join();
         if (siloText.dataset.k !== sk) { siloText.dataset.k = sk;
           siloText.replaceChildren(h("small", null, `Silo of ${CDC.name}`), h("b", null, `${fmt(Math.floor(sv))} / ${fmt(cap)}`),
-            h("span", { class: "gsub" }, plain(full ? `Full. Make energy to make room` : `Filling at ${fmt(rate)} per second`)),
+            h("span", { class: "gsub" }, plain(full ? `Full: no ${CDC.name} is coming in. Make energy to make room` : `Filling at ${fmt(rate)} per second`)),
             ...(C.eggHolds() && sv >= 1 ? [h("span", { class: "gsub eggwarn" }, plain(`Each press makes one station's worth and drains ${(C.energyDrainFor(Math.min(sv * CH.energyPer, C.stationMax())) * 100).toFixed(1)}% of the chamber`))] : [])); }
         makeBtn.setAttribute("aria-disabled", String(sv < 1));
         const ck = [Math.floor(Math.log10(1 + en) * 40), energyPicked].join();
@@ -3935,9 +3935,9 @@ function startDawnClicker() {
               const r2 = await fetch(LB.url + "/gifts/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: me.token, id: g.id }) });
               const d2 = await r2.json(); if (!r2.ok) return C.say(d2.error || "That gift couldn't be opened");
               const got = C.devGift(d2.gift.what); save(); draw(); Music.sfx("slot", 3);
-              const it = got?.item, where = it?.kind === "dawn" ? "A one-of-a-kind gift Dawn, just for you! Find her in your Dawn Force" : it?.kind === "badge" ? "A new badge for your profile" : `A new ${KIND1[it?.kind] || "item"}: put it on in your Locker`;
+              const it = got?.item, where = it?.kind === "dawn" ? "A one-of-a-kind gift Dawn, just for you! Set her as your profile picture in your Locker" : it?.kind === "badge" ? "A new badge for your profile" : `A new ${KIND1[it?.kind] || "item"}: put it on in your Locker`;
               const extra = it ? h("div", { class: "giftitem" }, it.kind === "dawn" || it.kind === "badge" ? h("img", { class: "giftpic" + (it.kind === "badge" ? " badge" : ""), src: it.image, alt: "" }) : itemArt(it), h("span", null, h("b", null, plain(it.name)), h("small", null, plain(where)))) : "";
-              popup("Your Gift", earnedBox("Here's what was in your gift from the developer:", got?.got || [], extra || (got?.got?.length ? "" : h("p", null, plain("You already had everything in it!")))), [["Nice!", null, true]]);
+              popup("Your Gift", earnedBox("Here's what was in your gift from the developer:", got?.got || [], extra || (got?.got?.length ? "" : h("p", null, plain("You already had everything in it!")))), it?.kind === "dawn" ? [["Set as My Picture", () => { C.setPfp(it.name); save(); profileSoon(); lockerMode = "profile"; lockerPart = "picture"; goTo("locker"); }, true], ["Later", null]] : [["Nice!", null, true]]);
             } catch { C.say("That gift couldn't be opened right now"); }
           }, true]]);
       }
