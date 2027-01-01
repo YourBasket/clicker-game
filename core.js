@@ -145,6 +145,7 @@ const Core = (() => {
     n.pgif = typeof d.pgif === "string" && /^[a-z0-9-]{1,30}$/.test(d.pgif) ? d.pgif : "";   // the GIF on their leaderboard profile
     n.phide = (Array.isArray(d.phide) ? d.phide : []).filter((k, i, a) => typeof k === "string" && /^[a-z]{2,12}$/.test(k) && a.indexOf(k) === i).slice(0, 20);
     n.fixNote = d.fixNote === true;
+    n.guard = Math.min(1e6, Math.floor(num(d.guard))); n.signed = d.signed === true;   // (anti-cheat: times caught, and whether saves are signed)
     n.gifts = (Array.isArray(d.gifts) ? d.gifts : []).filter(id => MD.dawns.some(x => x.gift && x.id === id) || (typeof CustomItems !== "undefined" && CustomItems.isCustom(id)));   // (the developer's own gift Dawns are kept even before the game has heard of them)   // gift Dawns from the developer
     // THE ARCADE (after Dawnos): Dawn Tokens, the daily login streak, what you've done in the games, and the challenges you've claimed
     const ad = d.arcade && typeof d.arcade === "object" ? d.arcade : {};
@@ -933,6 +934,10 @@ const Core = (() => {
   const digging = () => crafting() ? s.v2.craft.waiting.filter(w => w.dig).length : 0;
   const diggers = () => Math.min(miners(), Math.ceil(miners() * DC.digCrew * digging()));
   const searchers = () => Math.max(0, miners() - diggers());
+  // which collectors are down in the mine: they're taken from each kind in order (the first kinds first), and while they're
+  // working there they can't be sent anywhere else (searching for David Balls, scouring parties...)
+  const minersOf = a => { if (!crafting() || a.resist) return 0; let left = miners(); for (const b of G.army.servants) { if (b.resist) continue; const take = Math.min(Math.max(0, dist(b) - away(b)), left); if (b === a) return take; left -= take; } return 0; };
+  const freeOf = a => Math.max(0, dist(a) - away(a) - minersOf(a));   // collectors that aren't out anywhere and aren't in the mine
   const minerShare = () => { const all = collectorsAll(); return all ? miners() / all : 0; };   // the part of your collectors down in the mine
   function setMiners(n) { if (!crafting()) return 0; s.v2.craft.miners = Math.max(0, Math.min(collectorsAll(), shaftCap(), Math.floor(n))); calc(); return s.v2.craft.miners; }
   const itemOf = id => DC.items.find(i => i.id === id);
@@ -1347,7 +1352,7 @@ const Core = (() => {
   /* DAVID BALLS in the Dawn Mine (The Dawnhogs): send collectors to search for them. It's up to chance: more and stronger collectors
      have better odds. Searching collectors don't bring in Compound D or mine. All 7: a wish for the fight. */
   const BL = DC.balls;
-  const canHunt = (a, n) => eggHolds() && !s.v2.egg.due && !s.v2.egg.wish && s.v2.egg.balls < BL.count && !s.v2.egg.hunt.who && a && a.distributor && !a.resist && a.dust > 0 && n >= 1 && n <= dist(a) - (s.search?.who === a.id ? s.search.n : 0);
+  const canHunt = (a, n) => eggHolds() && !s.v2.egg.due && !s.v2.egg.wish && s.v2.egg.balls < BL.count && !s.v2.egg.hunt.who && a && a.distributor && !a.resist && a.dust > 0 && n >= 1 && n <= freeOf(a);
   const huntOdds = (a, n) => Math.min(BL.luck, 1 - Math.exp(-(BL.tripMax - BL.tripMin) * n * a.dust / BL.search));   // the chance a trip finds one
   function sendHunt(id, n) {
     const a = G.army.servants.find(x => x.id === id); n = Math.floor(n);
@@ -1409,7 +1414,7 @@ const Core = (() => {
   const canGear = id => { const g = SC.gear.find(x => x.id === id); return scourOpen() && !!g && gearLv(id) < g.max && s.points >= gearCost(id); };
   function buyGear(id) { if (!canGear(id)) return false; s.points -= gearCost(id); dn().gear[id] = gearLv(id) + 1; evStat("buys"); calc(); return true; }
   const stonesTimes = () => SC.stoneTimes ** (s.v2?.dn ? STONES.filter((_, i) => s.v2.dn.got[i]?.p).length : 0);   // each powered David Stone
-  const scourFree = a => Math.max(0, dist(a) - away(a));
+  const scourFree = a => freeOf(a);   // (not the ones in the mine)
   const canScour = (ri, a, n) => regionOpen(ri) && !dn().trip && !dn().ready && SC.regions[ri] && !regionDone(ri) && a?.distributor && !a.resist && n >= 1 && n <= scourFree(a);
   function startScour(ri, id, n) {
     const a = G.army.servants.find(x => x.id === id); n = Math.floor(n);
@@ -1794,10 +1799,52 @@ const Core = (() => {
     const caches = {}; for (const r of R) if (d.caches?.[r.id] === true) caches[r.id] = true;
     return { where, cells, marks, caches, gear, got, trip, ready: trip ? null : rd, won: d.won === true, rest: Number.isFinite(d.rest) ? d.rest : 0, losses: Math.max(0, Math.floor(+d.losses || 0)), intro: d.intro === true };
   }
-  function load(d) { s = C.s = clean(d); repair(d); calc(); badgeCheck(true); passSweep(); }
+  let load = function (d) { s = C.s = clean(d); repair(d); calc(); badgeCheck(true); passSweep(); };
   load(null);
   Object.defineProperty(C, "rate", { get: () => rate });
-  return Object.assign(C, { devGift, devBoost, devSale, duelResult, depthNow, depthLayer, depthLuck, digDeeper, battleLevel, battleResult, casinoLevel, casinoXp, casinoReward, dayKey, casUnit, cstat, wheelLevel, wheelCost, wheelReady, canSpinWheel, wheelPrizes, wheelLooks, spinWheel, slotBet, canSlot, slotPays, slotSpin, mineBonus, afkCan, afkOn, setAfk, setAfkOpt, afkTick, passOf, passXp, tierCost, tierAt, passTier, passReady, passValue, passClaim, passClaimAll, passSweep, heroed, v2Info, heroTick, scourOpen, regionOpen, heroHelp, scanWide, scourAll, scourShare, gearLv, tripHaul, gearCost, canGear, buyGear, stonesTimes, signalOf, stoneIn, stoneGot, regionDone, scourPower, tripSecs, tripScans, scourFree, canScour, startScour, heatAt, scan, foundStone, stoneDig, stoneNeed, stonePowered, stonePart, chargeStone, allStones, dnAt, dnWait, canSummon, dnOver, dnStats, evOpensAt, evIsOpen, evOn, evx, evData, couponsOf, evOff, canBuyOff, buyOff, evStat, evCanSee, evProg, evGoal, evDone, evClaimed, evReady, evClaim, displayDawn, displayGift, crafting, collectorsAll, miners, minerShare, setMiners, digging, diggers, searchers, hasItem, ownedItems, bestOf, worn, wornAll, wearGear, craftSecs, tables, tableOf, helpOf, tableSpeed, setHelper, tableCost, canBuyTable, buyTable, orePrice, sellOre, beingCrafted, rareFind, oresNow, hogsStage, eggHolds, resistance, eggSlow, eggRate, eggLeft, energyDrainFor, setResist, resOf, pourCD, ballFind, canHunt, huntOdds, sendHunt, endHunt, makeWish, canFightEgg, eggOver, eggComes, startVerse2, findTimes, digTimes, gearAll, gearClick, hitsFor, digSecs, dig, canCraft, craft, apple, dragonStats, dragonAt, dragonWait, canFightDragon, eatApple, dragonOver, costFor, affordable, buyMany, v2At, v2, held, charged, v2Dawn, verseGoals, verseOpen, verseReady, verseGives, verseUp, chargeCost, siloCap, makeEnergy, chargeSlots, chargingNow, chargeState, canCharge, charge, stationMax, stationOf, chargeK, chargeLv, fillStation, emptyStation, unstation, pour, canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
-    cdRate, mineRate, luckyOften, luckyTimes, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, stagePart, canStageUp, shaftLevel, shaftCap, shaftLuck, shaftUpCost, canShaftUp, shaftUp, shaftNeed, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt });
+  /* ---------- ANTI-CHEAT ----------
+     Only the game itself may change your Dawns, level, XP, Compound D, phases, what you own and your ores. Every time the
+     game is used it first checks nothing changed them from outside since it last finished (a cheat menu or the console):
+     if something did, the change is undone and counted ("guard"), and the leaderboard hides players caught doing it.
+     Functions can't be swapped out either. */
+  const sumOf = o => { let t = 0, i = 1; if (o) for (const k in o) { const v = +o[k] || 0; t += v * (i * 2.6180339 + k.length); i++; } return t; };
+  const sealNow = () => [s.points, s.level, s.xp, s.verse?.cd, s.verse?.stage, s.v2?.stage, sumOf(s.levels), sumOf(s.distributors), sumOf(s.v2?.craft?.ores)];
+  let seal = null, kept = null, depth = 0;
+  const keepNow = () => { seal = sealNow(); if (!kept || kept.h6 !== seal[6] || kept.h7 !== seal[7] || kept.h8 !== seal[8]) kept = { h6: seal[6], h7: seal[7], h8: seal[8], levels: { ...s.levels }, distributors: { ...s.distributors }, ores: s.v2?.craft?.ores ? { ...s.v2.craft.ores } : null }; };
+  function guardCheck() {
+    if (!seal) return;
+    const now = sealNow();
+    if (now.every((v, i) => Object.is(v, seal[i]))) return;
+    [s.points, s.level, s.xp] = seal;
+    if (s.verse) { s.verse.cd = seal[3]; s.verse.stage = seal[4]; }
+    if (s.v2 && seal[5] != null) s.v2.stage = seal[5];
+    if (kept) { s.levels = { ...kept.levels }; s.distributors = { ...kept.distributors }; if (kept.ores && s.v2?.craft) s.v2.craft.ores = { ...kept.ores }; }
+    s.guard = (s.guard || 0) + 1;
+    try { calc(); } catch { /* still undone */ }
+    C.onCheat?.(s.guard);
+  }
+  const ON = typeof window !== "undefined" && typeof document !== "undefined";   // (in the browser; the test scripts run the game on its own)
+  const guarded = f => !ON ? f : function (...a) {
+    if (depth === 0) guardCheck();
+    depth++;
+    try { return f.apply(this, a); } finally { depth--; if (depth === 0) keepNow(); }
+  };
+  // a save that was edited outside the game: its check number doesn't match (older saves, from before this, have none)
+  const saveSig = d => { let h = 2166136261; const t = JSON.stringify([d.points, d.level, d.levels, d.distributors, d.verse?.cd, d.verse?.stage, d.v2?.stage, d.v2?.craft?.ores, d.vn, d.product]);
+    for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
+  const signed = d => { const o = { ...d }; o.sig = saveSig(o); return o; };
+  const loadPlain = load;
+  load = function (d) {
+    const bad = d && typeof d === "object" && d.sig !== undefined && d.sig !== saveSig(d);
+    const stripped = d && typeof d === "object" && d.signed === true && d.sig === undefined;
+    loadPlain(d); if (bad || stripped) { s.guard = (s.guard || 0) + 1; C.onCheat?.(s.guard); }
+    s.signed = true;
+  };
+  const E = { devGift, devBoost, devSale, duelResult, depthNow, depthLayer, depthLuck, digDeeper, battleLevel, battleResult, casinoLevel, casinoXp, casinoReward, dayKey, casUnit, cstat, wheelLevel, wheelCost, wheelReady, canSpinWheel, wheelPrizes, wheelLooks, spinWheel, slotBet, canSlot, slotPays, slotSpin, mineBonus, afkCan, afkOn, setAfk, setAfkOpt, afkTick, passOf, passXp, tierCost, tierAt, passTier, passReady, passValue, passClaim, passClaimAll, passSweep, heroed, v2Info, heroTick, scourOpen, regionOpen, heroHelp, scanWide, scourAll, scourShare, gearLv, tripHaul, gearCost, canGear, buyGear, stonesTimes, signalOf, stoneIn, stoneGot, regionDone, scourPower, tripSecs, tripScans, scourFree, canScour, startScour, heatAt, scan, foundStone, stoneDig, stoneNeed, stonePowered, stonePart, chargeStone, allStones, dnAt, dnWait, canSummon, dnOver, dnStats, evOpensAt, evIsOpen, evOn, evx, evData, couponsOf, evOff, canBuyOff, buyOff, evStat, evCanSee, evProg, evGoal, evDone, evClaimed, evReady, evClaim, displayDawn, displayGift, crafting, collectorsAll, miners, minerShare, setMiners, digging, diggers, searchers, hasItem, ownedItems, bestOf, worn, wornAll, wearGear, craftSecs, tables, tableOf, helpOf, tableSpeed, setHelper, tableCost, canBuyTable, buyTable, orePrice, sellOre, beingCrafted, rareFind, oresNow, hogsStage, eggHolds, resistance, eggSlow, eggRate, eggLeft, energyDrainFor, setResist, resOf, pourCD, ballFind, canHunt, huntOdds, sendHunt, endHunt, makeWish, canFightEgg, eggOver, eggComes, startVerse2, findTimes, digTimes, gearAll, gearClick, hitsFor, digSecs, dig, canCraft, craft, apple, dragonStats, dragonAt, dragonWait, canFightDragon, eatApple, dragonOver, costFor, affordable, buyMany, v2At, v2, held, charged, v2Dawn, verseGoals, verseOpen, verseReady, verseGives, verseUp, chargeCost, siloCap, makeEnergy, chargeSlots, chargingNow, chargeState, canCharge, charge, stationMax, stationOf, chargeK, chargeLv, fillStation, emptyStation, unstation, pour, canInjectMore, injectMore, madChance, againCost, againFill, extra, boostKind, support, boostTimes, reached, calc, badgeCheck, ab, effLv, powerLv, boostedDawn, dbTimes, mineHas, mineLv, mineNeed, canLevelMine, levelMine, shownDawn, stageDawn, equipDawn, kindEarns, giveGift, davidTimes, davidCost, davidMaxed, canBuyDavid, buyDavid, unlocked, canUnlock, unlockDavid, mineOf,
+    cdRate, mineRate, luckyOften, luckyTimes, minersOf, freeOf, beaten, canFight, soldierHit, soldierStats, soldierOver, lookOpen, syringeRate, syringeLeft, atGate, gateStats, gateOver, gateWait, gateReady, gateStart, stageCost, stagePart, canStageUp, shaftLevel, shaftCap, shaftLuck, shaftUpCost, canShaftUp, shaftUp, shaftNeed, stageUp, syringeFull, injectCost, canInject, injectEarly, inject, lastStage, owns, priceOf, canBuyLook, buyLook, equip, unequip, plainLook, wishList, boonTimes, catchLucky, load, click, tick, form, needXp, clearedAt, canServe, armySize, temuArrives, temuStarts, temuTakes, fightOver, making, xpTimes, productRate, auraAt, evolve, farmSlot, farmBoost, farmOpen, farmOpenAt, farmCost, farmState, canFarm, farm, maxLevel, away, stonesAt, stones, hunting, searchPower, canSearch, sendSearch, endSearch, buildCost, canBuild, buildBall, canWish, wish, mustFight, dawnosHit, dawnosOver, dustRate, dist, distCost, canPromote, promote, costOf, owned, canBuy, buy, lv, fmt, signed };
+  // every function the rest of the game uses goes through the guard, and none of them can be replaced
+  for (const [k, f] of Object.entries(E)) if (ON) Object.defineProperty(C, k, { value: k === "fmt" ? f : guarded(f), writable: false, configurable: false, enumerable: true }); else C[k] = f;
+  if (ON) keepNow();
+  return C;
 })();
 if (typeof module !== "undefined") module.exports = Core;

@@ -3329,3 +3329,9 @@ body.summoning #chatCol, body.summoning .toasts { visibility: hidden; }
 .haskit .brsb-abil { display: inline-flex; }
 /* the stock list: with more companies it scrolls instead of stretching the page */
 @media (min-width: 901px) { .stkgrid { align-items: start; } .stklist { max-height: 640px; overflow-y: auto; scrollbar-width: thin; } }
+/* Dev Panel: players caught cheating */
+.dv-tr.caught b { color: #ff8a8a; }
+.dv-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+/* Dev Panel: players caught cheating */
+.dv-tr.caught b { color: #ff8a8a; }
+.dv-acts { display: flex; gap: 6px; flex-wrap: wrap; }

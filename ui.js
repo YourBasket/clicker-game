@@ -5,13 +5,16 @@
    it goes back to where you were. (Opening a different screen still starts at its top.) */
 (() => {
   let touched = 0;
-  for (const ev of ["touchmove", "wheel", "keydown"]) addEventListener(ev, () => { touched = performance.now(); }, { passive: true, capture: true });
+  // (a finger on the screen, and a fling that keeps the page moving after you let go, both count as you scrolling)
+  let fingers = 0;
+  for (const ev of ["touchstart", "touchmove", "touchend", "wheel", "keydown"]) addEventListener(ev, e => { touched = performance.now(); if (e.type === "touchstart") fingers = e.touches.length; if (e.type === "touchend") fingers = e.touches.length; }, { passive: true, capture: true });
+  addEventListener("scroll", () => { if (fingers || performance.now() - touched < 2500) touched = performance.now(); }, { passive: true, capture: true });
   // dragging the page's scrollbar with a mouse counts as you scrolling too (the press lands on the page itself, not on anything in it)
   let dragging = false;
   addEventListener("mousedown", e => { if (e.target === document.documentElement || e.target === document.body) dragging = true; }, { capture: true });
   addEventListener("mouseup", () => { if (dragging) { dragging = false; touched = performance.now(); } }, { capture: true });
   addEventListener("scroll", () => { if (dragging) touched = performance.now(); }, { passive: true });
-  const userMoved = () => dragging || performance.now() - touched < 600 || performance.now() < (window.__dcScrollUntil || 0);   // (you, or the game scrolling on purpose)
+  const userMoved = () => dragging || fingers > 0 || performance.now() - touched < 600 || performance.now() < (window.__dcScrollUntil || 0);   // (you, or the game scrolling on purpose)
   let want = null, at = 0;
   const hold = () => {
     if (want == null || userMoved()) { want = null; return; }
@@ -34,7 +37,7 @@
   Element.prototype.replaceChildren = function (...kids) {
     const y = scrollY;
     rc.apply(this, kids);
-    if (y > 0 && !userMoved() && !window.__dcOpening) {
+    if (y > 0 && !userMoved() && !window.__dcOpening && Math.abs(scrollY - y) > 2) {   // (only when rebuilding actually made the page jump)
       if (want == null) { want = y; at = performance.now(); requestAnimationFrame(hold); }
       if (Math.abs(scrollY - y) > 2) scrollTo(0, y);
     }
@@ -81,7 +84,7 @@ function startDawnClicker() {
   }
   function save() {
     if (stopped) return;   // another tab has the game now (or a game from another device is being put here)
-    const raw = JSON.stringify(C.s);
+    const raw = JSON.stringify(C.signed(C.s));
     keep(SAVES.main, raw); keep(G.saveKey + "-at", String(Date.now()));
     if (C.s.best >= backupBest) { keep(SAVES.backup, raw); backupBest = C.s.best; }   // never back up a step backwards
   }
@@ -461,10 +464,10 @@ function startDawnClicker() {
     const xpKey = maxed ? "max" : fmt(C.s.xp) + "|" + fmt(need) + "|" + fmt(Math.max(0, need - C.s.xp));
     if ($("levelXp").dataset.k !== xpKey) {
       $("levelXp").dataset.k = xpKey;
-      if (maxed) { $("levelXp").replaceChildren(h("b", null, "Max Level")); $("levelToGo").replaceChildren(); }
+      if (maxed) { morph($("levelXp"), [h("b", null, "Max Level")]); morph($("levelToGo"), []); }
       else {
-        $("levelXp").replaceChildren(h("b", null, fmt(C.s.xp)), ` / ${fmt(need)} XP`);
-        $("levelToGo").replaceChildren(h("b", null, `${fmt(Math.max(0, need - C.s.xp))} XP`), " to Go");
+        morph($("levelXp"), [h("b", null, fmt(C.s.xp)), plain(` / ${fmt(need)} XP`)]);   // (updated in place: no rebuilding 10 times a second)
+        morph($("levelToGo"), [h("b", null, `${fmt(Math.max(0, need - C.s.xp))} XP`), plain(" to Go")]);
       }
     }
   }
@@ -545,7 +548,7 @@ function startDawnClicker() {
   };
 
   /* ---------- clicking ---------- */
-  $("clicker").onclick = e => {
+  $("clicker").onclick = e => {   // (auto clickers are allowed)
     const n = C.click(), box = $("pad").getBoundingClientRect(), real = e.detail;   // 0 for keyboard clicks
     const el = h("span", { class: "pop", "aria-hidden": "true" }, "+" + fmt(n));
     el.style.left = (real ? e.clientX - box.left : box.width / 2) + "px";
@@ -1657,7 +1660,7 @@ function startDawnClicker() {
     // picking a region and sending a party
     function sendBox(ri) {
       const r = SC.regions[ri], K = kinds();
-      if (!K.length) return h("p", { class: "scnote" }, plain("You don't have any collectors free to send."));
+      if (!K.length) return h("p", { class: "scnote" }, plain(G.army.servants.some(a => C.minersOf(a) > 0) ? "You don't have any collectors free to send. The ones working in the Dawn Mine can't go: take some out of the mine to free them up." : "You don't have any collectors free to send."));
       if (!K.some(a => a.id === who)) { who = K.reduce((b, a) => C.scourPower(a, C.scourFree(a)) > C.scourPower(b, C.scourFree(b)) ? a : b).id; n = 0; }
       const a = K.find(x => x.id === who), most = C.scourFree(a); if (!(n >= 1 && n <= most)) n = most;
       const pw = C.scourPower(a, n), info = h("span", { class: "scinfo" });
@@ -2786,15 +2789,15 @@ function startDawnClicker() {
       const e = C.s.v2.egg, hu = e.hunt; dballs.hidden = !C.eggHolds();
       if (dballs.hidden) return;
       if (hu.who) setPlain(huntLeft, `Out searching · back within ${clock(G.dawncraft.balls.tripMax - hu.t)}`);
-      const kinds = G.army.servants.filter(a => a.distributor && C.dist(a) > 0);
-      if (!kinds.some(a => a.id === huntWho)) huntWho = kinds.sort((a, b) => C.dist(b) * b.dust - C.dist(a) * a.dust)[0]?.id || "";
-      const k = [e.balls, e.wish, hu.who, hu.n, huntWho, huntPart, e.due, kinds.map(a => C.dist(a)).join()].join(); if (k === ballKey) return; ballKey = k;
-      const BLs = G.dawncraft.balls, hk = G.army.servants.find(a => a.id === huntWho), hn = hk ? Math.max(1, Math.floor(C.dist(hk) * huntPart)) : 0;
+      const kinds = G.army.servants.filter(a => a.distributor && C.freeOf(a) > 0), inMine = G.army.servants.reduce((t, a) => t + C.minersOf(a), 0);
+      if (!kinds.some(a => a.id === huntWho)) huntWho = kinds.sort((a, b) => C.freeOf(b) * b.dust - C.freeOf(a) * a.dust)[0]?.id || "";
+      const k = [e.balls, e.wish, hu.who, hu.n, huntWho, huntPart, e.due, inMine, kinds.map(a => C.freeOf(a)).join()].join(); if (k === ballKey) return; ballKey = k;
+      const BLs = G.dawncraft.balls, hk = G.army.servants.find(a => a.id === huntWho), hn = hk ? Math.max(1, Math.floor(C.freeOf(hk) * huntPart)) : 0;
       const huntCard = hu.who ? h("div", { class: "huntcard" }, h("b", null, plain(`${fmt(hu.n)} ${G.army.servants.find(a => a.id === hu.who).form} collector${hu.n === 1 ? " is" : "s are"} searching`)), huntLeft,
           h("button", { type: "button", class: "small", onclick: () => { C.endHunt(); save(); ballKey = ""; draw(); } }, "Call Them Back"))
-        : !kinds.length ? h("p", { class: "tabsub" }, `Make collectors in the ${D.armyName} to search for them.`)
+        : !kinds.length ? h("p", { class: "tabsub" }, inMine ? `All your collectors are working in the Dawn Mine. Take some out of the mine to send them searching.` : `Make collectors in the ${D.armyName} to search for them.`)
         : h("div", { class: "huntcard" },
-          h("div", { class: "huntpick" }, ...kinds.map(a => h("button", { type: "button", class: "small" + (a.id === huntWho ? " blue" : ""), "aria-pressed": String(a.id === huntWho), onclick: () => { huntWho = a.id; ballKey = ""; draw(); } }, plain(`${a.form} · ${fmt(C.dist(a))}`)))),
+          h("div", { class: "huntpick" }, ...kinds.map(a => h("button", { type: "button", class: "small" + (a.id === huntWho ? " blue" : ""), "aria-pressed": String(a.id === huntWho), onclick: () => { huntWho = a.id; ballKey = ""; draw(); } }, plain(`${a.form} · ${fmt(C.freeOf(a))}`)))),
           h("label", { class: "huntamt" }, h("span", null, plain(`${fmt(hn)} collector${hn === 1 ? "" : "s"} · ${Math.round(C.huntOdds(hk, hn) * 100)}% chance to find one`)),
             h("input", { type: "range", min: 1, max: 100, value: Math.round(huntPart * 100), "aria-label": "How many collectors search", onchange: ev => { huntPart = ev.target.value / 100; ballKey = ""; draw(); } })),
           h("button", { type: "button", class: "main", onclick: () => { if (!C.sendHunt(huntWho, hn)) return C.say("They can't search right now"); Music.sfx("whoosh"); C.say(`${fmt(hn)} ${hk.form} collector${hn === 1 ? " is" : "s are"} searching for ${G.balls.name}`); save(); ballKey = ""; draw(); } }, "Send Them Searching"),
@@ -3419,7 +3422,7 @@ function startDawnClicker() {
       const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "The battle can't be reached right now"); return d; } });
   MODE_BAR.battle = { items: () => Battle.sections(), cur: () => Battle.pane(), pick: id => { Battle.show(id); drawView(); } };
   MODE_BAR.arcade = { items: () => Casino.sections(), cur: () => Casino.pane(), pick: id => { Casino.show(id); drawView(); } };
-  let board = { players: [], total: 0 }, lvBoard = { players: [], total: 0 }, lbBy = "dawns", myLRank = null, lbState = "loading", myRank = null, lastSent = "", editing = false, problem = "", lbTimer = 0;
+  let board = { players: [], total: 0 }, lvBoard = { players: [], total: 0 }, lbBy = "dawns", myLRank = null, lbState = "loading", myRank = null, lastSent = "", flagTold = false, editing = false, problem = "", lbTimer = 0;
 
   async function sendScore(name = me.name, force = false) {
     if (stopped) return;   // this tab stepped aside
@@ -3431,7 +3434,8 @@ function startDawnClicker() {
       const r = await fetch(LB.url + "/score", { method: "POST", headers: { "Content-Type": "text/plain" }, body: key, keepalive: true });
       const d = await r.json();
       if (d.namedAt) { me.namedAt = d.namedAt; saveMe(); }   // names are locked for 7 days after they're picked
-      if (r.ok) { lastSent = key; myRank = d.rank; myLRank = d.lrank || myLRank; drawBoardBtn(); }
+      if (r.ok) { lastSent = key; myRank = d.rank; myLRank = d.lrank || myLRank; drawBoardBtn();
+        if (d.flagged && !flagTold) { flagTold = true; popup("Hidden From the Leaderboard", "Your score was caught going up in a way the game doesn't allow (a cheat or an edited save), so it's hidden from the leaderboard. If you think that's a mistake, tell the developer.", [["OK", null, true]]); } }
       if (r.status === 429 && force) { clearTimeout(sendScore.again); sendScore.again = setTimeout(() => sendScore(name, true), 6000); }   // (too soon: a forced send tries again shortly)
       return r.status === 429 ? {} : d;
     } catch { lbState = "offline"; return { error: "The leaderboard is offline right now" }; }
@@ -3656,7 +3660,7 @@ function startDawnClicker() {
 
   /* ---------- THE DEV PANEL: just for the developer (Cade). Post to the News, choose the top bar, run sales and boosts for everyone,
      send gifts to one player or everyone, and look players up. Everyone else never sees this tab. ---------- */
-  let devPane = "home", devData = null, devGiftTo = "", devGiftItem = "";
+  let devPane = "home", devData = null, devGiftTo = "", devGiftItem = "", devCaught = false;
   async function devCall(path, body = {}) {
     try {
       const r = await fetch(LB.url + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: me.token, ...body }) });
@@ -3817,13 +3821,17 @@ function startDawnClicker() {
     let found = null, q = "";
     function playersPane() {
       const box = h("input", { type: "search", placeholder: "Search players by name", value: q });
-      const go = async () => { q = box.value.trim(); const d = await devCall("/dev/players", { q }); if (d) { found = d.players; key = ""; paint(); } };
+      const go = async () => { q = box.value.trim(); const d = await devCall("/dev/players", { q, flagged: devCaught }); if (d) { found = d.players; key = ""; paint(); } };
+      // ANTI-CHEAT: hide a cheater from the leaderboards, or clear someone caught by mistake
+      const flag = async (p, on) => { if (await devCall("/dev/flag", { name: p.name, on })) go(); };
       box.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
       if (!found) setTimeout(go, 0);
-      return [sec("Players", "Most recently played first", h("div", { class: "dv-row" }, box, h("button", { type: "button", class: "main", onclick: go }, "Search")),
+      return [sec("Players", devCaught ? "Players caught cheating (hidden from the leaderboards)" : "Most recently played first", h("div", { class: "dv-row" }, box, h("button", { type: "button", class: "main", onclick: go }, "Search"),
+          h("button", { type: "button", class: devCaught ? "blue" : "", "aria-pressed": String(devCaught), onclick: () => { devCaught = !devCaught; go(); } }, "Caught Cheating")),
         h("div", { class: "dv-table" }, h("div", { class: "dv-tr head" }, ...["Player", "Verse", "Level", G.currency, "Last Played", ""].map(t => h("span", null, t))),
-          ...(found || []).map(p => h("div", { class: "dv-tr" }, h("b", null, plain(p.name)), h("span", null, String(p.verse)), h("span", null, fmt(p.level)), h("span", null, fmt(p.dawns)), h("span", null, plain(dvAgo(p.seen))),
-            h("button", { type: "button", class: "small", onclick: () => { devGiftTo = p.name; devPane = "gifts"; key = ""; paint(); } }, "Send a Gift")))))];
+          ...(found || []).map(p => h("div", { class: "dv-tr" + (p.flagged ? " caught" : "") }, h("b", { title: p.flagged ? `Hidden: ${p.why || "caught cheating"}` : null }, plain(p.name + (p.flagged ? " · Hidden" : ""))), h("span", null, String(p.verse)), h("span", null, fmt(p.level)), h("span", null, fmt(p.dawns)), h("span", null, plain(dvAgo(p.seen))),
+            h("span", { class: "dv-acts" }, h("button", { type: "button", class: "small", onclick: () => { devGiftTo = p.name; devPane = "gifts"; key = ""; paint(); } }, "Send a Gift"),
+              h("button", { type: "button", class: "small", title: p.flagged ? (p.why || "") : "Hide them from the leaderboards", onclick: () => flag(p, !p.flagged) }, p.flagged ? "Clear" : "Hide"))))))];
     }
     function paint() {
       if (!devOn()) { wrap.replaceChildren(h("p", { class: "dv-empty" }, plain("The Dev Panel is only for the developer."))); return; }
@@ -3925,7 +3933,7 @@ function startDawnClicker() {
       collectors: G.army.servants.reduce((t, a) => t + C.dist(a), 0), items: C.s.look.owned.filter(id => !COSMETICS.get(id)?.free).length - gifs, gifs,
       ...(C.s.look.equip.border && C.s.look.equip.border !== "border-none" ? { border: C.s.look.equip.border } : {}),
       ...(C.s.badges.length ? { badges: [...C.s.badges] } : {}),
-      ...(won ? { casinolv: C.casinoLevel().level, battlelv: C.battleLevel().level } : {}),   // (your levels in the Casino and Battle: cards on your profile)
+      ...(won ? { casinolv: C.casinoLevel().level, battlelv: C.battleLevel().level } : {}), ...(C.s.guard ? { guard: C.s.guard } : {}),   // (anti-cheat: times the game caught itself being edited)   // (your levels in the Casino and Battle: cards on your profile)
       ...(C.s.verse.wins > 1 ? { sdwins: C.s.verse.wins } : {}),   // Soldier Dawn beaten more than once: shown on her badge   // (the Dawnos and Soldier Dawn flags below are for older games)
       ...(won ? { dawnos: true } : {}), ...(C.beaten() ? { soldier: true } : {}) };
   }
@@ -4201,7 +4209,7 @@ function startDawnClicker() {
     }
     async function up(force) {
       if (!on() || upping) return false;
-      const raw = JSON.stringify(C.s);
+      const raw = JSON.stringify(C.signed(C.s));
       if (!force && (raw === lastRaw || !used)) return true;
       upping = true;
       try {
@@ -4529,6 +4537,16 @@ function startDawnClicker() {
     $("music").setAttribute("aria-label", label); $("music").title = label; $("music").setAttribute("aria-pressed", Music.on);
   };
   $("music").onclick = () => { Music.toggle(); showMusic(); };
+  // ANTI-CHEAT: the game's settings (prices, boosts, rewards...) are locked once everything has loaded, so a cheat can't
+  // make things free or stronger. (The developer's own gift Dawns and badges can still be added to their lists.)
+  setTimeout(() => {
+    const open = new Set([G.mydawns.dawns, G.badges]), seen = new Set();
+    const lock = o => { if (!o || typeof o !== "object" || seen.has(o)) return; seen.add(o); for (const k of Object.keys(o)) lock(o[k]); if (!open.has(o)) Object.freeze(o); };
+    try { lock(G); } catch { /* not locked */ }
+  }, 3000);
+  // ANTI-CHEAT: something outside the game changed its numbers; the game undid it
+  let cheatTold = false;
+  C.onCheat = () => { save(); if (cheatTold) return; cheatTold = true; try { popup("That Didn't Work", "Something outside the game tried to change your Dawns, level or items, so the game put them back. Cheating hides you from the leaderboard.", [["OK", null, true]]); } catch { /* no popup */ } };
   showMusic();
   open("click");
   if (restored) C.say("Your game was restored from a backup");

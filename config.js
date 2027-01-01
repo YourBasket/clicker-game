@@ -378,14 +378,14 @@ const GAME = {
     // PHASE UP in Verse 2 needs the Dawns you've earned in the phase, and ORES, which are spent: "ores" for each phase (from the
     // first; the last one keeps going if there are more phases). Compound D isn't needed here: it goes to the Power Chamber.
     // ("hogs": The Dawnhogs' own Dawn costs, from Dawnic on)
-    stageUp: { dawns: 1.26e22, dawnsGrowth: 13, cd: 3.6e9, cdGrowth: 4.6, hogs: { dawns: 2.5e38, dawnsGrowth: 1.25 }, heroes: { times: 3, growth: 2.2 },   // (with cumulative progress and mine levels: Dawncraft takes about 12–13 hours)
+    stageUp: { dawns: 4e20, dawnsGrowth: 7, cd: 3.6e9, cdGrowth: 4.6, hogs: { dawns: 2.5e38, dawnsGrowth: 1.25 }, heroes: { times: 3, growth: 2.2 },   // (retuned Jan 2027 with a Verse 2 play sim, from a real Verse-Up, playing actively: Dawncraft takes about 6½ hours, The Dawnhogs about 4 and The Adawngers about 8½)
       ores: [{ iron: 4 }, { iron: 6 }, { iron: 8, gold: 2 }, { iron: 10, gold: 3 }, { iron: 12, gold: 5 }, { iron: 14, gold: 6, diamond: 1 },
         { iron: 16, gold: 8, diamond: 2 }, { iron: 18, gold: 10, diamond: 3 }, { iron: 20, gold: 12, diamond: 4 }, { iron: 24, gold: 14, diamond: 5 },
         // The Dawnhogs (the first one, into Dawnic, once the Ender Dragdawn is beaten)
-        { iron: 26, gold: 16, diamond: 6 }, { gold: 40, diamond: 16, dawnium: 4 }, { gold: 50, diamond: 22, dawnium: 12 }, { gold: 60, diamond: 28, dawnium: 16 }, { gold: 70, diamond: 34, dawnium: 20 },
+        { iron: 26, gold: 16, diamond: 6 }, { gold: 28, diamond: 11, dawnium: 3 }, { gold: 35, diamond: 15, dawnium: 8 }, { gold: 42, diamond: 20, dawnium: 11 }, { gold: 49, diamond: 24, dawnium: 14 },
         // The Adawngers (the first one, into Dawn Rogers, once Dr. Egg Dawn is beaten)
-        { gold: 80, diamond: 40, dawnium: 24 }, { gold: 90, diamond: 46, dawnium: 28 }, { gold: 100, diamond: 52, dawnium: 32 }, { gold: 110, diamond: 58, dawnium: 36 },
-        { gold: 120, diamond: 64, dawnium: 40 }, { gold: 135, diamond: 72, dawnium: 45 }, { gold: 150, diamond: 80, dawnium: 50 }] },
+        { gold: 36, diamond: 18, dawnium: 11 }, { gold: 41, diamond: 21, dawnium: 13 }, { gold: 45, diamond: 23, dawnium: 14 }, { gold: 50, diamond: 26, dawnium: 16 },
+        { gold: 54, diamond: 29, dawnium: 18 }, { gold: 61, diamond: 32, dawnium: 20 }, { gold: 68, diamond: 36, dawnium: 23 }] },
     suppress: { start: 0.2 },
     // VERSE 2, STAGE 1: DAWNCRAFT. Its 11 Dawns, in order (the pictures are in images/v2/dawncraft).
     // After the last one, beat the Ender Dragdawn (see "dawncraft" below) to clear the stage.
@@ -570,26 +570,26 @@ const GAME = {
      In the fight you use the best sword and the best piece of each kind of armor you own. */
   dawncraft: {
     name: "Dawncraft", miner: "miner",
-    crew: 40, waiting: 6,
+    crew: 25, waiting: 6,
     digCrew: 0.25,   // each ore being dug out takes this share of your miners away from searching (4 at once: nobody's searching)
     // MINE LEVELS: each level lets more miners into the mine and makes good ores (gold and diamond) turn up more often.
     // Moving on through Dawncraft needs the mine to keep up: phase N+1 needs mine level "phaseNeeds[N]".
     // Upgrading costs Dawns and ores you've dug out. (level 1 is where everyone starts)
     levels: [
       { miners: 15,  luck: { iron: 1,    gold: 1,   diamond: 1 } },
-      { miners: 30,  luck: { iron: 1.05, gold: 1.2, diamond: 1.3 }, cost: { dawns: 6e21,   iron: 6 } },
-      { miners: 50,  luck: { iron: 1.1,  gold: 1.4, diamond: 1.6 }, cost: { dawns: 8e22,   iron: 9 } },
-      { miners: 75,  luck: { iron: 1.15, gold: 1.6, diamond: 1.9 }, cost: { dawns: 1e24,   iron: 12, gold: 2 } },
-      { miners: 110, luck: { iron: 1.2,  gold: 1.8, diamond: 2.2 }, cost: { dawns: 1.4e25, iron: 15, gold: 4 } },
-      { miners: 150, luck: { iron: 1.25, gold: 2,   diamond: 2.5 }, cost: { dawns: 2e26,   iron: 18, gold: 6 } },
-      { miners: 200, luck: { iron: 1.3,  gold: 2.2, diamond: 2.8 }, cost: { dawns: 3e27,   iron: 21, gold: 8, diamond: 1 } },
-      { miners: 260, luck: { iron: 1.35, gold: 2.4, diamond: 3.1 }, cost: { dawns: 4e28,   iron: 24, gold: 10, diamond: 2 } },
-      { miners: 330, luck: { iron: 1.4,  gold: 2.6, diamond: 3.4 }, cost: { dawns: 5e29,   iron: 27, gold: 12, diamond: 3 } },
-      { miners: 420, luck: { iron: 1.5,  gold: 2.8, diamond: 3.8 }, cost: { dawns: 7e30,   iron: 30, gold: 14, diamond: 4 } },
+      { miners: 30,  luck: { iron: 1.05, gold: 1.2, diamond: 1.3 }, cost: { dawns: 2e20,   iron: 6 } },
+      { miners: 50,  luck: { iron: 1.1,  gold: 1.4, diamond: 1.6 }, cost: { dawns: 1.4e21,   iron: 9 } },
+      { miners: 75,  luck: { iron: 1.15, gold: 1.6, diamond: 1.9 }, cost: { dawns: 9.8e21,   iron: 12, gold: 2 } },
+      { miners: 110, luck: { iron: 1.2,  gold: 1.8, diamond: 2.2 }, cost: { dawns: 6.9e22, iron: 15, gold: 4 } },
+      { miners: 150, luck: { iron: 1.25, gold: 2,   diamond: 2.5 }, cost: { dawns: 4.8e23,   iron: 18, gold: 6 } },
+      { miners: 200, luck: { iron: 1.3,  gold: 2.2, diamond: 2.8 }, cost: { dawns: 3.4e24,   iron: 21, gold: 8, diamond: 1 } },
+      { miners: 260, luck: { iron: 1.35, gold: 2.4, diamond: 3.1 }, cost: { dawns: 2.4e25,   iron: 24, gold: 10, diamond: 2 } },
+      { miners: 330, luck: { iron: 1.4,  gold: 2.6, diamond: 3.4 }, cost: { dawns: 1.6e26,   iron: 27, gold: 12, diamond: 3 } },
+      { miners: 420, luck: { iron: 1.5,  gold: 2.8, diamond: 3.8 }, cost: { dawns: 1.2e27,   iron: 30, gold: 14, diamond: 4 } },
     ],
     phaseNeeds: [1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     ores: [
-      { id: "iron",    name: "Dawern",    every: 240, hits: 8,  secs: 20,  color: "#d8d8d8", dark: "#a8a8a8" },
+      { id: "iron",    name: "Dawern",    every: 90, hits: 8,  secs: 20,  color: "#d8d8d8", dark: "#a8a8a8" },
       { id: "gold",    name: "Glawn",    every: 480, hits: 11, secs: 60, color: "#ffd84a", dark: "#d8a020" },
       { id: "diamond", name: "Dawmond", every: 1200, hits: 15, secs: 240, color: "#5ff0ff", dark: "#1fb8c8" },
       // found only in Stage 2 (The Dawnhogs): it's what Compound D is made from (see "Compound D" in items)
