@@ -57,7 +57,7 @@ const Core = (() => {
     // the mine's level (saves from before mine levels start at the level their phase needs, so nobody gets stuck)
     n.v2.craft.mlv = Math.max(1, Math.min(DC.levels.length, Math.floor(num(cr.mlv)) || (n.vn === 2 ? DC.phaseNeeds[Math.min(n.v2.stage, DC.phaseNeeds.length - 1)] || 1 : 1)));
     for (const o of DC.ores) { n.v2.craft.dug[o.id] = Math.floor(num(cr.dug?.[o.id])); n.v2.craft.ores[o.id] = Math.floor(num(cr.ores?.[o.id])); n.v2.craft.found[o.id] = Math.min(.999, num(cr.found?.[o.id])); }
-    n.v2.craft.waiting = (Array.isArray(cr.waiting) ? cr.waiting : []).filter(w => w && DC.ores.some(o => o.id === w.ore))
+    n.v2.craft.waiting = (Array.isArray(cr.waiting) ? cr.waiting : []).filter(w => w && DC.ores.some(o => o.id === w.ore)).slice(0, DC.waiting)
       .map(w => { const o = DC.ores.find(x => x.id === w.ore), dig = w.dig === 1, total = dig ? Math.max(1, Math.min(o.secs, num(w.total) || o.secs)) : 0;
         return { ore: w.ore, dig: dig ? 1 : 0, total, left: dig ? Math.max(0, Math.min(total, num(w.left))) : 0, id: Math.floor(num(w.id)) || Math.floor(Math.random() * 1e9) }; });
     for (const it of DC.items) if (it.kind !== "apple" && cr.items?.[it.id] === true) n.v2.craft.items[it.id] = true;
@@ -1032,12 +1032,15 @@ const Core = (() => {
     const crew = 1 - Math.exp(-searchers() / DC.crew);   // (only the miners not busy digging)
     for (const o of DC.ores) {
       if (o.stage2 && !hogsStage()) continue;   // (Dawnium: only in Stage 2, The Dawnhogs)
+      if (C.offline) continue;   // (no ores turn up while you're off the website; AFK Mode still finds them)
+      if (cr.waiting.length >= DC.waiting) { cr.found[o.id] = Math.min(cr.found[o.id], .999); continue; }   // (the wall is full: dig some out)
       cr.found[o.id] += dt / (o.every2 && hogsStage() ? o.every2 : o.every) * crew * findTimes() * shaftLuck(o.id);
-      while (cr.found[o.id] >= 1) {   // (no limit: every ore turns up at its own chance)
+      while (cr.found[o.id] >= 1 && cr.waiting.length < DC.waiting) {
         cr.found[o.id] -= 1;
         cr.waiting.push({ ore: o.id, dig: 0, total: 0, left: 0, id: Math.floor(Math.random() * 1e9) });
         C.onOre?.(o);
       }
+      if (cr.waiting.length >= DC.waiting) cr.found[o.id] = Math.min(cr.found[o.id], .999);
     }
   }
   // SUPER RARE FINDS: now and then (very rarely) an ore turns up a Dawn, or a banner and chat GIF, you don't have yet

@@ -3748,12 +3748,12 @@ function startDawnClicker() {
     Music.set(C.fighting ? (foe || G.temu.name) : track || (C.crafting() ? DCR.name : ku() ? D.name : C.form().now.name));
     set($("points"), fmt(Math.floor(C.s.points)));
     // in Dawncraft: the ores you have, each in an oval of its own color, under your Dawns
-    { const box = $("oreChips"), on = C.crafting() && !C.scourOpen(); box.hidden = !on;   // (The Adawngers: the David Stones take their place)
+    { const box = $("oreChips"), on = C.crafting() && (!C.scourOpen() || C.doomOpen()); box.hidden = !on;   // (Doomsdawn: the ores are back)   // (The Adawngers: the David Stones take their place)
       if (on) { const ores = C.s.v2.craft.ores, k = C.oresNow().map(o => ores[o.id]).join();
         if (box.dataset.k !== k) { box.dataset.k = k; box.replaceChildren(...C.oresNow().map(o => { const c = h("span", { class: "orechip", title: o.name, "aria-label": `${o.name}: ${fmt(ores[o.id])}` }, h("img", { class: "pix", src: Pix.ore(o.id), alt: "", draggable: "false" }), h("b", null, fmt(ores[o.id])));
           c.style.setProperty("--oc", o.color); c.style.setProperty("--od", o.dark); return c; })); } } }
     // The Adawngers: your David Stones under your Dawns (gray when found, in color once powered); tap to open Scour
-    { const box = $("stoneChips"), on = C.scourOpen(); box.hidden = !on;
+    { const box = $("stoneChips"), on = C.scourOpen() && !C.doomOpen(); box.hidden = !on;
       if (on) { const k = G.dawnos.stones.map((_, i) => [C.stoneGot(i), C.stonePowered(i), Math.floor(C.stonePart(i) * 20)].join()).join("|");
         if (box.dataset.k !== k) { box.dataset.k = k; const n = G.dawnos.stones.filter((_, i) => C.stonePowered(i)).length;
           box.replaceChildren(...G.dawnos.stones.map((st, i) => h("button", { type: "button", class: "stonechip" + (C.stoneGot(i) ? " got" : "") + (C.stonePowered(i) ? " lit" : ""), title: C.stoneGot(i) ? `${st.name}${C.stonePowered(i) ? " (powered)" : ` (${Math.floor(C.stonePart(i) * 100)}% powered)`}` : "Not found yet",
@@ -5130,11 +5130,12 @@ function startDawnClicker() {
      and a popup shows what their helpers and Dawn Force earned. */
   const SEEN = G.saveKey + "-seen", AWAY_MAX = 12 * 3600;
   const seenNow = () => { try { localStorage.setItem(SEEN, String(Date.now())); } catch { /* private */ } };
-  function catchUp(sec) {
+  function catchUp(sec, offline = false) {
     sec = Math.min(AWAY_MAX, sec);
     if (!(sec > 0)) return;
     const p0 = C.s.points, d0 = C.s.product, c0 = C.s.verse.cd;
-    for (let left = sec; left > 0; left -= 60) C.tick(Math.min(60, left));
+    C.offline = offline;   // (the page was closed: the Dawn Mine finds nothing for that time)
+    try { for (let left = sec; left > 0; left -= 60) C.tick(Math.min(60, left)); } finally { C.offline = false; }
     const got = [[C.s.points - p0, "dawns"], [C.s.verse.cd - c0, "cd"], [C.s.product - d0, "dust"]].filter(([n]) => n >= 1);
     save(); seenNow();
     if (sec < 120 || !got.length) return;
@@ -5146,7 +5147,7 @@ function startDawnClicker() {
     })();
   }
   { let seen = 0; try { seen = +localStorage.getItem(SEEN) || 0; } catch { /* private */ }
-    if (seen && Date.now() - seen > 5000) setTimeout(() => catchUp((Date.now() - seen) / 1e3), 1200); }   // time since they last played
+    if (seen && Date.now() - seen > 5000) setTimeout(() => catchUp((Date.now() - seen) / 1e3, true), 1200); }   // time since they last played (the page was closed)
   let before = Date.now(), sinceSave = 0, sinceSeen = 0, lastInput = Date.now();
   for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true });
   const loop = setInterval(() => {

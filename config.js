@@ -663,7 +663,7 @@ const GAME = {
      In the fight you use the best sword and the best piece of each kind of armor you own. */
   dawncraft: {
     name: "Dawncraft", miner: "miner",
-    crew: 25,
+    crew: 25, waiting: 60,   // (at most this many ores waiting in the mine at once)
     digCrew: 0.25,   // each ore being dug out takes this share of your miners away from searching (4 at once: nobody's searching)
     // MINE LEVELS: each level lets more miners into the mine and makes good ores (gold and diamond) turn up more often.
     // Moving on through Dawncraft needs the mine to keep up: phase N+1 needs mine level "phaseNeeds[N]".
