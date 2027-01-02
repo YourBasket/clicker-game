@@ -334,4 +334,17 @@ GAME.songs = {
     ],
     drums: ["k...h...", "k...h.h."],
   },
+  // Doomsdawn (Verse 2, Stage 4): marching, minor and heavy, something big coming
+  "Doomsdawn": {
+    tempo: 104, lead: "sawtooth", bass: "square",
+    notes: [
+      "D5 . D5 F5 . E5 D5 .", "C5 - . D5 A4 - - .", "D5 . F5 A5 . G5 F5 E5", "F5 - - E5 - - . .",
+      "Bb4 . D5 F5 . E5 D5 C5", "A4 - . C5 E5 - D5 .", "D5 . F5 A5 . C6 Bb5 A5", "D6 - - - . . A4 .",
+    ],
+    bassNotes: [
+      "D3 D3 . D3 D3 . D3 .", "C3 C3 . C3 A2 . A2 .", "D3 D3 . D3 F3 . F3 .", "C3 C3 . C3 A2 . C3 .",
+      "Bb2 Bb2 . Bb2 Bb2 . Bb2 .", "A2 A2 . A2 A2 . C3 .", "D3 D3 . D3 F3 . G3 .", "A2 A2 . A2 D3 . D3 .",
+    ],
+    drums: ["k.sk.ksh", "k.skkks."],
+  },
 };

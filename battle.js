@@ -1,4 +1,4 @@
-/* BATTLE (after Dawnos): DAWN WARS here, and SUPER DAWN BROS (bros.js), the 1v1 fight. Both earn Battle XP for one Battle Level.
+/* BATTLE (after Dawnos): DAWN WARS here, SUPER DAWN BROS (bros.js), the 1v1 fight, and DAWNBIE SIEGE (dawnbies.js), waves of Dawnbies. Both earn Battle XP for one Battle Level.
    DAWN WARS: A 2D, top-down battle royale against other players, run on the Pi (battle.py).
    Every player is a Dawn (the one you're clicking as). Start with your fists, find weapons, health and shields, stay inside the
    ring as it closes in, and be the last Dawn standing. Matches fill up with bot Dawns, so there's always a battle.
@@ -19,14 +19,14 @@ const Battle = (() => {
 
   // ---------- the Battle tab ----------
   let pane = "play";
-  const PANES = [["play", "Dawn Wars"], ["bros", "Super Dawn Bros"], ["bosses", "Refight Bosses"], ["weapons", "Weapons"], ["records", "Your Records"]];
+  const PANES = [["play", "Dawn Wars"], ["bros", "Super Dawn Bros"], ["zb", "Dawnbie Siege"], ["bosses", "Boss Replay"], ["weapons", "Weapons"], ["records", "Your Records"]];
   function view() {
     const top = h("div", { class: "storetop btltop" }), body = h("div", { class: "storebody btlbody" });
     const lvl = h("div", { class: "btllvl" });
     top.append(h("div", { class: "shophead" }, h("h2", null, h("i", { class: "btllogo" }), "Battle"), lvl));
     let key = "";
     return [[top, body], () => {
-      const b = C.s.battle, L = C.battleLevel(), k = [pane, b.xp, b.played, host.online(), pane === "bosses" ? host.bosses().map(x => x.beaten ? 1 : 0).join("") + C.fighting : ""].join("|");
+      const b = C.s.battle, L = C.battleLevel(), k = [pane, b.xp, b.played, host.online(), pane === "bosses" ? host.bosses().map(x => x.beaten ? 1 : 0).join("") + C.fighting : pane === "zb" ? Dawnbies.key() : ""].join("|");
       if (k === key) return; key = k;
       lvl.replaceChildren(h("span", { class: "btllvlnum" }, h("small", null, "Battle"), h("b", null, String(L.level))),
         h("span", { class: "caslvlbar" }, h("small", null, L.need ? plain(`${fmt(Math.floor(L.into))} / ${fmt(L.need)} Battle XP`) : "Top Level"), h("i", null, h("u", { style: `width:${L.need ? L.into / L.need * 100 : 100}%` }))));
@@ -47,8 +47,7 @@ const Battle = (() => {
       // REFIGHT PAST BOSSES: every boss you've beaten in the game, to fight again just for fun (nothing counts)
       else if (pane === "bosses") { const list = host.bosses(), got = list.filter(x => x.beaten);
         body.replaceChildren(
-          h("div", { class: "btlhero rfhero" }, h("div", { class: "btlhtext" }, h("small", null, "Refight Past Bosses"), h("b", null, "Fight Them All Again"),
-            h("p", null, plain("Every boss you've beaten in the game, with her whole entrance, music and fight. It's just for fun: no rewards, and nothing to lose, so go all out."))),
+          h("div", { class: "btlhero rfhero" }, h("div", { class: "btlhtext" }, h("small", null, "Boss Replay"), h("b", null, "Fight Them All Again"), h("span", { class: "rftag" }, "✓ Progression Not Affected")),
             h("div", { class: "rfcount" }, h("b", null, `${got.length} / ${list.length}`), h("small", null, "Beaten"))),
           h("div", { class: "rfgrid" }, ...list.map(x => x.beaten
             ? h("div", { class: "rfcard" }, h("img", { src: x.image, alt: "" }), h("div", { class: "rftext" }, h("small", null, plain(x.where)), h("b", null, plain(x.name))),
@@ -56,6 +55,7 @@ const Battle = (() => {
             : h("div", { class: "rfcard locked" }, h("span", { class: "rfq", "aria-hidden": "true" }, "?"), h("div", { class: "rftext" }, h("small", null, plain(x.where)), h("b", null, "Not Beaten Yet")),
                 h("span", { class: "rflock" }, "Beat her in the game first")))));
       }
+      else if (pane === "zb") Dawnbies.pane(body);
       else if (pane === "bros") body.replaceChildren(
         h("div", { class: "btlhero brshero" },
           h("div", { class: "btlhtext" }, h("small", null, "1v1 Fighting"), h("b", null, "Super Dawn Bros"),
@@ -430,6 +430,6 @@ const Battle = (() => {
     morph(hud, [top, feed, bars, end]);
   }
 
-  function init(api) { host = api; C = api.C; Bros.init(api, picOf); }
-  return { init, view, start, playing: () => !!M || Bros.playing(), sections: () => PANES, pane: () => pane, show: id => { pane = id; } };
+  function init(api) { host = api; C = api.C; Bros.init(api, picOf); Dawnbies.init(api); }
+  return { init, view, start, playing: () => !!M || Bros.playing() || Dawnbies.playing(), sections: () => PANES, pane: () => pane, show: id => { pane = id; } };
 })();

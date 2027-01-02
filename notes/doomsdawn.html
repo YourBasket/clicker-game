@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doomsdawn · Dawn Clicker Update Notes</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<style>
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("../fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("../fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("../fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("../fonts/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 800; font-display: swap; src: url("../fonts/inter-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("../fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 600; font-display: swap; src: url("../fonts/space-grotesk-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; font-display: swap; src: url("../fonts/space-grotesk-latin-700-normal.woff2") format("woff2"); }
+:root {
+  color-scheme: dark;
+  --bg: #09061a; --card: #140f2a; --raise: #1a1336; --ink: #efeaff; --muted: #a89ec9; --line: #ffffff17; --soft: #ffffff0b;
+  --gold: #f4b13a; --pu: #a57bff; --pu2: #6a3df0; --green: #2ea86b; --cdblue: #49d3ff;
+  --head: "Space Grotesk", Inter, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; color: var(--ink); font: 400 16px/1.6 Inter, system-ui, sans-serif;
+  background: radial-gradient(900px 600px at 30% 0%, #2a1460 0%, transparent 60%), radial-gradient(700px 500px at 92% 100%, #0f3a52 0%, transparent 60%), var(--bg);
+  background-attachment: fixed; min-height: 100vh;
+}
+a { color: var(--pu); }
+b, strong { color: #fff; font-weight: 700; }
+
+/* the top bar, like the game's */
+.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 12px clamp(16px, 4vw, 40px);
+  background: #0b0820cc; backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.logo { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font: 800 22px var(--head); color: #2a1600;
+  background: linear-gradient(135deg, #ffd56a, #f4b13a 50%, #e8590c); box-shadow: 0 6px 18px #f4b13a44; }
+.brand { font: 700 19px var(--head); }
+.chip { font: 800 11px var(--head); letter-spacing: .08em; padding: 4px 10px; border-radius: 999px; background: linear-gradient(135deg, #8b5cff, #6a3df0); color: #fff; }
+.top .sp { flex: 1; }
+.back { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; text-decoration: none; color: #2a1600;
+  font: 700 14px var(--head); background: linear-gradient(135deg, #ffd56a, #f4b13a); box-shadow: 0 6px 18px #f4b13a33; }
+.back:hover { filter: brightness(1.08); }
+
+main { max-width: 980px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 80px; }
+
+.subhead { margin: 22px 0 6px; font: 700 20px var(--head); color: var(--gold); }
+/* the hero */
+.hero { position: relative; overflow: hidden; border-radius: 28px; padding: clamp(26px, 5vw, 48px); min-height: 330px;
+  background: radial-gradient(560px 380px at 82% 55%, #ff8a3d40, transparent 62%), radial-gradient(520px 420px at 0% 0%, #4a7bd633, transparent 60%), radial-gradient(420px 300px at 30% 110%, #c0262e30, transparent 65%),
+    linear-gradient(150deg, #1b2440, #151226 50%, #2a140e);   /* (the poster's stormy blues, ember oranges and hero reds) */
+  border: 1px solid #f4b13a33; box-shadow: 0 1px 2px #0009, 0 24px 60px #0008; }
+.hero::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, #ffffff06 0 2px, transparent 2px 16px); pointer-events: none; }
+.kick { font: 700 13px var(--head); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+.hero h1 { margin: 10px 0 12px; font: 700 clamp(38px, 6.4vw, 64px)/1.02 var(--head); letter-spacing: -.02em; max-width: 9.5em; text-shadow: 0 4px 24px #0008; position: relative; z-index: 1; }
+.hero p { max-width: 30em; margin: 0; color: #e6dccf; position: relative; z-index: 1; }
+.hero img { position: absolute; right: 3%; bottom: 2%; width: min(50%, 480px); filter: drop-shadow(0 24px 30px #000a); }
+.when { display: flex; gap: 10px; align-items: center; margin-top: 18px; position: relative; z-index: 1; flex-wrap: wrap; }
+.tag { font: 800 11px var(--head); letter-spacing: .08em; padding: 5px 11px; border-radius: 999px; text-transform: uppercase; }
+.tag.update { background: linear-gradient(135deg, #8ef0b4, #2fbf6f); color: #04210f; }
+.when small { color: var(--muted); font-size: 14px; }
+
+/* contents */
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 6px; }
+.toc a { text-decoration: none; color: var(--ink); font: 600 14px var(--head); padding: 8px 14px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
+.toc a:hover { background: #ffffff16; }
+
+/* sections: cards like the game's */
+section.card { margin-top: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: clamp(20px, 3.6vw, 32px); box-shadow: 0 1px 2px #0009, 0 14px 40px #0006; scroll-margin-top: 84px; }
+.sechead { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+.sechead h2 { margin: 0; font: 700 clamp(24px, 3.4vw, 30px)/1.15 var(--head); }
+.badge { font: 800 11px var(--head); letter-spacing: .08em; padding: 5px 11px; border-radius: 999px; text-transform: uppercase; }
+.badge.new { background: linear-gradient(135deg, #8ef0b4, #2fbf6f); color: #04210f; }
+.badge.changed { background: linear-gradient(135deg, #ffd56a, #f4b13a); color: #2a1600; }
+.badge.balance { background: linear-gradient(135deg, #9cf0ff, #2aa7e8); color: #04161f; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+h3 { font: 700 19px var(--head); margin: 26px 0 8px; color: #fff; }
+ul { margin: 8px 0; padding-left: 22px; }
+li { margin: 6px 0; color: #ddd6f5; }
+li::marker { color: var(--gold); }
+
+/* the gestures */
+.moves { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 12px 0 4px; }
+.move { background: var(--raise); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+.move b { display: block; font: 700 16px var(--head); margin-bottom: 4px; }
+.move span { color: #cfc6e6; font-size: 14.5px; }
+
+/* pictures */
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 18px 0 4px; }
+figure { margin: 0; }
+.pic { border-radius: 18px; padding: 14px; background: radial-gradient(ellipse at 50% 40%, #2a1d56, #120d28 70%); border: 1px solid var(--line); display: grid; place-items: center; min-height: 200px; }
+.pic img { max-width: 100%; max-height: 300px; display: block; filter: drop-shadow(0 14px 20px #0009); }
+.pic.ui { padding: 0; background: none; border: 0; min-height: 0; }
+.pic.ui img { border-radius: 16px; max-height: 340px; box-shadow: 0 14px 40px #0008; filter: none; }
+figcaption { color: var(--muted); font-size: 13.5px; margin-top: 8px; text-align: center; }
+.wide .pic img { max-height: 360px; }
+
+.list2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.box { background: var(--raise); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; }
+.box h4 { margin: 0 0 6px; font: 700 15px var(--head); color: var(--gold); letter-spacing: .02em; }
+.box p { margin: 0; color: #ddd6f5; font-size: 14.5px; }
+
+.end { text-align: center; margin: 40px 0 0; color: var(--muted); }
+.end .back { margin-top: 14px; }
+@media (max-width: 520px) { .top .chip { display: none; } .brand { white-space: nowrap; font-size: 17px; } .back { padding: 9px 14px; font-size: 13px; white-space: nowrap; } }
+@media (max-width: 720px) { .hero img { position: relative; width: 100%; right: auto; bottom: auto; margin-top: 18px; } .hero { min-height: 0; } }
+.hero img { width: min(36%, 340px); border-radius: 18px; bottom: 9%; }
+.hero p { max-width: 26em; }
+.hero img.fan { width: min(44%, 420px); border-radius: 0; bottom: 50%; transform: translateY(50%); filter: drop-shadow(0 20px 30px #000a); }
+@media (max-width: 720px) { .hero img.fan { transform: none; width: 100%; } }
+.hero img.poster { width: min(40%, 400px); aspect-ratio: 1; object-fit: cover; border-radius: 22px; bottom: 50%; transform: translateY(50%); box-shadow: 0 0 0 3px #ffd34a55, 0 24px 50px #000c; filter: none; }
+@media (max-width: 720px) { .hero img.poster { transform: none; width: 100%; } }
+.hero > :not(img) { position: relative; z-index: 1; } .hero p, .hero h1 { max-width: 56%; } @media (max-width: 720px) { .hero p, .hero h1 { max-width: none; } }
+.badge.event { background: linear-gradient(135deg, #ffe27a, #ff8ad8); color: #2a0a24; }
+
+/* Doomsdawn's title card: the poster stands tall beside the words, lit by its iron mask's green eyes and gold */
+.hero.dd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 38%); align-items: center; gap: 34px; min-height: 0; padding: 34px 34px 34px 40px; overflow: hidden;
+  background: radial-gradient(60% 50% at 78% 12%, #2aff7a22, transparent 70%), radial-gradient(70% 90% at 85% 60%, #0e3a2a99, transparent 70%), radial-gradient(60% 80% at 8% 20%, #ffb23a1f, transparent 65%),
+    repeating-linear-gradient(135deg, #ffffff05 0 2px, transparent 2px 10px), linear-gradient(135deg, #0b100e, #121414 55%, #07090a); border: 1px solid #3ad87a40; box-shadow: 0 30px 70px #000a, inset 0 1px 0 #c8ffd81a; }
+.hero.dd::before { content: ""; position: absolute; left: -10%; top: -40%; width: 60%; height: 120%; background: radial-gradient(closest-side, #3aff8a14, transparent); pointer-events: none; }
+.hero.dd .ddtext { position: relative; z-index: 1; }
+.hero.dd .kick { color: #7affae; letter-spacing: .22em; text-shadow: 0 0 12px #2aff7a66; }
+.hero.dd h1 { max-width: none !important; font-size: clamp(38px, 5vw, 62px); white-space: nowrap; line-height: .95; letter-spacing: .02em; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff4c8 0%, #ffd34a 40%, #c8861e 75%, #7a4a0a 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #1a1204) drop-shadow(0 0 26px #2aff7a33); }
+.hero.dd p { max-width: 34em !important; color: #dfe8e2; }
+.hero.dd .ddtag { margin: 10px 0 12px; font: italic 600 clamp(16px, 2vw, 20px) var(--head); color: #9affc0; text-shadow: 0 0 14px #2aff7a55; }
+.hero.dd .ddposter { position: relative !important; right: auto !important; bottom: auto !important; width: 100% !important; max-width: 420px; justify-self: end; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 18px;
+  box-shadow: 0 0 0 2px #3ad87a66, 0 0 46px #2aff7a33, 0 30px 60px #000c; transform: rotate(1.5deg) !important; filter: none !important; }
+@media (max-width: 720px) { .hero.dd { grid-template-columns: 1fr; padding: 24px; } .hero.dd .ddposter { justify-self: center; max-width: 340px; transform: none !important; } .hero.dd h1 { white-space: normal; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo">D</div><div class="brand">Dawn Clicker</div><span class="chip">UPDATE NOTES</span>
+  <div class="sp"></div>
+  <a class="back" href="../index.html">Back to the Game</a>
+</div>
+
+<main>
+  <div class="hero dd">
+    <div class="ddtext">
+      <div class="kick">Verse 2 · Stage 4</div>
+      <h1>Doomsdawn</h1>
+      <p class="ddtag">The Dawnverse's darkest hour has begun.</p>
+      <p>Time is cracking, two Dawnverses are on a collision course, and something in iron is watching. Ten new Dawns stand between you and whatever's coming. Hold the line in the new Dawncursion tab, find the perk every Dawn brings, and step into a cleaner game: a new Locker, Store, profiles and top bar. Plus Boss Replay in Battle!</p>
+      <div class="when"><span class="tag update">Update</span><small>January 1, 2027</small></div>
+    </div>
+    <img class="ddposter" src="img/doomsdawn-poster.webp" alt="Doomsdawn">
+  </div>
+
+  <nav class="toc">
+    <a href="#stage4">Verse 2, Stage 4</a><a href="#dawncursion">Dawncursion</a><a href="#force">Dawn Force</a><a href="#siege">Dawnbie Siege</a><a href="#replay">Boss Replay</a><a href="#shop">Shop and Badges</a><a href="#cps">CPS Dawn</a><a href="#locker">Locker and Store</a><a href="#profiles">Profiles</a><a href="#other">Other Changes</a><a href="#balance">Balancing</a>
+  </nav>
+
+  <section class="card" id="stage4">
+    <div class="sechead"><span class="badge new">New</span><h2>Verse 2, Stage 4: Doomsdawn</h2></div>
+    <p class="sub">Beat <b>Dawnos</b> at the end of The Adawngers and... well, you'll see. Something big is headed your way.</p>
+    <ul>
+      <li><b>Ten new phases</b>, each with a new Dawn.</li>
+      <li><b>The whole site changes with each phase.</b> Every Dawn brings her own look and effects across the game while you're in her phase.</li>
+      <li><b>New Click, Helper and Boost upgrades</b> and new Phase Up goals.</li>
+      <li>Someone is waiting at the end of the stage. Be ready.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="dawncursion">
+    <div class="sechead"><span class="badge new">New</span><h2>Dawncursion</h2></div>
+    <p class="sub">In Doomsdawn, <b>Dawncursion</b> takes Scour's spot. Evil Dawns from every corner of the Dawnverse show up to loot you, so it's time to hire some muscle.</p>
+    <ul>
+      <li><b>Raids:</b> every few minutes of play, an evil Dawn comes for your stuff. You'll see her coming, and a heads-up pops up wherever you are.</li>
+      <li><b>Protectors are your recruited Dawn Force:</b> every collector who isn't digging in the Dawn Mine stands guard. Recruit more right from Dawncursion. Stronger kinds make stronger Protectors, so choose between mining and guarding wisely.</li>
+      <li><b>Strikers, Guards and Scouts:</b> each kind's Protectors have a role, from her Dawn's ability. Strikers hit hard, Guards cut what a raid takes, and Scouts keep raids away longer.</li>
+      <li><b>The Power Chamber helps:</b> put a Dawn in a station and her kind's Protectors get a big boost.</li>
+      <li><b>Stop a raid</b> and you keep some spoils. <b>Lose one</b> and the raider grabs something random: Dawns, David Dust, Compound D, ores, phase progress, some gear, or even a Store item (you can always buy those again; gifts and event items are safe).</li>
+      <li><b>Fight back:</b> while you're playing, every click on Dawn during a raid's warning helps knock the raider down a peg.</li>
+      <li><b>Raids don't stop for AFK Mode.</b> If you go AFK, make sure your Protectors can handle things on their own. (Raids do wait while the game is closed.)</li>
+    </ul>
+  </section>
+
+  <section class="card" id="force">
+    <div class="sechead"><span class="badge new">New</span><h2>Dawn Force</h2></div>
+    <ul>
+      <li><b>Doomsdawn's Dawns join your Dawn Force</b> once you move on from them. Each one has an ability that always works, plus a special <b>perk that only works while you're clicking as her</b>. Try them all!</li>
+      <li><b>Every Dawn you can click as now has a perk</b> that only works while you're clicking as her, on top of the ability that always helps in the background. Dawn doubles down on clicks, Temu Dawn gets you a discount, Dawnlight brings CPS Dawn around more often... find the right Dawn for the job!</li>
+      <li><b>Dawn herself can join the Dawn Force</b> once you move on from Man Dawn.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="siege">
+    <div class="sechead"><span class="badge new">New</span><h2>Dawnbie Siege</h2></div>
+    <p class="sub">A new survival mode in Battle: hold off wave after wave of Dawnbies. Every wave they come back stronger.</p>
+    <ul>
+      <li><b>Two modes:</b> <b>Solo</b> is your own siege from Wave 1. <b>Live</b> is one siege that never stops, and anyone can jump in at any time. The lobby shows what wave it's on, so you know if you're ready.</li>
+      <li><b>Pick your Dawn:</b> Dawn, Kid Dawn, Dawnku, Dawnsenberg or Temu Dawn, each with her own ability. Her health grows with her level in My Dawns.</li>
+      <li><b>Pick your weapon</b> and level it up by playing. Every level makes it hit harder and fire faster, and some levels open a perk slot. Fill your slots with perks like Frost Dust, Dawn Fire, Extra Shot and Ricochet.</li>
+      <li><b>New Dawnbies keep showing up</b> as the waves go up, with new tricks to match. Every 10th wave brings the Dawnbie King.</li>
+      <li><b>Rewards:</b> David Dust and Compound D for every wave you survive, plus Battle XP and Weapon XP.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="replay">
+    <div class="sechead"><span class="badge new">New</span><h2>Boss Replay</h2></div>
+    <p class="sub">A new <b>Boss Replay</b> tab in Battle lets you fight every boss you've beaten again.</p>
+    <ul>
+      <li>Every fight plays out in full, with all its entrances, animations and music.</li>
+      <li>Each boss shows the stage she's from.</li>
+      <li><b>Progression isn't affected:</b> nothing to win, nothing to lose, so go all out.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="shop">
+    <div class="sechead"><span class="badge new">New</span><h2>Shop, Badges and Items</h2></div>
+    <ul>
+      <li><b>New items in both the Shop and the David Store</b> that open as you go through Doomsdawn: borders, color styles, click effects, backgrounds, cursors, banners, a chat GIF, a new soundtrack, table felts and card decks.</li>
+      <li><b>Seven new badges</b> to earn.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="cps">
+    <div class="sechead"><span class="badge changed">Changed</span><h2>CPS Dawn</h2></div>
+    <ul>
+      <li><b>Every CPS Dawn you catch runs on her own.</b> Catch another while one is running and both go at once, each with her own timer.</li>
+      <li>Each boost lasts a <b>random time, from 20 seconds to 2 minutes</b>.</li>
+      <li><b>New kinds of boosts</b> that fit where you are: Dawn Force earnings, Compound D, David Dust, phase progress, digging speed and more.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="locker">
+    <div class="sechead"><span class="badge changed">Changed</span><h2>A New Locker and Store</h2></div>
+    <ul>
+      <li><b>Locker, Profile:</b> click any part of your profile card to change it. Pictures are sorted by the stage each Dawn is from, and <b>Special Dawns</b> (Dawns you own that aren't gifts) have their own spot. Banner choices show how they'll look on the leaderboard.</li>
+      <li><b>Locker, Equipment:</b> your Dawn on a stage, wearing what you've equipped, and <b>every kind of item in its own area</b>, sorted by where you use it: in the game, at the card tables or in chat. Table felts and card decks are all here too.</li>
+      <li>Your profile wears the same <b>border</b> as your Dawn in the game. Change it in Equipment.</li>
+      <li><b>The Dawn Shop refreshes every hour</b> with two random items of every kind. Miss something? Check back next hour.</li>
+      <li><b>David Store and Seasonal:</b> a Featured row and Daily picks with a timer to the next refresh.</li>
+      <li>Every item in the Store and Locker is tinted by how rare it is.</li>
+      <li>Tiles in the Locker and Store gently fade in and out as you pick them.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="profiles">
+    <div class="sechead"><span class="badge changed">Changed</span><h2>Player Profiles</h2></div>
+    <ul>
+      <li>A cleaner, cooler profile card: <b>your whole banner</b>, words and all, with a glow of it behind your picture.</li>
+      <li>Your rank, verse and level as chips (the top three ranks shine in gold, silver and bronze).</li>
+      <li>Your name can only be changed in Settings now.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="other">
+    <div class="sechead"><span class="badge changed">Changed</span><h2>Other Changes</h2></div>
+    <ul>
+      <li><b>Achievement pop-ups:</b> finish a challenge or earn a badge and a card slides in to celebrate (it goes away by itself).</li>
+      <li>A <b>cleaner top bar</b>, with clear labels on every button, even on phones.</li>
+      <li>The <b>game tabs are grouped</b> so they don't get crowded later on.</li>
+      <li>On computers, the <b>side menu slides closed and open</b> with the handle on its edge.</li>
+      <li>The Aura Farm tab has a new icon.</li>
+      <li>Fixed CPS Dawn's boosts covering the lines under your Dawns.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="balance">
+    <div class="sechead"><span class="badge balance">Balance</span><h2>Balancing</h2></div>
+    <ul>
+      <li><b>CPS Dawn</b> gets stronger with everything you do, in every verse, so she's always worth a click. Her boosts now have a sensible limit.</li>
+      <li><b>The Dawn Mine</b> from The Dawnhogs on: Glawn, Dawmond and Dawnium turn up much more often, and every phase needs far fewer ores to move on. There's also no limit on how many ores can be waiting in the mine.</li>
+      <li><b>Dawn Tokens</b> are a little harder to come by: fewer from the Dawn Mine, Casino levels, the Daily Wheel, Scour, daily rewards and challenges.</li>
+    </ul>
+  </section>
+
+  <div class="end">Thanks for playing Dawn Clicker!<br><a class="back" href="../index.html">Back to the Game</a></div>
+</main>
+</body>
+</html>

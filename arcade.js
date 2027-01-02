@@ -10,7 +10,7 @@ const Arcade = (() => {
   const GAMES = ArcadeGames.LIST;
 
   // ---------- the daily login: 7 days, then it starts again. Miss a day and it starts again from day 1 ----------
-  const DAILY = [{ tokens: 3 }, { tokens: 3 }, { tokens: 4 }, { tokens: 3, dust: 200 }, { tokens: 5 }, { tokens: 4, dust: 300 }, { tokens: 8, dust: 600 }];
+  const DAILY = [{ tokens: 2 }, { tokens: 2 }, { tokens: 3 }, { tokens: 2, dust: 200 }, { tokens: 3 }, { tokens: 3, dust: 300 }, { tokens: 5, dust: 600 }];   // (a little less since the Doomsdawn update)
   const dayStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dayStr(d); };
   const dailyDue = () => C.s.dawnos.won && A().day !== dayStr();
@@ -58,14 +58,14 @@ const Arcade = (() => {
     if (!quiet) checkDone();
   }
   const CHALLENGES = [
-    { id: "insert-coin", name: "Insert Coin", desc: "Play your first arcade game.", goal: 1, of: () => st("played"), reward: { tokens: 3 } },
-    { id: "try-all", name: "Try Them All", desc: "Play all five arcade games.", goal: 5, of: () => GAMES.filter(g => st("g_" + g.id) > 0).length, reward: { tokens: 5 } },
+    { id: "insert-coin", name: "Insert Coin", desc: "Play your first arcade game.", goal: 1, of: () => st("played"), reward: { tokens: 2 } },
+    { id: "try-all", name: "Try Them All", desc: "Play all five arcade games.", goal: 5, of: () => GAMES.filter(g => st("g_" + g.id) > 0).length, reward: { tokens: 3 } },
     { id: "dust-muncher", name: "Dust Muncher", desc: "Eat 500 specks of David Dust in Dawn-Man.", goal: 500, of: () => st("pm_dots"), reward: { look: "gif-dawn-man" } },
     { id: "ghost-hunter", name: "Ghost Hunter", desc: "Eat 15 Dawn Ghosts in Dawn-Man.", goal: 15, of: () => st("pm_ghosts"), reward: { look: "gif-dawn-ghosts" } },
     { id: "clean-sweep", name: "Clean Sweep", desc: "Clear a whole board in Dawn-Man.", goal: 1, of: () => st("pm_levels"), reward: { look: "banner-haunted-maze" } },
     { id: "invasion-over", name: "Invasion Over", desc: "Shoot 150 Invader Dawns.", goal: 150, of: () => st("si_kills"), reward: { look: "gif-invader-dawn" } },
     { id: "good-catch", name: "Good Catch", desc: "Catch 100 falling David Dust in Dawn Invaders.", goal: 100, of: () => st("si_caught"), reward: { dust: 300 } },
-    { id: "saucer-snatcher", name: "Saucer Snatcher", desc: "Shoot down 3 Dawnos Saucers.", goal: 3, of: () => st("si_ufo"), reward: { tokens: 4 } },
+    { id: "saucer-snatcher", name: "Saucer Snatcher", desc: "Shoot down 3 Dawnos Saucers.", goal: 3, of: () => st("si_ufo"), reward: { tokens: 2 } },
     { id: "brick-by-brick", name: "Brick by Brick", desc: "Break 200 bricks in Dawnout.", goal: 200, of: () => st("bo_bricks"), reward: { look: "banner-brick-wall" } },
     { id: "wall-breaker", name: "Wall Breaker", desc: "Clear a whole wall in Dawnout.", goal: 1, of: () => st("bo_levels"), reward: { look: "cursor-joystick" } },
     { id: "line-up", name: "Line Up", desc: "Clear 50 lines in Dawntris.", goal: 50, of: () => st("tt_lines"), reward: { look: "gif-dawntris" } },
@@ -73,24 +73,24 @@ const Arcade = (() => {
     { id: "long-dawn", name: "Long Dawn", desc: "Grow Dawn Snake to 25 long.", goal: 25, of: () => st("max:sn_len"), reward: { look: "gif-snake-dawn" } },
     { id: "arcade-regular", name: "Arcade Regular", desc: "Play 25 arcade games.", goal: 25, of: () => st("played"), reward: { look: "banner-arcade-neon" } },
     { id: "every-day", name: "Every Day Dawn", desc: "Claim your daily Dawn Tokens on 7 days.", goal: 7, of: () => A().days, reward: { look: "banner-token-gold" } },
-    { id: "dust-tycoon", name: "Dust Tycoon", desc: "Pick up 5,000 David Dust in the arcade.", goal: 5000, of: () => st("dust"), reward: { dust: 1500, tokens: 5 } },
+    { id: "dust-tycoon", name: "Dust Tycoon", desc: "Pick up 5,000 David Dust in the arcade.", goal: 5000, of: () => st("dust"), reward: { dust: 1500, tokens: 3 } },
     // ---- the rest of the Casino ----
-    { id: "lucky-spin", group: "wheel", name: "Lucky Spin", desc: "Spin the Daily Wheel.", goal: 1, of: () => st("wheel_spins"), reward: { tokens: 3 } },
-    { id: "wheel-week", group: "wheel", name: "Wheel of the Week", desc: "Spin the Daily Wheel on 7 days.", goal: 7, of: () => st("wheel_spins"), reward: { tokens: 10, dust: 900 } },
-    { id: "jackpot", group: "wheel", name: "Jackpot!", desc: "Land on the Daily Wheel's jackpot.", goal: 1, of: () => st("wheel_jackpots"), reward: { tokens: 8 } },
-    { id: "first-pull", group: "slots", name: "First Pull", desc: "Spin Dawn Slots.", goal: 1, of: () => st("sl_spins"), reward: { tokens: 2 } },
-    { id: "slot-regular", group: "slots", name: "Slot Regular", desc: "Spin Dawn Slots 50 times.", goal: 50, of: () => st("sl_spins"), reward: { tokens: 10 } },
+    { id: "lucky-spin", group: "wheel", name: "Lucky Spin", desc: "Spin the Daily Wheel.", goal: 1, of: () => st("wheel_spins"), reward: { tokens: 2 } },
+    { id: "wheel-week", group: "wheel", name: "Wheel of the Week", desc: "Spin the Daily Wheel on 7 days.", goal: 7, of: () => st("wheel_spins"), reward: { tokens: 6, dust: 900 } },
+    { id: "jackpot", group: "wheel", name: "Jackpot!", desc: "Land on the Daily Wheel's jackpot.", goal: 1, of: () => st("wheel_jackpots"), reward: { tokens: 5 } },
+    { id: "first-pull", group: "slots", name: "First Pull", desc: "Spin Dawn Slots.", goal: 1, of: () => st("sl_spins"), reward: { tokens: 1 } },
+    { id: "slot-regular", group: "slots", name: "Slot Regular", desc: "Spin Dawn Slots 50 times.", goal: 50, of: () => st("sl_spins"), reward: { tokens: 6 } },
     { id: "three-alike", group: "slots", name: "Three Alike", desc: "Line up three of a kind in Dawn Slots.", goal: 1, of: () => st("sl_three"), reward: { dust: 600 } },
-    { id: "big-win", group: "slots", name: "Big Win", desc: "Win 36 times your bet or more on one spin of Dawn Slots.", goal: 36, of: () => st("max:sl_mult"), reward: { tokens: 6, dust: 1200 } },
-    { id: "all-davids", group: "slots", name: "All Davids", desc: "Line up three Davids in Dawn Slots.", goal: 1, of: () => st("sl_david3"), reward: { tokens: 25, dust: 3600 } },
-    { id: "card-sharp", group: "cards", name: "Card Sharp", desc: "Play 10 hands of Dawn Poker.", goal: 10, of: () => st("pk_hands"), reward: { tokens: 5 } },
-    { id: "winning-hand", group: "cards", name: "Winning Hand", desc: "Win a pot at Dawn Poker.", goal: 1, of: () => st("pk_wins"), reward: { tokens: 3 } },
+    { id: "big-win", group: "slots", name: "Big Win", desc: "Win 36 times your bet or more on one spin of Dawn Slots.", goal: 36, of: () => st("max:sl_mult"), reward: { tokens: 4, dust: 1200 } },
+    { id: "all-davids", group: "slots", name: "All Davids", desc: "Line up three Davids in Dawn Slots.", goal: 1, of: () => st("sl_david3"), reward: { tokens: 15, dust: 3600 } },
+    { id: "card-sharp", group: "cards", name: "Card Sharp", desc: "Play 10 hands of Dawn Poker.", goal: 10, of: () => st("pk_hands"), reward: { tokens: 3 } },
+    { id: "winning-hand", group: "cards", name: "Winning Hand", desc: "Win a pot at Dawn Poker.", goal: 1, of: () => st("pk_wins"), reward: { tokens: 2 } },
     { id: "twenty-one", group: "cards", name: "Twenty-One", desc: "Get a blackjack at Dawn Jack.", goal: 1, of: () => st("bj_blackjacks"), reward: { dust: 600 } },
-    { id: "table-regular", group: "cards", name: "Table Regular", desc: "Play 50 hands at the card tables (Dawn Poker or Dawn Jack).", goal: 50, of: () => st("pk_hands") + st("bj_rounds"), reward: { tokens: 12 } },
-    { id: "dressed-up", group: "cards", name: "Dressed Up", desc: "Equip a card deck of your own in the Locker.", goal: 1, of: () => (C.s.look.equip.deck || "deck-classic") !== "deck-classic" ? 1 : 0, reward: { tokens: 4 } },
-    { id: "the-house", group: "cards", name: "The House", desc: "Host a table with your own felt on it (whoever's been sitting there the longest is the host).", goal: 1, of: () => st("host_felt"), reward: { tokens: 4 } },
-    { id: "week-streak", group: "login", name: "Week Streak", desc: "Log in 7 days in a row.", goal: 7, of: () => st("max:streak"), reward: { tokens: 8 } },
-    { id: "two-weeks", group: "login", name: "Two Weeks Strong", desc: "Log in 14 days in a row.", goal: 14, of: () => st("max:streak"), reward: { tokens: 15, dust: 1800 } },
+    { id: "table-regular", group: "cards", name: "Table Regular", desc: "Play 50 hands at the card tables (Dawn Poker or Dawn Jack).", goal: 50, of: () => st("pk_hands") + st("bj_rounds"), reward: { tokens: 7 } },
+    { id: "dressed-up", group: "cards", name: "Dressed Up", desc: "Equip a card deck of your own in the Locker.", goal: 1, of: () => (C.s.look.equip.deck || "deck-classic") !== "deck-classic" ? 1 : 0, reward: { tokens: 2 } },
+    { id: "the-house", group: "cards", name: "The House", desc: "Host a table with your own felt on it (whoever's been sitting there the longest is the host).", goal: 1, of: () => st("host_felt"), reward: { tokens: 2 } },
+    { id: "week-streak", group: "login", name: "Week Streak", desc: "Log in 7 days in a row.", goal: 7, of: () => st("max:streak"), reward: { tokens: 5 } },
+    { id: "two-weeks", group: "login", name: "Two Weeks Strong", desc: "Log in 14 days in a row.", goal: 14, of: () => st("max:streak"), reward: { tokens: 9, dust: 1800 } },
   ];
   CHALLENGES.forEach(c => { c.group = c.group || "arcade"; });
   const GROUPS = [["login", "Daily Login"], ["wheel", "Daily Wheel"], ["slots", "Dawn Slots"], ["arcade", "Arcade"], ["cards", "Card Tables"]];
@@ -98,7 +98,7 @@ const Arcade = (() => {
   const readyCount = () => CHALLENGES.filter(ready).length;
   const told = new Set();
   function checkDone() {
-    for (const c of CHALLENGES) if (ready(c) && !told.has(c.id)) { told.add(c.id); toast(`Challenge complete: ${c.name}! Claim it in Challenges.`); host.sfx("a-bonus"); }
+    for (const c of CHALLENGES) if (ready(c) && !told.has(c.id)) { told.add(c.id); if (host.achieve) host.achieve(c.name, () => openChallenges()); else { toast(`Challenge complete: ${c.name}! Claim it in Challenges.`); host.sfx("a-bonus"); } }
   }
   function claim(c) {
     if (!ready(c)) return;

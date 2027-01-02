@@ -564,6 +564,10 @@ const Music = (() => {
     // a crystal's beam striking the Ender Dragdawn: a crack, an electric zap, a heavy thump and a ringing note that climbs with each one
     // a Minecraft-style portal: blocks clunking into place, a whoosh as it lights, then its warbling hum; your Dawn whooshes in
     // ("ender-portal", about 2.5s) or pops out ("ender-portal-out", about 2s), and it breaks apart
+    // Doomsdawn: a portal of crackling sparks opening, and two Dawn Planets closing in (a deep, swelling drone)
+    "doom-portal"(c, d, t) { return window.DoomPortal ? window.DoomPortal.sound(c, d, t) : 0; },   // (the whole portal trip: portal.js)
+    "spark-portal"(c, d, t) { for (let q = 0; q < 40; q++) hiss(c, d, t + q * .045 + Math.random() * .02, .03, .2, 2500 + Math.random() * 3000, 600); hiss(c, d, t + .3, 1.6, .3, 400, 3000, "bandpass"); sweep(c, d, t + .2, 120, 480, 1.4, .12, "sawtooth"); return 2; },
+    planets(c, d, t) { swell(c, d, t, 44, 58, 4, .25, "sawtooth"); swell(c, d, t + .5, 66, 88, 3.5, .14, "triangle"); hiss(c, d, t, 4, .12, 200, 600, "lowpass"); return 4.5; },
     "ender-portal"(c, d, t) { portalSfx(c, d, t, true); return 2.6; },
     "ender-portal-out"(c, d, t) { portalSfx(c, d, t, false); return 2.1; },
     // DR. EGG DAWN'S ENTRANCE (5.7s): her Egg Mobile's jet roaring in, her aura building with a deep swell, rumble and crackles,
@@ -696,6 +700,8 @@ const Music = (() => {
 
   return {
     get on() { return on; },
+    // lets a long sound get its pieces ready ahead of time (the portal trip builds its sound buffers while its alert is up)
+    prep(f) { try { if (ctx) f(ctx); } catch (e) {} },
     // volume: "all", "music" or "sfx", from 0 to 1 (kept for next time)
     volume(kind, v) {
       if (v === undefined) return vol[kind];

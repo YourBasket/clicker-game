@@ -75,6 +75,7 @@ const GAME = {
       { id: "a1", form: "Kid Dawn", cost: 1500, growth: 1.08, perSecond: 20 },
       { id: "a2", form: "Old Dawn", cost: 2e7, growth: 1.08, perSecond: 1e5, distributor: true, dust: 1 },
       { id: "a3", form: "Man Dawn", cost: 3e10, growth: 1.08, perSecond: 1e8, distributor: true, dust: 4 },
+      { id: "a0", form: "Dawn", after: "Man Dawn", cost: 4e11, growth: 1.08, perSecond: 8e8 },   // (joins once Dawn moves on from Man Dawn, when she becomes Dawnsenberg)
       { id: "a4", form: "Dawnsenberg", cost: 2e12, growth: 1.08, perSecond: 4e9, distributor: true, dust: 15 },
       // Dawnku joins once Dawnos is beaten (Dawn has moved on to the multiverse)
       { id: "a5", form: "Dawnku", cost: 2e15, growth: 1.08, perSecond: 2.5e12, distributor: true, dust: 50 },
@@ -108,6 +109,17 @@ const GAME = {
       { id: "a28", form: "Bruce Dawner", v2: 20, cost: 2.46e39, growth: 1.09, perSecond: 3.6e36, distributor: false },
       { id: "a29", form: "Dowr Dawnson", v2: 21, cost: 1.11e40, growth: 1.09, perSecond: 2.52e37, distributor: false },
       { id: "a30", form: "Dony Stawn", v2: 22, cost: 4.98e40, growth: 1.09, perSecond: 1.76e38, distributor: false },
+      // DOOMSDAWN (Verse 2, Stage 4): each joins once Dawn moves on from her phase ("v2" = the phase after hers)
+      { id: "a31", form: "Spider-Dawn",    v2: 24, cost: 2.24e41, growth: 1.09, perSecond: 1.23e39, distributor: false },
+      { id: "a32", form: "Dawnverine",     v2: 25, cost: 1.01e42, growth: 1.09, perSecond: 8.62e39, distributor: false },
+      { id: "a33", form: "Dawnclops",      v2: 26, cost: 4.54e42, growth: 1.09, perSecond: 6.04e40, distributor: false },
+      { id: "a34", form: "Professor Dawn", v2: 27, cost: 2.04e43, growth: 1.09, perSecond: 4.23e41, distributor: false },
+      { id: "a35", form: "Dawri",          v2: 28, cost: 9.19e43, growth: 1.09, perSecond: 2.96e42, distributor: false },
+      { id: "a36", form: "Dawnmor",        v2: 29, cost: 4.14e44, growth: 1.09, perSecond: 2.07e43, distributor: false },
+      { id: "a37", form: "Dawn-Chi",       v2: 30, cost: 1.86e45, growth: 1.09, perSecond: 1.45e44, distributor: false },
+      { id: "a38", form: "Deed Richawn",   v2: 31, cost: 8.38e45, growth: 1.09, perSecond: 1.01e45, distributor: false },
+      { id: "a39", form: "Dawnbius",       v2: 32, cost: 3.77e46, growth: 1.09, perSecond: 7.1e45,  distributor: false },
+      { id: "a40", form: "Dawnki",         v2: 33, cost: 1.7e47,  growth: 1.09, perSecond: 4.97e46, distributor: false },   // (once Dawn moves on from Dawnki)
     ],
   },
 
@@ -221,11 +233,21 @@ const GAME = {
   /* CPS DAWN: pops up somewhere on the clicker screen every so often ("every": between this many seconds)
      and leaves after "stay" seconds. Click her for a random boost that lasts "seconds". */
   lucky: {
-    name: "CPS Dawn", image: "images/cps-dawn.png", every: [120, 300], stay: 13, seconds: 30,
+    name: "CPS Dawn", image: "images/cps-dawn.png", every: [120, 300], stay: 13, seconds: 30, secondsMin: 20, secondsMax: 120,   // (each boost runs its own random time, 20 seconds to 2 minutes)
+    phaseBoost: 0.05,   // (her boosts are this much stronger for every step of progress you've made, in every verse, so she always keeps up)
+    /* HER BOOSTS: one at random from the ones that fit where you are ("need": after Dawnos = verse, making David Dust = dust,
+       Verse 2's Dawn Mine = mine, Doomsdawn = doom). She gets stronger as you go further, up to "max" (stacks of one kind add up,
+       to 1.5x "max" at most), so she's always worth catching and never game-breaking. */
     boosts: [
-      { id: "click", text: "Dawns per click", times: 7 },
-      { id: "sec",   text: "Dawns per second", times: 7 },
-      { id: "xp",    text: "XP", times: 5 },
+      { id: "click",   text: "Dawns per click", times: 7, max: 30 },
+      { id: "sec",     text: "Dawns per second", times: 7, max: 30 },
+      { id: "xp",      text: "XP", times: 5, max: 20 },
+      { id: "force",   text: "Dawn Force earnings", times: 3, max: 8, need: "verse" },
+      { id: "cd",      text: "Compound D", times: 3, max: 8, need: "verse" },
+      { id: "dust",    text: "David Dust", times: 3, max: 8, need: "dust" },
+      { id: "prog",    text: "Phase progress", times: 1.5, max: 2.5, need: "verse" },
+      { id: "ores",    text: "Digging speed", times: 1.5, max: 2.5, need: "mine" },
+      { id: "protect", text: "Protector strength", times: 1.3, max: 1.8, need: "doom" },
     ],
   },
 
@@ -386,10 +408,16 @@ const GAME = {
       ores: [{ iron: 6 }, { iron: 9 }, { iron: 12, gold: 3 }, { iron: 15, gold: 5 }, { iron: 18, gold: 8 }, { iron: 21, gold: 9, diamond: 2 },
         { iron: 24, gold: 12, diamond: 3 }, { iron: 27, gold: 15, diamond: 5 }, { iron: 30, gold: 18, diamond: 6 }, { iron: 36, gold: 21, diamond: 8 },
         // The Dawnhogs (the first one, into Dawnic, once the Ender Dragdawn is beaten)
-        { iron: 39, gold: 24, diamond: 9 }, { gold: 42, diamond: 17, dawnium: 5 }, { gold: 53, diamond: 23, dawnium: 12 }, { gold: 63, diamond: 30, dawnium: 17 }, { gold: 74, diamond: 36, dawnium: 21 },
+        { iron: 21, gold: 13, diamond: 5 }, { gold: 23, diamond: 9, dawnium: 3 }, { gold: 29, diamond: 13, dawnium: 7 }, { gold: 35, diamond: 16, dawnium: 9 }, { gold: 41, diamond: 20, dawnium: 12 },
         // The Adawngers (the first one, into Dawn Rogers, once Dr. Egg Dawn is beaten)
-        { gold: 54, diamond: 27, dawnium: 17 }, { gold: 62, diamond: 32, dawnium: 20 }, { gold: 68, diamond: 35, dawnium: 21 }, { gold: 75, diamond: 39, dawnium: 24 },
-        { gold: 81, diamond: 44, dawnium: 27 }, { gold: 92, diamond: 48, dawnium: 30 }, { gold: 102, diamond: 54, dawnium: 35 }] },
+        { gold: 30, diamond: 15, dawnium: 9 }, { gold: 34, diamond: 18, dawnium: 11 }, { gold: 37, diamond: 19, dawnium: 12 }, { gold: 41, diamond: 21, dawnium: 13 },
+        { gold: 45, diamond: 24, dawnium: 15 }, { gold: 51, diamond: 26, dawnium: 16 }, { gold: 56, diamond: 30, dawnium: 19 },
+        // Doomsdawn (the first one, into Spider-Dawn, once Dawnos is beaten): more than before, so the Dawn Mine still needs miners here
+        { gold: 37, diamond: 19, dawnium: 11 }, { gold: 41, diamond: 20, dawnium: 12 }, { gold: 45, diamond: 22, dawnium: 14 }, { gold: 48, diamond: 25, dawnium: 15 },
+        { gold: 52, diamond: 27, dawnium: 16 }, { gold: 56, diamond: 29, dawnium: 17 }, { gold: 60, diamond: 31, dawnium: 19 }, { gold: 64, diamond: 33, dawnium: 20 },
+        { gold: 69, diamond: 36, dawnium: 22 }, { gold: 74, diamond: 38, dawnium: 25 }],
+      // Doomsdawn's Dawn costs: they pick up from the last Adawnger's and grow "growth" times each phase
+      doom: { growth: 1.6 } },
     suppress: { start: 0.2 },
     // VERSE 2, STAGE 1: DAWNCRAFT. Its 11 Dawns, in order (the pictures are in images/v2/dawncraft).
     // After the last one, beat the Ender Dragdawn (see "dawncraft" below) to clear the stage.
@@ -427,6 +455,17 @@ const GAME = {
         hero: { name: "Dowr", image: "images/v2/adawngers/dawor.jpg", accent: "#6ac8ff", sky: ["#060c1a", "#3a4a6a"], land: "#141a24", fx: "thunder" } },
       { name: "Dony Stawn", image: "images/v2/adawngers/dony-stawn.jpg", accent: "#d8a040", sky: ["#1a2a3a", "#7fa8c8"], land: "#3a3a40",
         hero: { name: "Iron Dawn", image: "images/v2/adawngers/iron-dawn.jpg", accent: "#ff3a2a", sky: ["#2a0e06", "#ffb24a"], land: "#3a1a0e", fx: "armor" } },
+      // VERSE 2, STAGE 4: DOOMSDAWN (pictures in images/v2/doomsdawn). "fx": the effect that runs over the whole site during her phase.
+      { name: "Spider-Dawn",    image: "images/v2/doomsdawn/spider-dawn.jpg",    accent: "#e8403a", sky: ["#1a1030", "#e07a4a"], land: "#2a1a22", fx: "webs" },
+      { name: "Dawnverine",     image: "images/v2/doomsdawn/dawnverine.jpg",     accent: "#f2c230", sky: ["#0c1420", "#6a8aa8"], land: "#c8d4de", fx: "snow" },
+      { name: "Dawnclops",      image: "images/v2/doomsdawn/dawnclops.jpg",      accent: "#ff3a2a", sky: ["#0a0c14", "#2a2a3a"], land: "#1a1a22", fx: "laser" },
+      { name: "Professor Dawn", image: "images/v2/doomsdawn/professor-dawn.jpg", accent: "#d8a040", sky: ["#1a0e08", "#6a3a1a"], land: "#2a1a10", fx: "mind" },
+      { name: "Dawri",          image: "images/v2/doomsdawn/dawri.jpg",          accent: "#a24aff", sky: ["#12061e", "#4a1a6a"], land: "#1a1024", fx: "vibranium" },
+      { name: "Dawnmor",        image: "images/v2/doomsdawn/dawnmor.jpg",        accent: "#2ad0b0", sky: ["#021218", "#0a4a5a"], land: "#04222a", fx: "bubbles" },
+      { name: "Dawn-Chi",       image: "images/v2/doomsdawn/dawn-chi.jpg",       accent: "#ffb02e", sky: ["#1a0e14", "#d8704a"], land: "#1a2a2a", fx: "rings" },
+      { name: "Deed Richawn",   image: "images/v2/doomsdawn/deed-richawn.jpg",   accent: "#3a7aff", sky: ["#0a1424", "#4a6a9a"], land: "#1a2230", fx: "cosmic" },
+      { name: "Dawnbius",       image: "images/v2/doomsdawn/dawnbius.jpg",       accent: "#ff8a2a", sky: ["#1a1008", "#8a5a2a"], land: "#2a1a0e", fx: "time" },
+      { name: "Dawnki",         image: "images/v2/doomsdawn/dawnki.jpg",         accent: "#3ac85a", sky: ["#06140a", "#2a5a2a"], land: "#0a1a0c", fx: "magic" },
     ],
     // Verse 2's stages (more come later): which phases each one has, and the boss that clears it
     parts: [
@@ -436,6 +475,9 @@ const GAME = {
         // what you're told when you reach it (after beating Dr. Egg Dawn)
         introTitle: "The Dawnverse Is Collapsing!",
         introText: "Dr. Egg Dawn is beaten, but the damage is done: the Dawnverse is starting to collapse, and you can't hold it together alone. Extra help is needed. Gather all the Adawngers to have a chance of saving the Dawnverse! Each phase brings a new Dawn, and halfway through her phase she becomes a hero." },
+      { name: "Doomsdawn", from: 23, to: 32, boss: "doom",
+        introTitle: "Welcome to Doomsdawn",
+        introText: "Two Dawnverses are on a collision course; a dawncursion is about to happen! Dawnverses being this close is causing major problems: evil Dawns from all over the Dawnverse are going after other Dawnverses. Recruit protectors from your Dawn Force to protect your Dawnverse and everything you have earned.\nGather new Dawns to have a chance at stopping these dawncursions! The fate of the Dawnverse rests in your hands." },
     ],
     placeholder: "images/v2/dawncraft/dawnlager.jpg",
     title: "Welcome to Verse 2!",
@@ -465,7 +507,7 @@ const GAME = {
        SCOUR GEAR, bought with Dawns: each level costs "gearCost" x your next Phase Up's Dawns x "gearGrowth" per level.
        Each POWERED David Stone boosts everything you earn "stoneTimes" more. */
     scour: { tripMin: 90, tripMax: 1200, shareCut: 0.75, farther: 40, shareScans: 4, scans: 3, scansMost: 7, grid: 7, heroScans: 1, wideCost: 2, mineLevelBoost: 0.1,
-      haulOres: 0.35, haulDawns: 240, haulDust: 150, haulCd: 150, haulTokens: 2, gearCost: 0.04, gearGrowth: 2.4, stoneTimes: 1.08,
+      haulOres: 0.35, haulDawns: 240, haulDust: 150, haulCd: 150, haulTokens: 1, gearCost: 0.04, gearGrowth: 2.4, stoneTimes: 1.08,
       gear: [
         { id: "scan",  name: "Better Scanners", max: 5, text: "+1 scan on every trip" },
         { id: "boots", name: "Swift Boots",     max: 5, text: "Trips take 12% less time" },
@@ -508,6 +550,53 @@ const GAME = {
     // +1 heart and "heroBlock" more blocking for each kind of Adawnger you've recruited (from this stage's phases);
     // +1 heart for every "mineLevels" Dawn Mine levels (up to "mostMine").
     survive: { guardLevels: 60, mostGuard: 5, forceFrom: 100, mostForce: 4, heroBlock: 0.02, mineLevels: 3, mostMine: 4 },
+  },
+  /* DOOMSDAWN (Verse 2, Stage 4). After Dawnos is beaten, a portal opens: Dawn travels through space, sees two Dawn Planets about to
+     collide, and comes back through another portal to begin this stage. At its end, Dr. Monika von Dawn arrives (her fight comes later). */
+  doom: {
+    name: "Dr. Monika von Dawn", image: "images/v2/doomsdawn/monika-von-dawn.jpg", stage: "Doomsdawn",
+    soonTitle: "She's Almost Here",
+    soonText: "She's on her way. Keep your Protectors sharp until she lands.",
+    // the trip: two DAWNVERSES (whole universes in bubbles): the face in each one's core, and Dawns of that verse orbiting inside
+    verses: [
+      { face: "images/dawn-normal.jpg", orbs: ["images/dawn-kid.jpg", "images/dawn-old.jpg", "images/dawn-man.jpg", "images/dawn-dawnsenberg.jpg", "images/dawnku.jpg", "images/dewghie.jpg", "images/queen-mawn.jpg", "images/dawnlander.jpg"] },
+      { face: "images/v2/dawncraft/dawnlager.jpg", orbs: ["images/v2/dawncraft/deve.jpg", "images/v2/dawncraft/ender-dawn.jpg", "images/v2/dawnhogs/dawnic.jpg", "images/v2/dawnhogs/shadawn.jpg", "images/v2/adawngers/captain-adawnica.jpg", "images/v2/adawngers/iron-dawn.jpg", "images/v2/adawngers/the-daulk.jpg", "images/v2/adawngers/dawor.jpg"] },
+    ],
+    tripTitle: "Two Dawnverses... Colliding?!",
+    tripText: "They're being dragged together. Nothing can stop it now.",
+    crashTitle: "Someone is pulling them together.",
+    crashText: "And they won't stop there.",
+  },
+  /* DAWNCURSION (its own tab in Doomsdawn, in place of Scour). Evil Dawns from across the whole Dawnverse raid you to take what
+     you've built. Recruit PROTECTORS to stop them: every Dawn you have (not gift Dawns) can have her own Protectors.
+     RAIDS: one comes every "every" seconds of play (a random time in that range; it doesn't count down while the game is closed or
+     during a fight), and you see her coming "warn" seconds ahead. Her strength: "power" for each Doomsdawn phase (from Spider-Dawn),
+     growing toward the next one as you fill the phase, times a random "spread" either way.
+     STOPPED (your Protectors' strength is at least hers): you get "spoils" seconds of what you make.
+     GETS THROUGH: she takes some of ONE random thing: Dawns, David Dust, Compound D, ores, phase progress or a crafted item. How much is
+     random too: up to "take" of it (less the closer your Protectors came), never less than "least" of that.
+     PROTECTORS ARE YOUR RECRUITED DAWN FORCE: every collector who isn't in the Dawn Mine (or out anywhere) guards you. Recruit more
+     right here (it's the same as making collectors in the Dawn Force). Each one is worth "power" x (1 + "kindPower" x log10 of her kind's
+     strength), plus "levelPower" for each of her Dawn's levels (high levels count less, like everywhere), times her ROLE (from her Dawn's ability):
+       Strikers (click, force, all, helpers, luckyPower): x "striker".
+       Guards (cd, dust, xp, syringe, stage, shield): what a raid takes is cut by up to "guardCut", by your Guards' share of her strength.
+       Scouts (everything else): raids come up to "scoutSlow" less often, by your Scouts' share of her strength.
+     THE POWER CHAMBER: a Dawn in a station makes her Protectors up to "chamber" times stronger, with her station's energy. */
+  dawncursion: {
+    tab: "Dawncursion",
+    every: [300, 540], first: 360, warn: 60, spread: 0.3,
+    power: [18000, 26000, 36000, 48000, 62000, 78000, 96000, 118000, 142000, 170000, 200000],   // (tuned with the play sim: about what a player's recruited Dawn Force is worth, if they keep half of it out of the mine)
+    spoils: 120, least: 0.3,
+    take: { dawns: 0.2, dust: 0.2, cd: 0.25, ores: 0.3, prog: 0.15, item: 1 },
+    protector: { power: 1, kindPower: 0.6, levelPower: 0.1 },
+    striker: 1.3, guardCut: 0.5, scoutSlow: 0.5, chamber: 2.5,
+    // what each raider is after (shown with Professor Dawn's Mind Reader)
+    what: { dawns: "Your Dawns", dust: "Your David Dust", cd: "Your Compound D", ores: "Your ores", prog: "Your phase progress", item: "A crafted item", look: "A locker item" },
+    // FIGHTING BACK: while you're playing (not in AFK Mode), each click during a raid's warning weakens her by "rallyPer", up to
+    // "rallyMost". Dawnclops' Optic Blast doubles that, up to "blastMost". In AFK Mode raids still come: your Protectors are on their own.
+    rallyPer: 0.002, rallyMost: 0.2, blastMost: 0.4, blastPer: 0.004,
+    introTitle: "Dawncursion",
+    introText: "Evil Dawns from every corner of the Dawnverse want your loot. Your recruited Dawn Force are your Protectors: every collector who isn't busy in the Dawn Mine stands guard. Recruit more to hold them off. If a raider beats your Protectors, she grabs something random: Dawns, David Dust, Compound D, ores, phase progress, gear, or even something from the Store.",
   },
 
   /* DR. EGG DAWN (Verse 2, Stage 2: The Dawnhogs): once you reach Dawnic she takes over your Power Chamber and drains it, farming its
@@ -574,7 +663,7 @@ const GAME = {
      In the fight you use the best sword and the best piece of each kind of armor you own. */
   dawncraft: {
     name: "Dawncraft", miner: "miner",
-    crew: 25, waiting: 6,
+    crew: 25,
     digCrew: 0.25,   // each ore being dug out takes this share of your miners away from searching (4 at once: nobody's searching)
     // MINE LEVELS: each level lets more miners into the mine and makes good ores (gold and diamond) turn up more often.
     // Moving on through Dawncraft needs the mine to keep up: phase N+1 needs mine level "phaseNeeds[N]".
@@ -594,10 +683,10 @@ const GAME = {
     phaseNeeds: [1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     ores: [
       { id: "iron",    name: "Dawern",    every: 90, hits: 8,  secs: 20,  color: "#d8d8d8", dark: "#a8a8a8" },
-      { id: "gold",    name: "Glawn",    every: 480, hits: 11, secs: 60, color: "#ffd84a", dark: "#d8a020" },
-      { id: "diamond", name: "Dawmond", every: 1200, hits: 15, secs: 240, color: "#5ff0ff", dark: "#1fb8c8" },
+      { id: "gold",    name: "Glawn",    every: 480, every2: 190, hits: 11, secs: 60, color: "#ffd84a", dark: "#d8a020" },
+      { id: "diamond", name: "Dawmond", every: 1200, every2: 480, hits: 15, secs: 240, color: "#5ff0ff", dark: "#1fb8c8" },
       // found only in Stage 2 (The Dawnhogs): it's what Compound D is made from (see "Compound D" in items)
-      { id: "dawnium", name: "Dawnium", every: 300, hits: 12, secs: 90, color: "#e05aff", dark: "#9a2ac8", stage2: true },
+      { id: "dawnium", name: "Dawnium", every: 300, every2: 170, hits: 12, secs: 90, color: "#e05aff", dark: "#9a2ac8", stage2: true },
     ],
     items: [
       { id: "pick-iron",    kind: "pickaxe", tier: "iron",    name: "Dawern Pickaxe",    cost: { iron: 3 },    find: 1.3, dig: 1.4 },
@@ -670,7 +759,7 @@ const GAME = {
         { at: 1400, name: "The Dawn Core",    color: "#ffd34a", luck: 3.5 },
         { at: 2400, name: "Below the Dawnverse", color: "#c084fc", luck: 4.5 },
       ] },
-    bonus: { tokens: { chance: 0.015, min: 1, max: 3 }, dust: { chance: 0.025, secs: [180, 900] } },
+    bonus: { tokens: { chance: 0.005, min: 1, max: 2 }, dust: { chance: 0.025, secs: [180, 900] } },
     rare: {
       chance: 0.0016, oreTimes: { iron: 1, gold: 1.5, diamond: 3, dawnium: 2 },
       finds: [
@@ -720,28 +809,41 @@ const GAME = {
     // the Dawn who beat Soldier Dawn is boosted by Compound D forever: her ability is "boosted" times stronger
     boosted: 1.5,
     dawns: [
-      { id: "normal", name: "Dawn", image: "images/dawn-normal.jpg", ability: "click", per: 0.15 },
-      { id: "kid", name: "Kid Dawn", image: "images/dawn-kid.jpg", ability: "helpers", per: 0.10 },
-      { id: "old", name: "Old Dawn", image: "images/dawn-old.jpg", ability: "xp", per: 0.06 },
-      { id: "man", name: "Man Dawn", image: "images/dawn-man.jpg", ability: "force", per: 0.08 },
-      { id: "dawnsenberg", name: "Dawnsenberg", image: "images/dawn-dawnsenberg.jpg", ability: "cd", per: 0.06 },
-      { id: "temu", name: "Temu Dawn", image: "images/temu-dawn-still.jpg", ability: "click", per: 0.12 },
-      { id: "dawnku", name: "Dawnku", image: "images/dawnku.jpg", ability: "all", per: 0.05 },
-      { id: "dewghie", name: "Dewghie", image: "images/dewghie.jpg", ability: "xp", per: 0.08, stage: 0 },
-      { id: "milk", name: "Dawn's Milk", image: "images/dawns-milk.jpg", ability: "cd", per: 0.08, stage: 1 },
-      { id: "dawnchi", name: "Dawnchi", image: "images/dawnchi.jpg", ability: "force", per: 0.12, stage: 2 },
-      { id: "dawniko", name: "Dawniko", image: "images/dawniko.jpg", ability: "farm", per: 0.08, stage: 3 },
-      { id: "dawnlight", name: "Dawnlight", image: "images/dawnlight.jpg", ability: "luckyPower", per: 0.10, stage: 4 },
-      { id: "butcher", name: "Donny Butcher", image: "images/donnie-butcher.jpg", ability: "click", per: 0.18, stage: 5 },
-      { id: "deawn", name: "The Deawn", image: "images/the-deawn.jpg", ability: "cd", per: 0.10, stage: 6 },
-      { id: "mawn", name: "Queen Mawn", image: "images/queen-mawn.jpg", ability: "stage", per: 0.04, stage: 7 },
-      { id: "sister", name: "Sister Dawn", image: "images/sister-dawn.jpg", ability: "syringe", per: 0.10, stage: 8 },
-      { id: "train", name: "Dawn Train", image: "images/dawn-train.jpg", ability: "click", per: 0.22, stage: 9 },
-      { id: "front", name: "Dawnfront", image: "images/dawnfront.jpg", ability: "helpers", per: 0.15, stage: 10 },
-      { id: "noir", name: "Dawn Noir", image: "images/dawn-noir.jpg", ability: "lucky", per: 0.08, stage: 11 },
-      { id: "lander", name: "Dawnlander", image: "images/dawnlander.jpg", ability: "all", per: 0.10, stage: 12 },
+      { id: "normal", name: "Dawn", image: "images/dawn-normal.jpg", ability: "click", per: 0.15, perk: "click", perkX: 1.5, equipName: "Home Turf", equipText: "Dawns per click x1.5" },
+      { id: "kid", name: "Kid Dawn", image: "images/dawn-kid.jpg", ability: "helpers", per: 0.10, perk: "sec", perkX: 1.4, equipName: "Playtime", equipText: "Dawns per second x1.4" },
+      { id: "old", name: "Old Dawn", image: "images/dawn-old.jpg", ability: "xp", per: 0.06, perk: "xp", perkX: 1.5, equipName: "Old Wisdom", equipText: "XP x1.5" },
+      { id: "man", name: "Man Dawn", image: "images/dawn-man.jpg", ability: "force", per: 0.08, perk: "force", perkX: 1.4, equipName: "Heavy Lifting", equipText: "Your Dawn Force earns x1.4" },
+      { id: "dawnsenberg", name: "Dawnsenberg", image: "images/dawn-dawnsenberg.jpg", ability: "cd", per: 0.06, perk: "cd", perkX: 1.5, equipName: "Cook Time", equipText: "Compound D x1.5" },
+      { id: "temu", name: "Temu Dawn", image: "images/temu-dawn-still.jpg", ability: "click", per: 0.12, perk: "cost", perkX: 0.85, equipName: "Flash Sale", equipText: "Upgrades and Dawn Servants cost 15% less" },
+      { id: "dawnku", name: "Dawnku", image: "images/dawnku.jpg", ability: "all", per: 0.05, perk: "all", perkX: 1.2, equipName: "Super Form", equipText: "Everything earns x1.2" },
+      { id: "dewghie", name: "Dewghie", image: "images/dewghie.jpg", ability: "xp", per: 0.08, perk: "mineXp", perkX: 2, equipName: "Study Session", equipText: "Your Dawns level up twice as fast", stage: 0 },
+      { id: "milk", name: "Dawn's Milk", image: "images/dawns-milk.jpg", ability: "cd", per: 0.08, perk: "luckyLong", perkX: 1.5, equipName: "Milk Break", equipText: "CPS Dawn's boosts last 50% longer", stage: 1 },
+      { id: "dawnchi", name: "Dawnchi", image: "images/dawnchi.jpg", ability: "force", per: 0.12, perk: "dust", perkX: 1.4, equipName: "Dust Chef", equipText: "David Dust x1.4", stage: 2 },
+      { id: "dawniko", name: "Dawniko", image: "images/dawniko.jpg", ability: "farm", per: 0.08, perk: "farm", perkX: 1.4, equipName: "Kiai Focus", equipText: "Auras are 40% stronger", stage: 3 },
+      { id: "dawnlight", name: "Dawnlight", image: "images/dawnlight.jpg", ability: "luckyPower", per: 0.10, perk: "luckyOften", perkX: 1.5, equipName: "Shine Bright", equipText: "CPS Dawn shows up 50% more often", stage: 4 },
+      { id: "butcher", name: "Donny Butcher", image: "images/donnie-butcher.jpg", ability: "click", per: 0.18, perk: "click", perkX: 1.6, equipName: "The Cleaver", equipText: "Dawns per click x1.6", stage: 5 },
+      { id: "deawn", name: "The Deawn", image: "images/the-deawn.jpg", ability: "cd", per: 0.10, perk: "dig", perkX: 1.4, equipName: "Deep Dive", equipText: "Digging in the Dawn Mine is 40% faster", stage: 6 },
+      { id: "mawn", name: "Queen Mawn", image: "images/queen-mawn.jpg", ability: "stage", per: 0.04, perk: "phase", perkX: 0.9, equipName: "Royal Decree", equipText: "Phase Ups need 10% fewer Dawns", stage: 7 },
+      { id: "sister", name: "Sister Dawn", image: "images/sister-dawn.jpg", ability: "syringe", per: 0.10, perk: "xp", perkX: 1.6, equipName: "Big Brain", equipText: "XP x1.6", stage: 8 },
+      { id: "train", name: "Dawn Train", image: "images/dawn-train.jpg", ability: "click", per: 0.22, perk: "sec", perkX: 1.5, equipName: "Full Steam", equipText: "Dawns per second x1.5", stage: 9 },
+      { id: "front", name: "Dawnfront", image: "images/dawnfront.jpg", ability: "helpers", per: 0.15, perk: "force", perkX: 1.5, equipName: "Front Line", equipText: "Your Dawn Force earns x1.5", stage: 10 },
+      { id: "noir", name: "Dawn Noir", image: "images/dawn-noir.jpg", ability: "lucky", per: 0.08, perk: "luckyPower", perkX: 1.3, equipName: "Noir Luck", equipText: "CPS Dawn's boosts are 30% stronger", stage: 11 },
+      { id: "lander", name: "Dawnlander", image: "images/dawnlander.jpg", ability: "all", per: 0.10, perk: "all", perkX: 1.25, equipName: "Gatekeeper", equipText: "Everything earns x1.25", stage: 12 },
+      // DOOMSDAWN (Verse 2, Stage 4): yours once Dawn moves on from her phase ("v2at"). "ability" works all the time (it grows with her
+      // level, like every Dawn's); "equip" only works while you're clicking as her, and only in Doomsdawn (see "dawncursion").
+      { id: "spider",    name: "Spider-Dawn",    image: "images/v2/doomsdawn/spider-dawn.jpg",    ability: "protect", per: 0.08, v2at: 23, equip: "sense",   equipName: "Spider Sense",      equipText: "You see raids coming twice as early, and they come 25% less often" },
+      { id: "verine",    name: "Dawnverine",     image: "images/v2/doomsdawn/dawnverine.jpg",     ability: "shield",  per: 0.06, v2at: 24, equip: "heal",    equipName: "Healing Factor",    equipText: "You get back half of whatever a raid takes" },
+      { id: "clops",     name: "Dawnclops",      image: "images/v2/doomsdawn/dawnclops.jpg",      ability: "click",   per: 0.25, v2at: 25, equip: "blast",   equipName: "Optic Blast",       equipText: "Your clicks hit raiders twice as hard (up to 40% weaker)" },
+      { id: "professor", name: "Professor Dawn", image: "images/v2/doomsdawn/professor-dawn.jpg", ability: "xp",      per: 0.12, v2at: 26, equip: "mind",    equipName: "Mind Reader",       equipText: "See what every raider is after, and your Protectors are 20% stronger" },
+      { id: "dawri",     name: "Dawri",          image: "images/v2/doomsdawn/dawri.jpg",          ability: "force",   per: 0.18, v2at: 27, equip: "tech",    equipName: "Vibranium Tech",    equipText: "Recruiting collectors (your Protectors) costs 30% less" },
+      { id: "dawnmor",   name: "Dawnmor",        image: "images/v2/doomsdawn/dawnmor.jpg",        ability: "cd",      per: 0.12, v2at: 28, equip: "tide",    equipName: "Tidal Spoils",      equipText: "Raids you stop bring back 3x the spoils" },
+      { id: "dawnchi2",  name: "Dawn-Chi",       image: "images/v2/doomsdawn/dawn-chi.jpg",       ability: "all",     per: 0.12, v2at: 29, equip: "rings",   equipName: "The Ten Rings",     equipText: "Protectors are 50% stronger" },
+      { id: "richawn",   name: "Deed Richawn",   image: "images/v2/doomsdawn/deed-richawn.jpg",   ability: "stage",   per: 0.05, v2at: 30, equip: "stretch", equipName: "Stretched Thin",    equipText: "Raiders come in 20% weaker" },
+      { id: "dawnbius",  name: "Dawnbius",       image: "images/v2/doomsdawn/dawnbius.jpg",       ability: "lucky",   per: 0.10, v2at: 31, equip: "rewind",  equipName: "Time Variance",     equipText: "A raid that gets through has a 50% chance to be rewound and fought again" },
+      { id: "dawnki",    name: "Dawnki",         image: "images/v2/doomsdawn/dawnki.jpg",         ability: "luckyPower", per: 0.12, v2at: 32, equip: "purpose", equipName: "Glorious Purpose", equipText: "Raids that get through take half as much, and never your phase progress" },
+      // (every Dawn above has a PERK that only works while you're clicking as her: "perk" is what it boosts, "perkX" by how much)
       // event Dawns: the prize for an event's final challenge (yours for good once you claim it)
-      { id: "grape", name: "Grape Dawn", image: "images/grape-dawn.jpg", ability: "click", per: 0.15, event: "newdawn", prize: "nd-final" },
+      { id: "grape", name: "Grape Dawn", image: "images/grape-dawn.jpg", ability: "click", per: 0.15, perk: "dust", perkX: 1.5, equipName: "Grape Harvest", equipText: "David Dust x1.5", event: "newdawn", prize: "nd-final" },
       // gift Dawns: never earned, only given (see "gifts" below)
       { id: "pearl", name: "Dawn Pearl", image: "images/dawn-pearl.jpg", ability: "none", per: 0, gift: true },   // just a look: no ability
       { id: "hat", name: "Dawn in the Hat", image: "images/dawn-in-the-hat.jpg", ability: "none", per: 0, gift: true },   // just a look: no ability
@@ -796,6 +898,9 @@ const GAME = {
     { t: "2026-12-30T08:00:00Z", tag: "Update", title: "The Adawngers (Verse 2, Stage 3)",
       text: "Stage 3 of Verse 2 is here! Beat Dr. Egg Dawn and the Dawnverse starts to fall even more apart: seven new phases, new Dawns for your Dawn Force, a new Scour tab to explore and a big fight at the end. Plus the new Dawn Casino (a Daily Wheel, Dawn Slots, the Arcade and the card tables, with your own Casino Level), Dawn Wars and Super Dawn Bros in the new Battle tab, card decks and table felts, a live 3D card table, AFK Mode, and the Into the New Dawnyear event and its Pass, starting January 3!",
       link: "notes/the-adawngers.html", linkText: "Read the Update Notes" },
+    { t: "2027-01-01T22:00:00Z", tag: "Update", title: "Doomsdawn (Verse 2, Stage 4)",
+      text: "Stage 4 of Verse 2 is here! Beat Dawnos and see what happens next: ten new phases, Dawncursion (evil Dawns are coming for your loot, and your recruited Dawn Force stands guard), new Dawns with their own perks, and Boss Replay in Battle. Plus a new Locker, Store, profiles and top bar.",
+      link: "notes/doomsdawn.html", linkText: "Read the Update Notes" },
   ],
   badges: [
     { id: "temu",          name: "Temu Takedown",     image: "images/badges/temu.png",          how: "Beat Temu Dawn" },
@@ -819,6 +924,14 @@ const GAME = {
     { id: "card-shark",    name: "Card Shark",        image: "images/badges/card-shark.png",    how: "Win 25 pots at Dawn Poker or 25 hands at Dawn Jack" },
     { id: "last-standing", name: "Last Dawn Standing", image: "images/badges/last-standing.png", how: "Win a battle in Dawn Wars" },
     { id: "dawn-wars-champ", name: "Dawn Wars Champion", image: "images/badges/dawn-wars-champ.png", how: "Win 10 battles in Dawn Wars" },
+    // The Doomsdawn update: Stage 4 and Dawncursion
+    { id: "portal-hopper",   name: "Portal Hopper",    image: "images/badges/portal-hopper.png",   how: "Go through the portal to Doomsdawn" },
+    { id: "hold-the-line",   name: "Hold the Line",    image: "images/badges/hold-the-line.png",   how: "Stop your first raid in Dawncursion" },
+    { id: "unbreakable",     name: "Unbreakable",      image: "images/badges/unbreakable.png",     how: "Stop 50 raids in Dawncursion" },
+    { id: "bodyguard-squad", name: "Bodyguard Squad",  image: "images/badges/bodyguard-squad.png", how: "Have 1,000 Protectors standing guard" },
+    { id: "charged-up",      name: "Charged Up",       image: "images/badges/charged-up.png",      how: "Power up a Dawn with 25 or more Protectors in the Power Chamber" },
+    { id: "time-keeper",     name: "Time Keeper",      image: "images/badges/time-keeper.png",     how: "Have Dawnbius rewind a raid" },
+    { id: "doom-ready",      name: "Ready for Doom",   image: "images/badges/doom-ready.png",      how: "Reach the last phase of Doomsdawn" },
     { id: "knockout-artist", name: "Knockout Artist", image: "images/badges/knockout-artist.png", how: "Knock out 50 Dawns in Dawn Wars" },
     { id: "first-ore",     name: "Strike the Earth",  image: "images/badges/first-ore.png",     how: "Dig an ore out of the Dawn Mine" },
     { id: "diamonds",      name: "Dawmonds!",         image: "images/badges/diamonds.png",      how: "Dig out a Dawmond" },
@@ -903,6 +1016,42 @@ const GAME = {
     // SUPER DAWN BROS (bros.js), the 1v1 fight: David Dust (seconds) for winning (less against a bot Dawn) and each knockout against a
     // player (none against a bot), and Battle XP for the same Battle Level. Nothing just for playing.
     duel: { dust: { win: 500, winBot: 120, ko: 40 }, xp: { played: 30, win: 110, ko: 15 } },
+    /* DAWNBIE SIEGE (dawnbies.js): a 2D survival mode against waves of Dawnbies, played right here (no Pi needed). Pick a Dawn (each
+       with her own ability) and a weapon. Weapons level up from playing them: better stats each level, and perk slots to fill.
+       Pays David Dust and Compound D (seconds of your own, like the main game) for the waves you survive, and Battle XP. */
+    zb: {
+      dust: { wave: 14, kill: .6, most: 2400 },   // (seconds of David Dust)
+      cd: { wave: 10, most: 900 },                // (seconds of Compound D, only once you make it)
+      xp: { wave: 7, most: 350 },                 // (Battle XP)
+      hpPerLevel: 0.1,   // (your Dawn's health: her base health, plus this much of it for every level she has in the game's My Dawns)
+      dawns: [
+        { id: "dawn", my: "normal", name: "Dawn", image: "images/dawn-normal.jpg", hp: 100, speed: 250, ability: "Dawn Dash", text: "Dash through the horde, hurting every Dawnbie in your path", cd: 5 },
+        { id: "kid", my: "kid", name: "Kid Dawn", image: "images/dawn-kid.jpg", hp: 80, speed: 285, ability: "Tantrum", text: "A stomping shockwave that knocks every nearby Dawnbie back", cd: 7 },
+        { id: "ku", my: "dawnku", name: "Dawnku", image: "images/dawnku.jpg", hp: 110, speed: 240, ability: "Kamehawn", text: "A huge beam that tears through a whole line of Dawnbies", cd: 9 },
+        { id: "heis", my: "dawnsenberg", name: "Dawnsenberg", image: "images/dawn-dawnsenberg.jpg", hp: 95, speed: 245, ability: "Crystal Storm", text: "Blue crystals rain down on the Dawnbies around you", cd: 10 },
+        { id: "temu", my: "temu", name: "Temu Dawn", image: "images/temu-dawn-still.jpg", hp: 90, speed: 255, ability: "Temu Lasers", text: "Two lasers sweep all the way around you", cd: 8 },
+      ],
+      guns: [
+        { id: "blaster", name: "Dawn Blaster", col: "#ffd34a", dmg: 24, rate: 4.2, speed: 820, shots: 1, spread: 0, size: 6, text: "Steady bolts of Dawn energy" },
+        { id: "scatter", name: "David Dust Scatter", col: "#ff9a2e", dmg: 11, rate: 1.6, speed: 700, shots: 6, spread: .5, size: 5, range: .45, text: "Six shards at once. Brutal up close" },
+        { id: "rifle", name: "Dawnchine Gun", col: "#7dffa8", dmg: 10, rate: 11, speed: 900, shots: 1, spread: .09, size: 4, text: "Dawn's machine gun. Never stops" },
+        { id: "launcher", name: "David Stone Launcher", col: "#c084fc", dmg: 45, rate: 1.1, speed: 560, shots: 1, spread: 0, size: 9, boom: 90, text: "Exploding David Stones for crowds" },
+      ],
+      // weapon levels: Weapon XP from kills and waves with it; each level adds damage and fire rate, and some levels open a perk slot
+      level: { max: 20, base: 80, grow: 1.35, dmg: .08, rate: .025, slots: [3, 7, 12, 18] },
+      perks: [
+        { id: "frost", name: "Frost Dust", at: 2, text: "Hits slow Dawnbies down" },
+        { id: "pierce", name: "Piercing", at: 4, text: "Shots go through one more Dawnbie" },
+        { id: "vamp", name: "Dawn Drain", at: 5, text: "Heal a little with every knockout" },
+        { id: "burn", name: "Dawn Fire", at: 6, text: "Hits set Dawnbies on fire" },
+        { id: "multi", name: "Extra Shot", at: 8, text: "Fire one more shot each time" },
+        { id: "big", name: "Big Shots", at: 9, text: "Bigger shots that hit harder" },
+        { id: "crit", name: "Critical Dawn", at: 11, text: "Some hits deal triple damage" },
+        { id: "chain", name: "Chain Spark", at: 13, text: "Hits can arc to another Dawnbie" },
+        { id: "bounce", name: "Ricochet", at: 15, text: "Shots bounce off the walls" },
+        { id: "nova", name: "Dawnbie Pop", at: 17, text: "Knocked-out Dawnbies explode" },
+      ],
+    },
     bots: [["Kid Dawn", "images/dawn-kid.jpg"], ["Old Dawn", "images/dawn-old.jpg"], ["Man Dawn", "images/dawn-man.jpg"], ["Dawnsenberg", "images/dawn-dawnsenberg.jpg"],
       ["Dawnku", "images/dawnku.jpg"], ["Dewghie", "images/dewghie.jpg"], ["Temu Dawn", "images/temu-dawn-still.jpg"], ["Dawnbie", "images/v2/dawncraft/dawnbie.jpg"],
       ["Dawnlander", "images/dawnlander.jpg"], ["Queen Mawn", "images/queen-mawn.jpg"], ["Dawn God", "images/dawnku-red.jpg"], ["Dawnbob", "images/dawnbob.jpg"]],
@@ -911,8 +1060,8 @@ const GAME = {
      Amounts of David Dust are in seconds of your own David Dust (at least 100K a second), so they keep up with you. */
   casino: {
     // YOUR CASINO LEVEL: Casino XP for playing (for: XP for each of these), and its own levels (base + step × (level − 1) XP each).
-    // Each level: "tokens" Dawn Tokens plus one more every 5 levels, and every 5th level dustEvery5 × level seconds of David Dust
-    xp: { base: 120, step: 40, max: 100, tokens: 2, dustEvery5: 120,
+    // Each level: "tokens" Dawn Tokens plus one more every "tokensEvery" levels, and every 5th level dustEvery5 × level seconds of David Dust
+    xp: { base: 120, step: 40, max: 100, tokens: 1, tokensEvery: 10, dustEvery5: 120,
       for: { wheel_spins: 40, wheel_jackpots: 30, sl_spins: 8, sl_wins: 6, played: 15, pk_hands: 12, pk_wins: 10, bj_rounds: 12, bj_blackjacks: 10, challenge: 50, daily: 20 } },
     // THE DAILY WHEEL: one spin a day (a new one at midnight, your time), for a few minutes of David Dust. Its 8 prizes change every day,
     // and it levels up as you get further through the game (cooler prizes, and the wheel's own items at levels 2 to 5)
@@ -927,7 +1076,7 @@ const GAME = {
       ],
       // what each slice can be, by level (n: Dawn Tokens; dust / dawns: seconds of your David Dust / Dawns). w: how likely
       prizes: [
-        { kind: "tokens", n: [2, 4], w: 22 }, { kind: "tokens", n: [5, 8], w: 9, from: 2 }, { kind: "tokens", n: [10, 15], w: 4, from: 4 },
+        { kind: "tokens", n: [1, 3], w: 22 }, { kind: "tokens", n: [3, 5], w: 9, from: 2 }, { kind: "tokens", n: [6, 10], w: 4, from: 4 },
         { kind: "dust", secs: [240, 480], w: 22 }, { kind: "dust", secs: [600, 1200], w: 10, from: 2 }, { kind: "dust", secs: [1800, 3600], w: 4, from: 3 },
         { kind: "dawns", secs: [900, 1800], w: 14 }, { kind: "dawns", secs: [3600, 7200], w: 6, from: 3 },
         { kind: "look", w: 2, from: 2 },   // the jackpot: one of the wheel's own items you don't have yet (or a big pile of David Dust)
@@ -1078,6 +1227,10 @@ const GAME = {
     { id: "c20", name: "Power Strike",    icon: "burst", cost: 8e40, growth: 1.25, adds: 0, share: 0.05, v2: 18, image: "" },
     { id: "c21", name: "Stone Smash",     icon: "bolt",  cost: 1.5e42, growth: 1.25, adds: 0, share: 0.055, v2: 20, image: "" },
     { id: "c22", name: "Final Blow",      icon: "star",  cost: 3e43, growth: 1.25, adds: 0, share: 0.06, v2: 22, image: "" },
+    // Doomsdawn (Verse 2, Stage 4)
+    { id: "c23", name: "Web Sling",       icon: "hand",  cost: 6e44, growth: 1.25, adds: 0, share: 0.065, v2: 24, image: "" },
+    { id: "c24", name: "Optic Punch",     icon: "burst", cost: 1.2e46, growth: 1.25, adds: 0, share: 0.07, v2: 27, image: "" },
+    { id: "c25", name: "Doom Breaker",    icon: "bolt",  cost: 2.4e47, growth: 1.25, adds: 0, share: 0.075, v2: 30, image: "" },
   ],
 
   /* HELPERS: "perSecond" = what each one earns. */
@@ -1116,6 +1269,10 @@ const GAME = {
     { id: "h27", name: "Training Grounds",  icon: "people",  cost: 4e40, growth: 1.15, perSecond: 0, support: 0.024, v2: 18, image: "" },
     { id: "h28", name: "Sky Fortress",      icon: "rocket",  cost: 8e41, growth: 1.15, perSecond: 0, support: 0.026, v2: 20, image: "" },
     { id: "h29", name: "Stone Vault",       icon: "planet",  cost: 1.5e43, growth: 1.15, perSecond: 0, support: 0.028, v2: 22, image: "" },
+    // Doomsdawn (Verse 2, Stage 4)
+    { id: "h30", name: "Protector Barracks", icon: "people", cost: 3e44, growth: 1.15, perSecond: 0, support: 0.03, v2: 24, image: "" },
+    { id: "h31", name: "Sunken Outpost",     icon: "city",   cost: 6e45, growth: 1.15, perSecond: 0, support: 0.032, v2: 27, image: "" },
+    { id: "h32", name: "Time Vault",         icon: "planet", cost: 1.2e47, growth: 1.15, perSecond: 0, support: 0.034, v2: 30, image: "" },
   ],
 
   /* BOOSTS: bought once. "type": "click", "all", "helper" (with a "target" id),
@@ -1166,5 +1323,10 @@ const GAME = {
     { id: "b39", name: "Team Spirit",       icon: "people",   cost: 5e40,   type: "force", amount: 1.35, v2: 17, image: "" },
     { id: "b40", name: "Stone Energy",      icon: "bolt",     cost: 4e41,   type: "cd",    amount: 1.35, v2: 19, image: "" },
     { id: "b41", name: "Save the Dawnverse", icon: "sun",     cost: 4e42,   type: "all",   amount: 1.4,  v2: 21, image: "" },
+    // Doomsdawn (Verse 2, Stage 4)
+    { id: "b42", name: "Hold the Line",     icon: "star",     cost: 4e43,   type: "all",   amount: 1.4,  v2: 23, image: "" },
+    { id: "b43", name: "Protector Pride",   icon: "people",   cost: 3e44,   type: "force", amount: 1.4,  v2: 26, image: "" },
+    { id: "b44", name: "Vibranium Flow",    icon: "bolt",     cost: 2e45,   type: "cd",    amount: 1.4,  v2: 29, image: "" },
+    { id: "b45", name: "Brace for Doom",    icon: "sun",      cost: 2e46,   type: "all",   amount: 1.45, v2: 32, image: "" },
   ],
 };
